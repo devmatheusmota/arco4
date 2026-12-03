@@ -1,5 +1,5 @@
 import React from 'react'
-import { AlertCircle, Search } from 'lucide-react'
+import { AlertCircle, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RailPage, RailPageBody, RailPageNotice } from '@/components/rail-page/RailPage'
@@ -20,13 +20,24 @@ import {
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { arcoSessionTarget } from './arco-board-session-target'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
+import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
 import { ArcoBoardSourceSwitch } from './ArcoBoardSourceSwitch'
-import { ArcoBoardTaskDetail } from './ArcoBoardTaskDetail'
+import { ArcoBoardTaskDetail, type ArcoBoardTaskEdit } from './ArcoBoardTaskDetail'
 import { ArcoBoardTaskList } from './ArcoBoardTaskList'
 import { useArcoBoardSnapshot } from './use-arco-board-snapshot'
 
 const ALL = 'all'
 const NO_PROJECT = 'none'
+
+function createdTodoId(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null || !('todo' in data)) {
+    return null
+  }
+  const todo = data.todo
+  return typeof todo === 'object' && todo !== null && 'id' in todo && typeof todo.id === 'string'
+    ? todo.id
+    : null
+}
 
 // Filters and selection outlive the page, so leaving for a session and coming back keeps the place.
 let remembered: { filters: ArcoBoardFilters; selectedId: string | null; collapsed: string[] } = {
@@ -39,10 +50,11 @@ export default function ArcoBoardPage(): React.JSX.Element {
   const t = useTranslate()
   const closeTaskPage = useAppStore((s) => s.closeTaskPage)
   const tabsByWorktree = useAppStore((s) => s.tabsByWorktree)
-  const { snapshot, error, reload } = useArcoBoardSnapshot()
+  const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
   const [filters, setFilters] = React.useState(remembered.filters)
   const [selectedId, setSelectedId] = React.useState(remembered.selectedId)
   const [collapsed, setCollapsed] = React.useState(() => new Set(remembered.collapsed))
+  const [creating, setCreating] = React.useState(false)
   const searchRef = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => {
     remembered = { filters, selectedId, collapsed: [...collapsed] }
@@ -83,11 +95,40 @@ export default function ArcoBoardPage(): React.JSX.Element {
       return next
     })
   const searchLabel = t('arcoBoard.search', 'Search tasks')
+  const editTask = async (todoId: string, edit: ArcoBoardTaskEdit): Promise<string | null> => {
+    const result = await runRoute('todo/edit', { ...edit, ref: todoId })
+    return result.ok ? null : result.message
+  }
+  const createTask = async (task: ArcoBoardNewTask): Promise<string | null> => {
+    const result = await runRoute('todo', {
+      title: task.title,
+      kind: task.kind,
+      priority: task.priority,
+      ...(task.project ? { project: task.project } : {}),
+      ...(task.notes.trim() ? { notes: task.notes } : {})
+    })
+    if (!result.ok) {
+      return result.message
+    }
+    const created = createdTodoId(result.data)
+    if (created) {
+      // The route files a task without a project under the active one; "No project" means none.
+      if (!task.project) {
+        await runRoute('todo/edit', { ref: created, project: '' })
+      }
+      setSelectedId(created)
+    }
+    return null
+  }
+  const filterProject =
+    filters.project !== ALL && filters.project !== NO_PROJECT ? filters.project : null
 
   return (
     <RailPage
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) {
+        // Portaled dialogs and menus bubble here through React; their Esc is theirs.
+        const inPage = event.target instanceof Node && event.currentTarget.contains(event.target)
+        if (event.key !== 'Escape' || event.defaultPrevented || !inPage) {
           return
         }
         event.preventDefault()
@@ -108,6 +149,24 @@ export default function ArcoBoardPage(): React.JSX.Element {
           onClose: closeTaskPage
         }}
         scope={<ArcoBoardSourceSwitch />}
+        actions={
+          <Button
+            variant="outline"
+            size="toolbar"
+            onClick={() => setCreating(true)}
+            disabled={!snapshot}
+          >
+            <Plus className="size-3.5" />
+            {t('arcoBoard.newTask', 'New task')}
+          </Button>
+        }
+      />
+      <ArcoBoardCreateDialog
+        open={creating}
+        onOpenChange={setCreating}
+        projects={projects}
+        defaultProjectId={filterProject ?? selected?.projectId ?? null}
+        onCreate={createTask}
       />
       <RailPageToolbar
         start={
@@ -221,6 +280,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
             sessionOpen={selected.session ? isSessionOpen(selected.session.id) : false}
             onFocusSession={() => selected.session && focusSession(selected.session.id)}
             onClose={() => setSelectedId(null)}
+            onEdit={(edit) => editTask(selected.id, edit)}
           />
         ) : null}
       </RailPageBody>

@@ -133,6 +133,22 @@ export const detail = defineFixture({
   }
 })
 
+export const create = defineFixture({
+  width: 1100,
+  setup: installFakeBoard,
+  render: () => (
+    <div className="flex h-[560px]">
+      <ArcoBoardPage />
+    </div>
+  ),
+  interact: async (frame) => {
+    await waitFor(() => frame.querySelector('[data-arco-board-list]'))
+    const buttons = [...frame.querySelectorAll<HTMLButtonElement>('header button')]
+    buttons.find((button) => button.textContent?.includes('New task'))?.click()
+    await waitFor(() => document.querySelector('[role="dialog"]'))
+  }
+})
+
 async function waitFor<T>(read: () => T | null): Promise<T | null> {
   for (let attempt = 0; attempt < 50; attempt += 1) {
     const found = read()
