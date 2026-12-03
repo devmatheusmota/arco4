@@ -10,7 +10,10 @@ import { RailPageToolbar, RailPageViews } from '@/components/rail-page/RailPageT
 import { useTranslate } from '@/i18n/use-translate'
 import { revealTerminalPane } from '@/lib/workspace/activation/reveal-terminal-pane'
 import { useAppStore } from '@/store/index'
-import type { ArcoBoardOpenFrontRequest } from '../../../../shared/arco-board/arco-board-ipc-types'
+import type {
+  ArcoBoardLivePane,
+  ArcoBoardOpenFrontRequest
+} from '../../../../shared/arco-board/arco-board-ipc-types'
 import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
 import type { TodoKind } from '../../../../shared/arco-board/task-types'
 import {
@@ -49,6 +52,8 @@ let remembered: { filters: ArcoBoardFilters; selectedId: string | null; collapse
   collapsed: []
 }
 
+const NO_LIVE_PANES: Readonly<Record<string, ArcoBoardLivePane>> = {}
+
 export default function ArcoBoardPage(): React.JSX.Element {
   const t = useTranslate()
   const closeTaskPage = useAppStore((s) => s.closeTaskPage)
@@ -76,12 +81,13 @@ export default function ArcoBoardPage(): React.JSX.Element {
     [snapshot, filters, collapsed, t]
   )
   const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
+  const livePanes = snapshot?.livePanes ?? NO_LIVE_PANES
   const isSessionOpen = React.useCallback(
-    (paneKey: string) => arcoSessionTarget(tabsByWorktree, paneKey) !== null,
-    [tabsByWorktree]
+    (paneKey: string) => arcoSessionTarget(tabsByWorktree, livePanes, paneKey) !== null,
+    [tabsByWorktree, livePanes]
   )
   const focusSession = (paneKey: string): void => {
-    const target = arcoSessionTarget(tabsByWorktree, paneKey)
+    const target = arcoSessionTarget(tabsByWorktree, livePanes, paneKey)
     if (target) {
       revealTerminalPane(target)
     }
@@ -140,13 +146,15 @@ export default function ArcoBoardPage(): React.JSX.Element {
       description: result.todo?.title,
       action: {
         label: t('arcoBoard.focusSession', 'Go to session'),
-        // Read at click time: the new tab reaches the store after the toast.
-        onClick: () => {
-          const target = arcoSessionTarget(useAppStore.getState().tabsByWorktree, result.paneKey)
-          if (target) {
-            revealTerminalPane(target)
-          }
-        }
+        // Read at click time: the page's snapshot predates the pane.
+        onClick: () =>
+          void api.getSnapshot().then((fresh) => {
+            const tabs = useAppStore.getState().tabsByWorktree
+            const target = arcoSessionTarget(tabs, fresh.livePanes, result.paneKey)
+            if (target) {
+              revealTerminalPane(target)
+            }
+          })
       }
     })
     return null

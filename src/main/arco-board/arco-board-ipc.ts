@@ -6,6 +6,7 @@ import {
   ARCO_BOARD_CHANGED_CHANNEL,
   ARCO_BOARD_FRONT_AGENTS,
   type ArcoBoardChange,
+  type ArcoBoardLivePane,
   type ArcoBoardOpenFrontRequest,
   type ArcoBoardOpenFrontResult,
   type ArcoBoardRouteName,
@@ -13,6 +14,7 @@ import {
   type ArcoBoardSnapshot
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
+import { readArcoView } from '../arco/sessions/arco-orca-snapshot'
 import type { ArcoBoard } from './arco-board'
 import { initArcoBoard } from './arco-board-instance'
 import { openFrontFromTask } from './arco-board-open-front'
@@ -58,7 +60,8 @@ export function registerArcoBoardHandlers(): void {
     return {
       revision,
       todos: [...board.store.todos],
-      projects: [...board.store.projects]
+      projects: [...board.store.projects],
+      livePanes: await livePanes()
     }
   })
 
@@ -86,6 +89,18 @@ export function registerArcoBoardHandlers(): void {
       return openFrontFromTask(await ready(), parsed)
     }
   )
+}
+
+// Background panes (a front opened from the page, an agent's session_open) have no tab in the
+// window until it shows their workspace, so "open" comes from the listener's view.
+async function livePanes(): Promise<Record<string, ArcoBoardLivePane>> {
+  const view = await readArcoView({ sessionId: null, cwd: null }).catch(() => null)
+  const panes: Record<string, ArcoBoardLivePane> = {}
+  for (const pane of view?.panes ?? []) {
+    const { worktreeId, tabId, leafId } = pane.terminal
+    panes[pane.row.id] = { worktreeId, tabId, leafId }
+  }
+  return panes
 }
 
 function openFrontRequest(value: unknown): ArcoBoardOpenFrontRequest | null {
