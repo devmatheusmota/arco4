@@ -35,6 +35,7 @@ import {
   isFolderWorkspaceCreateDisabled
 } from './FolderPathStatusIndicator'
 import { RepoScanUnavailableIndicator } from './RepoScanUnavailableIndicator'
+import { CollapsedRepoFrontSignal } from './CollapsedRepoFrontSignal'
 import {
   ProjectGroupCreateWorkspaceButton,
   ProjectGroupHeaderMenu
@@ -339,6 +340,9 @@ export function renderWorktreeSectionHeaderRow(
                 {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
               </div>
             </div>
+            {isRepoHeader && isHeaderCollapsed && row.worktreeIds?.length ? (
+              <CollapsedRepoFrontSignal worktreeIds={row.worktreeIds} />
+            ) : null}
           </div>
 
           <ProjectHeaderActions>

@@ -11,6 +11,11 @@ const LANE_URGENCY: Partial<Record<WorktreeStatus, number>> = {
   interrupted: 5
 }
 
+/** Whether a status is loud enough to take over a folded row; done, active and inactive are not. */
+export function isLaneUrgentStatus(status: WorktreeStatus): boolean {
+  return LANE_URGENCY[status] !== undefined
+}
+
 /** The lane status collapsed descendants would claim: needs you, then failed, then working. */
 export function lineageLaneStatus(exceptions: readonly SlotException[]): WorktreeStatus | null {
   let best: WorktreeStatus | null = null

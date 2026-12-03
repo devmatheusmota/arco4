@@ -136,7 +136,9 @@ export function appendOrderedGroups(
         count: group.items.length,
         icon: { kind: 'project' },
         repo,
-        projectGroupDepth
+        projectGroupDepth,
+        // A folded header still answers for its fronts (open count, loudest state, unread).
+        worktreeIds: group.items.map((worktree) => worktree.id)
       }
       if (hostScope) {
         header.hostRepos = hostScope.hostRepos

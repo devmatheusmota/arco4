@@ -31991,6 +31991,7 @@
     "cardTask": "Arco task",
     "cardTaskOpen": "Open the task on the Tasks page",
     "closeDetail": "Close details",
+    "collapsedRepoOpenFronts": "Open fronts: {{count}}",
     "completedAt": "Completed {{date}}",
     "createdAt": "Created {{date}}",
     "createTask": "Create task",

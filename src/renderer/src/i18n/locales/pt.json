@@ -32106,6 +32106,7 @@
     "cardTask": "Tarefa do Arco",
     "cardTaskOpen": "Abrir a tarefa na página Tarefas",
     "closeDetail": "Fechar detalhes",
+    "collapsedRepoOpenFronts": "Frentes abertas: {{count}}",
     "completedAt": "Concluída em {{date}}",
     "createdAt": "Criada em {{date}}",
     "createTask": "Criar tarefa",
