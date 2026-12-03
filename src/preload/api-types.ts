@@ -8,6 +8,7 @@ import type {
   MinimaxCredentialsApi,
   ZcodePlanCredentialsApi
 } from './api/agent-accounts/agent-account-api'
+import type { ClaudeProjectAccountsApi } from './api/agent-accounts/claude-project-accounts-api'
 import type { HooksApi } from './api/agent-hooks/agent-hook-api'
 import type { SkillsApi } from './api/skills/agent-skill-api'
 import type { AgentAwakeApi, AgentStatusApi } from './api/agent-status/agent-status-api'
@@ -135,6 +136,8 @@ export type PreloadApi = {
   keybindings: KeybindingsApi
   codexAccounts: CodexAccountsApi
   claudeAccounts: ClaudeAccountsApi
+  /** Desktop only: Arco 4's per-project Claude accounts. */
+  claudeProjectAccounts?: ClaudeProjectAccountsApi
   /** Absent from the web client, whose host's own window moves the host's terminals. */
   antigravityAccounts?: AntigravityAccountsApi
   cli: CliApi

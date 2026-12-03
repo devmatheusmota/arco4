@@ -1,0 +1,118 @@
+// Shape of a board task as the Arco 3 projects.json stores it; skills read these fields raw.
+
+export type TodoKind =
+  | 'review'
+  | 'pr'
+  | 'task'
+  | 'refinement'
+  | 'release'
+  | 'investigation'
+  | 'general'
+
+/** Stored spelling (underscores); the tools and the command line print hyphens. */
+export type TodoStatus =
+  | 'todo'
+  | 'in_progress'
+  | 'review'
+  | 'paused'
+  | 'done'
+  | 'review_pending'
+  | 'review_waiting_author'
+  | 'review_rereview'
+  | 'pr_draft'
+  | 'pr_waiting_review'
+  | 'pr_changes_requested'
+  | 'pr_waiting_revote'
+  | 'pr_approved'
+  | 'pr_waiting_hml'
+  | 'task_todo'
+  | 'task_blocked'
+  | 'task_in_progress'
+  | 'task_validating'
+  | 'refinement_waiting_pm'
+  | 'refinement_ready'
+  | 'refinement_in_progress'
+  | 'refinement_waiting_decision'
+  | 'release_scope_open'
+  | 'release_assembling'
+  | 'release_waiting_devops'
+  | 'release_pipeline'
+  | 'release_testing'
+  | 'release_followup'
+  | 'investigation_open'
+  | 'investigation_reply'
+  | 'investigation_waiting_requester'
+  | 'investigation_escalated'
+
+export type TodoPriority = 'low' | 'normal' | 'high'
+
+/** The pane that claimed a task; outlives the pane so the task stays traceable. */
+export type TodoSessionOwner = {
+  id: string
+  projectId?: string
+  agent?: string
+  name?: string
+  cwd?: string
+  linkedAt: number
+}
+
+/** Jump-back link to a pane started from the task; dropped when the pane closes. */
+export type TodoSessionLink = {
+  projectId: string
+  terminalId: string
+  agent: string
+  startedAt: number
+}
+
+export type AdoPullRequest = {
+  id: number
+  repository?: string
+  project?: string
+}
+
+export type TodoAdoRef = {
+  org: string
+  project: string
+  workItemId: number
+  prs?: AdoPullRequest[]
+}
+
+export type TodoItem = {
+  id: string
+  title: string
+  completed: boolean
+  tags: string[]
+  priority: TodoPriority
+  kind?: TodoKind
+  status: TodoStatus
+  createdAt: number
+  completedAt?: number
+  projectId?: string
+  notes?: string
+  session?: TodoSessionOwner
+  sessions?: TodoSessionLink[]
+  adoRef?: TodoAdoRef
+}
+
+/** A board project: the Arco 3 id, name and directory, plus the Orca repo it maps to once ensured. */
+export type BoardProject = {
+  id: string
+  name: string
+  defaultCwd: string | null
+  createdAt: number
+  archived?: boolean
+  color?: string
+  orcaRepoId?: string
+}
+
+export type TodoEventSource = 'ui' | 'cli'
+
+/** One status transition, one line of todo-events.jsonl (Arco 3 format). */
+export type TodoEvent = {
+  id: string
+  from: TodoStatus | null
+  to: TodoStatus
+  kind: TodoKind
+  at: number
+  source: TodoEventSource
+}
