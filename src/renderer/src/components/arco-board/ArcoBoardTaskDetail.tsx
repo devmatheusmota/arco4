@@ -66,8 +66,8 @@ export function ArcoBoardTaskDetail({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
+  // The page keys the detail by task, so a refusal never outlives its task.
   const [problem, setProblem] = React.useState<string | null>(null)
-  React.useEffect(() => setProblem(null), [todo.id])
   const kind = normalizeTodoKind(todo.kind)
   const status = todoStatusOf(todo)
   const project = projects.find((entry) => entry.id === todo.projectId) ?? null
@@ -201,9 +201,8 @@ export function ArcoBoardTaskDetail({
                 variant="outline"
                 size="xs"
                 onClick={(event) => openAppHttpLink(link.url, { event })}
-                className="font-mono"
               >
-                {link.label}
+                <span className="font-mono">{link.label}</span>
                 <ExternalLink className="size-3" />
               </Button>
             ))}
@@ -239,7 +238,6 @@ export function ArcoBoardTaskDetail({
         </Field>
         <ArcoBoardNotes
           notes={todo.notes ?? ''}
-          todoId={todo.id}
           onSave={edit ? (notes) => edit({ notes }) : undefined}
         />
         <div className="py-3 text-2xs text-muted-foreground">

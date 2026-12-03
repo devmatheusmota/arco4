@@ -8,17 +8,15 @@ import { TODO_NOTES_MAX_LENGTH } from '../../../../shared/arco-board/task-normal
 /** Notes rendered as markdown, with an edit mode that saves the whole text at once. */
 export function ArcoBoardNotes({
   notes,
-  todoId,
   onSave
 }: {
   notes: string
-  todoId: string
   onSave?: (notes: string) => Promise<boolean>
 }): React.JSX.Element {
   const t = useTranslate()
+  // Mounted per task (the detail is keyed by it), so a draft never moves to another task.
   const [draft, setDraft] = React.useState<string | null>(null)
   const [saving, setSaving] = React.useState(false)
-  React.useEffect(() => setDraft(null), [todoId])
   const save = async (): Promise<void> => {
     if (draft === null || !onSave) {
       return
@@ -61,7 +59,8 @@ export function ArcoBoardNotes({
               'arcoBoard.notesPlaceholder',
               'Context, acceptance criteria, links. The agent reads this too.'
             )}
-            className="min-h-48 font-mono text-xs md:text-xs"
+            variant="code"
+            className="min-h-48"
           />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="xs" onClick={() => setDraft(null)} disabled={saving}>

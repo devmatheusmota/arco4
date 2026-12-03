@@ -23,7 +23,7 @@ import {
   type ArcoBoardGrouping
 } from './arco-board-list-model'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
-import { arcoSessionTarget } from './arco-board-session-target'
+import { arcoSessionTarget, isArcoSessionOpen, windowTabIdsKey } from './arco-board-session-target'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
 import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
@@ -57,13 +57,17 @@ const NO_LIVE_PANES: Readonly<Record<string, ArcoBoardLivePane>> = {}
 export default function ArcoBoardPage(): React.JSX.Element {
   const t = useTranslate()
   const closeTaskPage = useAppStore((s) => s.closeTaskPage)
-  const tabsByWorktree = useAppStore((s) => s.tabsByWorktree)
+  const tabIdsKey = useAppStore((s) => windowTabIdsKey(s.tabsByWorktree))
   const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
+  // A tab opening or closing can open or close a task's session; the listener's panes follow.
+  React.useEffect(() => reload(), [tabIdsKey, reload])
   const [filters, setFilters] = React.useState(remembered.filters)
   const [selectedId, setSelectedId] = React.useState(remembered.selectedId)
   const [collapsed, setCollapsed] = React.useState(() => new Set(remembered.collapsed))
   const [creating, setCreating] = React.useState(false)
   const [openingFront, setOpeningFront] = React.useState(false)
+  const [frontRound, setFrontRound] = React.useState(0)
+  const [createRound, setCreateRound] = React.useState(0)
   const searchRef = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => {
     remembered = { filters, selectedId, collapsed: [...collapsed] }
@@ -83,11 +87,11 @@ export default function ArcoBoardPage(): React.JSX.Element {
   const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
   const livePanes = snapshot?.livePanes ?? NO_LIVE_PANES
   const isSessionOpen = React.useCallback(
-    (paneKey: string) => arcoSessionTarget(tabsByWorktree, livePanes, paneKey) !== null,
-    [tabsByWorktree, livePanes]
+    (paneKey: string) => isArcoSessionOpen(tabIdsKey, livePanes, paneKey),
+    [tabIdsKey, livePanes]
   )
   const focusSession = (paneKey: string): void => {
-    const target = arcoSessionTarget(tabsByWorktree, livePanes, paneKey)
+    const target = arcoSessionTarget(useAppStore.getState().tabsByWorktree, livePanes, paneKey)
     if (target) {
       revealTerminalPane(target)
     }
@@ -190,7 +194,10 @@ export default function ArcoBoardPage(): React.JSX.Element {
           <Button
             variant="outline"
             size="toolbar"
-            onClick={() => setCreating(true)}
+            onClick={() => {
+              setCreateRound((round) => round + 1)
+              setCreating(true)
+            }}
             disabled={!snapshot}
           >
             <Plus className="size-3.5" />
@@ -199,6 +206,8 @@ export default function ArcoBoardPage(): React.JSX.Element {
         }
       />
       <ArcoBoardCreateDialog
+        // A blank form, on the current project filter, every time it opens.
+        key={`create:${createRound}`}
         open={creating}
         onOpenChange={setCreating}
         projects={projects}
@@ -243,11 +252,10 @@ export default function ArcoBoardPage(): React.JSX.Element {
               className="max-w-36"
             />
             <Button
-              variant="outline"
+              variant={filters.showDone ? 'secondary' : 'outline'}
               size="toolbar"
               aria-pressed={filters.showDone}
               onClick={() => setFilter('showDone', !filters.showDone)}
-              className={filters.showDone ? 'bg-accent' : undefined}
             >
               {filters.showDone
                 ? t('arcoBoard.hideDone', 'Hide done')
@@ -319,7 +327,13 @@ export default function ArcoBoardPage(): React.JSX.Element {
             onClose={() => setSelectedId(null)}
             onEdit={(edit) => editTask(selected.id, edit)}
             actions={
-              <Button size="sm" onClick={() => setOpeningFront(true)}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setFrontRound((round) => round + 1)
+                  setOpeningFront(true)
+                }}
+              >
                 <Play className="size-3.5" />
                 {t('arcoBoard.openFront', 'Open a front')}
               </Button>
@@ -328,7 +342,8 @@ export default function ArcoBoardPage(): React.JSX.Element {
         ) : null}
         {selected ? (
           <ArcoBoardOpenFrontDialog
-            key={`front:${selected.id}`}
+            // A fresh form (and prompt from the task as it is now) every time it opens.
+            key={`front:${selected.id}:${frontRound}`}
             todo={selected}
             projects={projects}
             open={openingFront}

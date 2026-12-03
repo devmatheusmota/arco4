@@ -1,7 +1,7 @@
 import React from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronDown, ChevronRight, StickyNote, TerminalSquare } from 'lucide-react'
 import { cn } from '@/lib/class-names'
+import { useWindowedCommandVirtualizer } from '@/lib/list-interaction/use-windowed-command-virtualizer'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ArcoBoardRow, ArcoBoardTaskRow } from './arco-board-list-model'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
@@ -9,6 +9,8 @@ import { ArcoBoardStageDot } from './ArcoBoardStageDot'
 
 const SECTION_HEIGHT = 32
 const TASK_HEIGHT = 36
+const INITIAL_RECT = { width: 800, height: 600 }
+const NO_PADDING = { start: 0, end: 0 }
 
 function TaskRowContent({
   row,
@@ -102,13 +104,16 @@ export function ArcoBoardTaskList({
   emptyLabel: string
 }): React.JSX.Element {
   const scrollRef = React.useRef<HTMLDivElement>(null)
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
+  const itemKeys = React.useMemo(() => rows.map((row) => row.key), [rows])
+  const selectedIndex = rows.findIndex((row) => row.type === 'task' && row.todo.id === selectedId)
+  const virtualizer = useWindowedCommandVirtualizer({
+    itemKeys,
+    scrollElement: () => scrollRef.current,
     estimateSize: (index) => (rows[index]?.type === 'section' ? SECTION_HEIGHT : TASK_HEIGHT),
-    getItemKey: (index) => rows[index]?.key ?? index,
+    activeIndex: selectedIndex,
     overscan: 12,
-    initialRect: { width: 800, height: 600 }
+    initialRect: INITIAL_RECT,
+    padding: NO_PADDING
   })
   if (rows.length === 0) {
     return (
@@ -124,8 +129,8 @@ export function ArcoBoardTaskList({
       className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto"
       data-arco-board-list=""
     >
-      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((item) => {
+      <div className="relative w-full" style={{ height: virtualizer.totalSize }}>
+        {virtualizer.virtualItems.map((item) => {
           const row = rows[item.index]
           if (!row) {
             return null

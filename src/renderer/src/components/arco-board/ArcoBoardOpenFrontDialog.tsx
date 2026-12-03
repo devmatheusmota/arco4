@@ -12,7 +12,6 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
-import { cn } from '@/lib/class-names'
 import {
   ARCO_BOARD_FRONT_AGENTS,
   type ArcoBoardFrontAgent,
@@ -46,11 +45,10 @@ function Segmented<T extends string>({
           type="button"
           role="radio"
           aria-checked={option.value === value}
-          variant="outline"
+          variant={option.value === value ? 'secondary' : 'outline'}
           size="sm"
           disabled={disabled}
           onClick={() => onChange(option.value)}
-          className={cn(option.value === value && 'bg-accent ring-1 ring-ring')}
         >
           {option.label}
         </Button>
@@ -81,16 +79,8 @@ export function ArcoBoardOpenFrontDialog({
   const [projectId, setProjectId] = React.useState(todo.projectId ?? projects[0]?.id ?? '')
   const [prompt, setPrompt] = React.useState(() => arcoFrontPrompt(todo))
   const [submitting, setSubmitting] = React.useState(false)
+  // The page remounts the dialog on every open: the prompt comes from the task as it is then.
   const [problem, setProblem] = React.useState<string | null>(null)
-  // Refilled when the dialog opens, not on every edit of the task behind it.
-  const wasOpen = React.useRef(open)
-  React.useEffect(() => {
-    if (open && !wasOpen.current) {
-      setPrompt(arcoFrontPrompt(todo))
-      setProblem(null)
-    }
-    wasOpen.current = open
-  }, [open, todo])
 
   const submit = async (): Promise<void> => {
     if (submitting) {
@@ -124,7 +114,9 @@ export function ArcoBoardOpenFrontDialog({
       >
         <DialogHeader>
           <DialogTitle>{t('arcoBoard.openFront', 'Open a front')}</DialogTitle>
-          <DialogDescription className="truncate">{todo.title}</DialogDescription>
+          <DialogDescription>
+            <span className="block truncate">{todo.title}</span>
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
@@ -182,7 +174,8 @@ export function ArcoBoardOpenFrontDialog({
               value={prompt}
               disabled={submitting}
               onChange={(event) => setPrompt(event.target.value)}
-              className="max-h-72 min-h-32 font-mono text-xs md:text-xs"
+              variant="code"
+              className="max-h-72 min-h-32"
             />
           </div>
           {problem ? (

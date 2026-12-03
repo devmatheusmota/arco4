@@ -77,16 +77,8 @@ export function ArcoBoardCreateDialog({
   const [project, setProject] = React.useState(defaultProjectId ?? NO_PROJECT)
   const [notes, setNotes] = React.useState('')
   const [submitting, setSubmitting] = React.useState(false)
+  // The page remounts the dialog on every open, so these start blank each time.
   const [problem, setProblem] = React.useState<string | null>(null)
-  React.useEffect(() => {
-    if (open) {
-      setTitle('')
-      setNotes('')
-      setPriority('normal')
-      setProject(defaultProjectId ?? NO_PROJECT)
-      setProblem(null)
-    }
-  }, [open, defaultProjectId])
 
   const submit = async (): Promise<void> => {
     if (!title.trim() || submitting) {
@@ -188,7 +180,7 @@ export function ArcoBoardCreateDialog({
                 'Context, acceptance criteria, links. The agent reads this too.'
               )}
               onChange={(event) => setNotes(event.target.value)}
-              className="min-h-28 text-[13px] md:text-[13px]"
+              className="min-h-28"
             />
           </FormField>
           {problem ? (

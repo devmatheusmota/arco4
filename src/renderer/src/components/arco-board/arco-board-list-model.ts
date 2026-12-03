@@ -14,8 +14,8 @@ import type {
 
 export type ArcoBoardGrouping = 'project' | 'stage'
 
-/** `none` keeps only tasks filed without a project. */
-export type ArcoBoardProjectFilter = string | 'all' | 'none'
+/** A board project id, `all`, or `none` (only tasks filed without a project). */
+export type ArcoBoardProjectFilter = string
 
 export type ArcoBoardFilters = {
   project: ArcoBoardProjectFilter

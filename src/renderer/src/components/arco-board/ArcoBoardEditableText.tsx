@@ -80,7 +80,7 @@ export function ArcoBoardEditableText({
           setDraft(null)
         }
       }}
-      className="h-7 text-[13px]"
+      className="h-7"
     />
   )
 }
