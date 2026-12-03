@@ -44,6 +44,7 @@ import { useWslHostUnavailableReason } from '../../../../runtime/hosts/wsl/wsl-h
 import { useWslHostReadOutage } from '../../../wsl-host-stopped/use-stopped-wsl-host'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { FrontContextFooter } from '../../front-context/FrontContextFooter'
 
 /** Coordinates scoped navigation while retaining the actual worktree root for file operations and runtime routing. */
 function FileExplorerFiles(): React.JSX.Element {
@@ -350,6 +351,9 @@ function FileExplorerFiles(): React.JSX.Element {
             )}
           </div>
         </div>
+        {activeWorktree ? (
+          <FrontContextFooter worktree={activeWorktree} repo={activeRepo ?? undefined} />
+        ) : null}
       </div>
 
       <FileExplorerBackgroundMenu
