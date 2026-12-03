@@ -18,11 +18,17 @@ import type {
 import { TODO_SESSIONS_MAX } from '../../shared/arco-board/task-normalization'
 import { TODO_MCP_TOOLS } from '../../shared/arco-board/todo-mcp-tools'
 import { importArco3Profile, type Arco3ImportOptions } from './arco3-profile-import'
+import { Arco3ProjectsExport } from './arco3-projects-export'
 import type { Arco3ImportRecord } from './board-snapshot-codec'
 import { createBoardRoutes, type BoardRoute, type BoardRouteName } from './board-routes'
 import { detachedSessionDirectory, type BoardSessionDirectory } from './board-session-directory'
 import { BoardStore } from './board-store'
 import type { BoardRouteDeps } from './todo-add-route'
+import {
+  ensureOrcaProject,
+  type EnsuredOrcaProject,
+  type OrcaRepoRuntime
+} from './orca-project-bridge'
 import { resolveTodo } from './todo-request-checks'
 
 export const ARCO_BOARD_DIR = 'arco-board'
@@ -47,6 +53,12 @@ export type ArcoBoard = {
   claimTodoForSession(ref: string, force: boolean): { todo: TodoItem } | { error: string }
   /** After the pane opened: owner + jump-back link; a task without project takes the pane's. */
   bindTodoToSession(todoId: string, owner: TodoSessionOwner, link: TodoSessionLink): TodoItem | null
+  /** Arco 3 format projects.json, kept current; export it to panes as ARCO_PROJECTS_JSON. */
+  projectsJsonPath: string
+  /** Registers the board project's directory as an Orca repo once (runtime = OrcaRuntimeService). */
+  ensureOrcaProject(ref: string, runtime: OrcaRepoRuntime): Promise<EnsuredOrcaProject>
+  /** Quit path: lands the pending export synchronously (the journal is already on disk). */
+  flushSync(): void
   close(): Promise<void>
 }
 
@@ -63,6 +75,8 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
       console.error('[arco-board] Arco 3 import failed:', error)
     }
   }
+  const projectsExport = new Arco3ProjectsExport(store)
+  await projectsExport.start()
   return {
     store,
     routes: createBoardRoutes(deps),
@@ -100,6 +114,12 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
           ...(todo.projectId || !link.projectId ? {} : { projectId: link.projectId })
         }
       }),
-    close: () => store.close()
+    projectsJsonPath: projectsExport.path,
+    ensureOrcaProject: (ref, runtime) => ensureOrcaProject(store, ref, runtime),
+    flushSync: () => projectsExport.flushSync(),
+    close: async () => {
+      await projectsExport.close()
+      await store.close()
+    }
   }
 }

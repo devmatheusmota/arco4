@@ -1,0 +1,118 @@
+// Board project (Arco 3 id, name, directory) <-> Orca repo. session_open needs the Orca repo
+// for a project name; ensureOrcaProject registers the directory through Orca's own addRepo
+// once and records the repo id on the board project (orcaRepoId).
+import { existsSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import type { BoardProject } from '../../shared/arco-board/task-types'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { findProject, sameCwd } from './board-project-resolution'
+import type { BoardStore } from './board-store'
+
+/** The slice of OrcaRuntimeService this needs (runtime.listVisibleRepos / runtime.addRepo). */
+export type OrcaRepoRuntime = {
+  listVisibleRepos(): readonly { id: string; path: string }[]
+  addRepo(
+    path: string,
+    kind: 'git' | 'folder',
+    executionHostId?: null,
+    displayName?: string
+  ): Promise<{ id: string; path: string }>
+}
+
+// Compile-time proof that the real runtime fits, so the integration is a plain argument.
+export const orcaRuntimeFits = (runtime: OrcaRuntimeService): OrcaRepoRuntime => runtime
+
+export type DirectoryProbe = {
+  isDirectory(path: string): boolean
+  isGitCheckout(path: string): boolean
+}
+
+const diskProbe: DirectoryProbe = {
+  isDirectory: (path) => {
+    try {
+      return statSync(path).isDirectory()
+    } catch {
+      return false
+    }
+  },
+  isGitCheckout: (path) => existsSync(join(path, '.git'))
+}
+
+export type EnsuredOrcaProject =
+  | { ok: true; project: BoardProject; repoId: string; path: string; created: boolean }
+  | { ok: false; message: string }
+
+const inFlight = new Map<string, Promise<EnsuredOrcaProject>>()
+
+function remember(store: BoardStore, project: BoardProject, repoId: string): BoardProject {
+  return project.orcaRepoId === repoId
+    ? project
+    : store.putProject({ ...project, orcaRepoId: repoId })
+}
+
+async function ensure(
+  store: BoardStore,
+  project: BoardProject,
+  runtime: OrcaRepoRuntime,
+  probe: DirectoryProbe
+): Promise<EnsuredOrcaProject> {
+  const path = project.defaultCwd?.trim()
+  if (!path) {
+    return { ok: false, message: `O projeto "${project.name}" não tem diretório.` }
+  }
+  const repos = runtime.listVisibleRepos()
+  const known =
+    repos.find((repo) => repo.id === project.orcaRepoId) ??
+    repos.find((repo) => sameCwd(repo.path, path))
+  if (known) {
+    return {
+      ok: true,
+      project: remember(store, project, known.id),
+      repoId: known.id,
+      path,
+      created: false
+    }
+  }
+  if (!probe.isDirectory(path)) {
+    return {
+      ok: false,
+      message: `O diretório ${path} do projeto "${project.name}" não existe neste disco.`
+    }
+  }
+  // addRepo reuses a registration it already has (hidden repos included), so a retry never doubles.
+  const kind = probe.isGitCheckout(path) ? 'git' : 'folder'
+  const repo = await runtime.addRepo(path, kind, undefined, project.name)
+  const current = store.projects.find((entry) => entry.id === project.id) ?? project
+  return {
+    ok: true,
+    project: remember(store, current, repo.id),
+    repoId: repo.id,
+    path,
+    created: true
+  }
+}
+
+/** `ref` is a board project name, id or id prefix (same rules as `--project`). */
+export function ensureOrcaProject(
+  store: BoardStore,
+  ref: string,
+  runtime: OrcaRepoRuntime,
+  probe: DirectoryProbe = diskProbe
+): Promise<EnsuredOrcaProject> {
+  const found = findProject(store.projects, ref.trim())
+  if ('error' in found) {
+    return Promise.resolve({ ok: false, message: found.error })
+  }
+  const pending = inFlight.get(found.project.id)
+  if (pending) {
+    return pending
+  }
+  const run = ensure(store, found.project, runtime, probe)
+    .catch((error): EnsuredOrcaProject => ({
+      ok: false,
+      message: `Não consegui adicionar ${found.project.defaultCwd} ao Arco 4: ${String(error?.message ?? error).slice(0, 160)}`
+    }))
+    .finally(() => inFlight.delete(found.project.id))
+  inFlight.set(found.project.id, run)
+  return run
+}
