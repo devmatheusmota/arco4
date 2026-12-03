@@ -18,7 +18,9 @@ import {
 
 export type ArcoViewDeps = {
   factsFor: (paneKey: string) => ArcoPaneFacts
+  /** The front id a tab joined; null keeps the tab its own front. */
   tabFront: (tabId: string) => string | null
+  frontName: (frontId: string) => string | null
 }
 
 export function isWithin(path: string, root: string): boolean {
@@ -107,12 +109,13 @@ function frontOf(
     repoPath: project?.defaultCwd ?? null
   }
   if (worktree && !worktree.isMainWorktree) {
-    return worktreeFront(worktree, project)
+    return worktreeFront(worktree, project, deps)
   }
+  const id = deps.tabFront(terminal.tabId) ?? terminal.tabId
   return {
     ...base,
-    id: terminal.tabId,
-    name: deps.tabFront(terminal.tabId) ?? terminal.paneTitle ?? terminal.title ?? terminal.tabId,
+    id,
+    name: deps.frontName(id) ?? terminal.paneTitle ?? terminal.title ?? terminal.tabId,
     kind: 'tab',
     worktree: null,
     worktreePath: null,
@@ -121,10 +124,14 @@ function frontOf(
   }
 }
 
-function worktreeFront(worktree: OrcaWorktree, project: ArcoProjectRow | undefined): ArcoFront {
+function worktreeFront(
+  worktree: OrcaWorktree,
+  project: ArcoProjectRow | undefined,
+  deps: ArcoViewDeps
+): ArcoFront {
   return {
     id: worktree.id,
-    name: worktree.displayName || basename(worktree.path),
+    name: deps.frontName(worktree.id) ?? (worktree.displayName || basename(worktree.path)),
     projectId: project?.id ?? worktree.projectId ?? null,
     project: project?.name ?? null,
     kind: 'worktree',
@@ -157,7 +164,7 @@ export function buildArcoView(
     const worktree = worktreesById.get(terminal.worktreeId)
     const project = projectOf(worktree)
     const front =
-      fronts.get(frontKey(terminal, worktree)) ?? frontOf(terminal, worktree, project, deps)
+      fronts.get(frontKey(terminal, worktree, deps)) ?? frontOf(terminal, worktree, project, deps)
     fronts.set(front.id, front)
     const agent = agentOf(terminal, facts)
     const row: ArcoSessionRow = {
@@ -181,14 +188,20 @@ export function buildArcoView(
   // A worktree workspace with no pane left is still a front, as an emptied front was in Arco 3.
   for (const worktree of snapshot.worktrees) {
     if (!worktree.isMainWorktree && !worktree.isArchived && !fronts.has(worktree.id)) {
-      fronts.set(worktree.id, worktreeFront(worktree, projectOf(worktree)))
+      fronts.set(worktree.id, worktreeFront(worktree, projectOf(worktree), deps))
     }
   }
   return { projects, panes, fronts: [...fronts.values()], worktrees: snapshot.worktrees }
 }
 
-function frontKey(terminal: OrcaTerminal, worktree: OrcaWorktree | undefined): string {
-  return worktree && !worktree.isMainWorktree ? worktree.id : terminal.tabId
+function frontKey(
+  terminal: OrcaTerminal,
+  worktree: OrcaWorktree | undefined,
+  deps: ArcoViewDeps
+): string {
+  return worktree && !worktree.isMainWorktree
+    ? worktree.id
+    : (deps.tabFront(terminal.tabId) ?? terminal.tabId)
 }
 
 export function groupRows(view: ArcoView): ArcoGroupRow[] {

@@ -1,6 +1,6 @@
 // Arco's own facts about panes, keyed by Orca's stable paneKey: the pa-N reference (a persisted
-// counter, so a pane keeps its reference across restarts), the name and agent arco gave it, and the
-// front name of a tab. Small and written synchronously, since a spawn needs the reference at once.
+// counter, so a pane keeps its reference across restarts), the name and agent arco gave it, the
+// front a tab of a project's own tree belongs to, and the name arco gave each front. Small and written synchronously, since a spawn needs the reference at once.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { arcoPaneRegistryFile } from '../arco-state'
@@ -11,17 +11,19 @@ const FIRST_REF = 1001
 
 type PaneEntry = { ref: number; name?: string; agent?: string }
 type TabEntry = { front?: string }
+type FrontEntry = { name?: string }
 type Registry = {
   version: 1
   next: number
   panes: Record<string, PaneEntry>
   tabs: Record<string, TabEntry>
+  fronts: Record<string, FrontEntry>
 }
 
 let cache: Registry | null = null
 
 function emptyRegistry(): Registry {
-  return { version: 1, next: FIRST_REF, panes: {}, tabs: {} }
+  return { version: 1, next: FIRST_REF, panes: {}, tabs: {}, fronts: {} }
 }
 
 function load(): Registry {
@@ -37,7 +39,8 @@ function load(): Registry {
         version: 1,
         next: typeof parsed.next === 'number' ? parsed.next : FIRST_REF,
         panes: parsed.panes ?? {},
-        tabs: parsed.tabs ?? {}
+        tabs: parsed.tabs ?? {},
+        fronts: parsed.fronts ?? {}
       }
     } catch {
       // Missing or unreadable: start a new counter rather than fail a spawn.
@@ -91,13 +94,34 @@ export function setArcoPaneFacts(paneKey: string, facts: { name?: string; agent?
   save(registry)
 }
 
+/** The front id a tab joined, when arco opened it into a front other than its own. */
 export function arcoTabFront(tabId: string): string | null {
   return load().tabs[tabId]?.front ?? null
 }
 
-export function setArcoTabFront(tabId: string, front: string): void {
+export function setArcoTabFront(tabId: string, frontId: string): void {
   const registry = load()
-  registry.tabs[tabId] = { ...registry.tabs[tabId], front }
+  registry.tabs[tabId] = { ...registry.tabs[tabId], front: frontId }
+  save(registry)
+}
+
+export function arcoFrontName(frontId: string): string | null {
+  return load().fronts[frontId]?.name ?? null
+}
+
+export function setArcoFrontName(frontId: string, name: string): void {
+  const registry = load()
+  registry.fronts[frontId] = { ...registry.fronts[frontId], name }
+  save(registry)
+}
+
+/** Drops a closed front and the tabs that joined it. */
+export function forgetArcoFront(frontId: string, tabIds: readonly string[]): void {
+  const registry = load()
+  delete registry.fronts[frontId]
+  for (const tabId of tabIds) {
+    delete registry.tabs[tabId]
+  }
   save(registry)
 }
 

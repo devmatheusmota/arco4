@@ -1,7 +1,12 @@
 // One read of Orca's runtime for a route: projects, repos, workspaces, terminals and each agent's
 // status, through the same RPC the `orca` CLI uses.
 import { arcoRuntimeCall, type ArcoRuntimeCall } from '../runtime/arco-runtime-call'
-import { arcoPaneEntry, arcoPaneRefFor, arcoTabFront } from '../panes/arco-pane-registry'
+import {
+  arcoFrontName,
+  arcoPaneEntry,
+  arcoPaneRefFor,
+  arcoTabFront
+} from '../panes/arco-pane-registry'
 import { buildArcoView } from './arco-session-view'
 import type {
   ArcoView,
@@ -71,6 +76,7 @@ export async function readArcoView(
         ...(entry?.agent ? { agent: entry.agent } : {})
       }
     },
-    tabFront: arcoTabFront
+    tabFront: arcoTabFront,
+    frontName: arcoFrontName
   })
 }
