@@ -1,9 +1,11 @@
 // The board page's channel to the board: a snapshot to read, and the same routes the CLI and the
 // MCP tools call, so every edit from the page goes through the board's own checks.
-import { ipcMain } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import {
+  ARCO_BOARD_CHANGED_CHANNEL,
   ARCO_BOARD_FRONT_AGENTS,
+  type ArcoBoardChange,
   type ArcoBoardOpenFrontRequest,
   type ArcoBoardOpenFrontResult,
   type ArcoBoardRouteName,
@@ -22,14 +24,31 @@ function isPageRoute(value: unknown): value is ArcoBoardRouteName {
   return PAGE_ROUTES.some((route) => route === value)
 }
 
+// A burst of edits (an import, an agent's run of todo_edit calls) reaches the page as one ping.
+const CHANGE_PING_DELAY_MS = 50
+
+function pingWindows(change: ArcoBoardChange): void {
+  for (const target of BrowserWindow.getAllWindows()) {
+    if (!target.isDestroyed() && !target.webContents.isDestroyed()) {
+      target.webContents.send(ARCO_BOARD_CHANGED_CHANNEL, change)
+    }
+  }
+}
+
 /** Runs with the core handlers at startup; it also starts the board, without waiting for it. */
 export function registerArcoBoardHandlers(runtime: OrcaRuntimeService): void {
   let revision = 0
+  let pending: ReturnType<typeof setTimeout> | null = null
   const ready = (): Promise<ArcoBoard> => initArcoBoard(getAppEnvironment().getPath('userData'))
   void ready().then(
     (board) => {
+      // Every writer (this page, the CLI, the MCP tools of other panes) goes through the store.
       board.store.subscribe(() => {
         revision += 1
+        pending ??= setTimeout(() => {
+          pending = null
+          pingWindows({ revision })
+        }, CHANGE_PING_DELAY_MS)
       })
     },
     (error: unknown) => console.error('[arco-board] the board did not start:', error)
