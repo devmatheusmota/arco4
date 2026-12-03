@@ -1,5 +1,6 @@
 // Orca's projects, workspaces and terminals as Arco's projects, fronts and panes. Pure: the runtime
 // reads and the pane registry come in as arguments.
+import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import {
@@ -21,6 +22,12 @@ export type ArcoViewDeps = {
   /** The front id a tab joined; null keeps the tab its own front. */
   tabFront: (tabId: string) => string | null
   frontName: (frontId: string) => string | null
+}
+
+/** A worktree front's id: Orca's worktree ids start with the repo id, so their first characters
+ *  would be the same for every front of a repo; this one is unique from its first eight. */
+export function worktreeFrontId(worktreeId: string): string {
+  return `w${createHash('sha256').update(worktreeId).digest('hex').slice(0, 15)}`
 }
 
 export function isWithin(path: string, root: string): boolean {
@@ -130,7 +137,7 @@ function worktreeFront(
   deps: ArcoViewDeps
 ): ArcoFront {
   return {
-    id: worktree.id,
+    id: worktreeFrontId(worktree.id),
     name: deps.frontName(worktree.id) ?? (worktree.displayName || basename(worktree.path)),
     projectId: project?.id ?? worktree.projectId ?? null,
     project: project?.name ?? null,
@@ -187,8 +194,13 @@ export function buildArcoView(
   })
   // A worktree workspace with no pane left is still a front, as an emptied front was in Arco 3.
   for (const worktree of snapshot.worktrees) {
-    if (!worktree.isMainWorktree && !worktree.isArchived && !fronts.has(worktree.id)) {
-      fronts.set(worktree.id, worktreeFront(worktree, projectOf(worktree), deps))
+    if (
+      !worktree.isMainWorktree &&
+      !worktree.isArchived &&
+      !fronts.has(worktreeFrontId(worktree.id))
+    ) {
+      const front = worktreeFront(worktree, projectOf(worktree), deps)
+      fronts.set(front.id, front)
     }
   }
   return { projects, panes, fronts: [...fronts.values()], worktrees: snapshot.worktrees }
@@ -200,7 +212,7 @@ function frontKey(
   deps: ArcoViewDeps
 ): string {
   return worktree && !worktree.isMainWorktree
-    ? worktree.id
+    ? worktreeFrontId(worktree.id)
     : (deps.tabFront(terminal.tabId) ?? terminal.tabId)
 }
 
