@@ -9,8 +9,11 @@ import { whenAgentTerminalAppears } from '../agent-presence/agent-terminal-prese
 
 const OFFER_TOAST_ID = 'claude-theme-sync-offer'
 
+// Arco 4 never offers to restyle the global Claude Code settings; the switch stays in Settings.
+const OFFER_ENABLED: boolean = false
+
 function isOfferDue(state: AppState): boolean {
-  return state.settings?.claudeCodeThemeSyncOffer === 'pending'
+  return OFFER_ENABLED && state.settings?.claudeCodeThemeSyncOffer === 'pending'
 }
 
 function showClaudeThemeSyncOffer(): void {
