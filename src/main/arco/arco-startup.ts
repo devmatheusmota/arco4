@@ -8,21 +8,21 @@ import { registerArcoTools } from './mcp/arco-mcp-tool'
 import { registerArcoRoutes } from './server/arco-routes'
 import { startArcoListener } from './server/arco-listener'
 import { ARCO_SESSION_TOOLS } from './sessions/arco-session-tools'
-import { ARCO_SESSION_ROUTES } from './sessions/arco-session-routes'
+import { arcoSessionRoutes, type ArcoSessionRouteDeps } from './sessions/arco-session-routes'
 import {
   arcoCliEntryPath,
   arcoCliLauncherScript,
   writeArcoCliLauncher
 } from './cli/arco-cli-launcher'
 
-export async function startArco(): Promise<void> {
+export async function startArco(deps: ArcoSessionRouteDeps): Promise<void> {
   // Launched from an Arco 3 pane, this process carries that pane's identity; no child may inherit it.
   for (const key of ARCO_PANE_ENV_KEYS) {
     delete process.env[key]
   }
   const version = arcoCliVersion(app.getVersion())
   configureArcoState({ dir: join(app.getPath('userData'), 'arco'), version })
-  registerArcoRoutes(ARCO_SESSION_ROUTES)
+  registerArcoRoutes(arcoSessionRoutes(deps))
   registerArcoTools(ARCO_SESSION_TOOLS)
   try {
     await startArcoListener()

@@ -200,7 +200,7 @@ export async function initializeMainProcessRuntimeLaunch(
   if (!serveOptions) {
     // Before any terminal spawns: panes read its endpoint and CLI launcher at spawn.
     const { startArco } = await import('../../arco/arco-startup')
-    await startArco()
+    await startArco({ composerHold: (ptyId) => runtime.readComposerDraftHold(ptyId) })
   }
   installMainProcessConnectorCloud(serveOptions !== null)
   const shellPathReady = shellPathHydration ? shellPathHydration.whenReady() : Promise.resolve()
