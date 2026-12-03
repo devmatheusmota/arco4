@@ -19,6 +19,8 @@ export type Arco3ImportRecord = {
 export type BoardMeta = {
   /** ADO org/project for bare ids (`--ado 22447`); Arco 3 kept them in Preferences. */
   adoDefaults?: { org?: string; project?: string }
+  /** Where a task lands when neither `project` nor the caller's directory names one (Arco 3 rule). */
+  activeProjectId?: string
   lastArco3Import?: Arco3ImportRecord
   /** Ids deleted on this board, so a later import does not bring them back. */
   tombstones?: string[]

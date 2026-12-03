@@ -94,7 +94,12 @@ export function importedProject(raw: unknown, now: number): BoardProject | null 
   }
 }
 
-type Arco3File = { projects?: unknown[]; todos?: unknown[]; preferences?: Record<string, unknown> }
+type Arco3File = {
+  projects?: unknown[]
+  todos?: unknown[]
+  preferences?: Record<string, unknown>
+  activeProjectId?: unknown
+}
 
 function mergeProjects(
   current: readonly BoardProject[],
@@ -206,12 +211,16 @@ export async function importArco3Profile(
     ? [...tombstones].filter((id) => !validTodos.some((todo) => todo.id === id))
     : [...tombstones]
   const adoDefaults = meta.adoDefaults ?? adoDefaultsFrom(file.preferences)
+  const activeProjectId =
+    meta.activeProjectId ??
+    (typeof file.activeProjectId === 'string' ? file.activeProjectId : undefined)
   const next: BoardState = {
     projects,
     todos: merged.todos,
     meta: {
       ...meta,
       ...(adoDefaults ? { adoDefaults } : {}),
+      ...(activeProjectId ? { activeProjectId } : {}),
       lastArco3Import: record,
       ...(remainingTombstones.length > 0 ? { tombstones: remainingTombstones } : {})
     }
