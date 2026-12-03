@@ -80,15 +80,7 @@ export class Arco3ProjectsExport {
       })
   }
 
-  /** Quit path: whatever changed since the last write lands before the process exits. */
-  flushSync(): void {
-    if (this.timer) {
-      clearTimeout(this.timer)
-      this.timer = null
-    }
-    this.writer.writeSync(() => encodeArco3ProjectsFile(this.store))
-  }
-
+  /** Quit path: a change still waiting out the throttle lands before close resolves. */
   async close(): Promise<void> {
     this.unsubscribe?.()
     this.unsubscribe = null

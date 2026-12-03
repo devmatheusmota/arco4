@@ -1,7 +1,8 @@
 // Status history, one JSON line per transition, appended and never rewritten (Arco 3 todo-events.jsonl).
-import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isJsonRecord } from '../../shared/arco-board/json-record'
 import type { TodoEvent } from '../../shared/arco-board/task-types'
+import { OrderedFileAppender, readTextIfPresent } from './board-file-io'
 
 export const TODO_EVENTS_FILE = 'todo-events.jsonl'
 
@@ -29,9 +30,10 @@ export function parseTodoEvents(text: string): TodoEvent[] {
       continue
     }
     try {
-      const raw = JSON.parse(line) as TodoEvent
-      if (typeof raw?.id === 'string' && typeof raw.to === 'string') {
-        events.push(raw)
+      const raw: unknown = JSON.parse(line)
+      if (isJsonRecord(raw) && typeof raw.id === 'string' && typeof raw.to === 'string') {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the line is an Arco status event; id and to, the fields every reader keys on, are checked above, and the line is re-encoded field by field on write.
+        events.push(raw as TodoEvent)
       }
     } catch {
       // A torn line from a crash mid-append carries nothing worth keeping.
@@ -41,7 +43,11 @@ export function parseTodoEvents(text: string): TodoEvent[] {
 }
 
 export class TodoEventsLog {
-  constructor(readonly dir: string) {}
+  private readonly appender: OrderedFileAppender
+
+  constructor(readonly dir: string) {
+    this.appender = new OrderedFileAppender(this.path, 'status history')
+  }
 
   get path(): string {
     return join(this.dir, TODO_EVENTS_FILE)
@@ -51,19 +57,24 @@ export class TodoEventsLog {
     if (events.length === 0) {
       return
     }
-    try {
-      appendFileSync(this.path, events.map(encodeEvent).join(''), 'utf8')
-    } catch (error) {
-      // The board already moved; a lost history line is not a reason to fail the edit.
-      console.error('[arco-board] could not append status history:', error)
-    }
+    // The board already moved; a failed history write is logged, never a reason to fail the edit.
+    this.appender.append(events.map(encodeEvent).join(''))
   }
 
-  readAll(): TodoEvent[] {
-    return existsSync(this.path) ? parseTodoEvents(readFileSync(this.path, 'utf8')) : []
+  async readAll(): Promise<TodoEvent[]> {
+    await this.appender.idle()
+    return parseTodoEvents((await readTextIfPresent(this.path)) ?? '')
   }
 
-  historyOf(todoId: string): TodoEvent[] {
-    return this.readAll().filter((event) => event.id === todoId)
+  async historyOf(todoId: string): Promise<TodoEvent[]> {
+    return (await this.readAll()).filter((event) => event.id === todoId)
+  }
+
+  idle(): Promise<void> {
+    return this.appender.idle()
+  }
+
+  close(): Promise<void> {
+    return this.appender.close()
   }
 }

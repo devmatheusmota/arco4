@@ -1,6 +1,5 @@
 // argv parsing of `arco todo ...` (Arco 3 electron/cli.cjs); messages are pt-BR without accents.
 import { ALL_STATUSES_HYPHEN, KIND_STATUSES_HYPHEN, TODO_KINDS } from './task-kinds'
-import type { TodoKind } from './task-types'
 
 /** Words that read as a subcommand: `arco todo show abc` must not become a task named "show abc". */
 export const TODO_SUBCOMMANDS = new Set([
@@ -72,7 +71,10 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     force: false
   }
   const words: string[] = []
-  const valueFlags: Record<string, keyof TodoAddArgs> = {
+  const valueFlags: Record<
+    string,
+    'project' | 'kind' | 'status' | 'priority' | 'notes' | 'adoRefInput' | 'session'
+  > = {
     '--project': 'project',
     '--kind': 'kind',
     '--status': 'status',
@@ -86,7 +88,7 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     if (arg === '--tag') {
       parsed.tags.push(args[++index])
     } else if (Object.hasOwn(valueFlags, arg)) {
-      ;(parsed as Record<string, unknown>)[valueFlags[arg]] = args[++index]
+      parsed[valueFlags[arg]] = args[++index]
     } else if (arg === '--force') {
       parsed.force = true
     } else if (arg.startsWith('--')) {
@@ -125,7 +127,8 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
   const payload: Record<string, unknown> = { ref: ref ?? '' }
   const push = (key: string, value: string | undefined): void => {
     if (value) {
-      payload[key] = [...((payload[key] as string[] | undefined) ?? []), value]
+      const current: unknown = payload[key]
+      payload[key] = Array.isArray(current) ? [...current, value] : [value]
     }
   }
   const valueFlags: Record<string, string> = {
@@ -189,23 +192,28 @@ export function parseTodoList(args: readonly string[]): TodoListArgs {
       if (!value || value.startsWith('--')) {
         throw new Error(`arco todo list: ${arg} sem valor`)
       }
-      request[arg.slice(2) as 'kind' | 'status' | 'project'] = value
+      if (arg === '--kind') {
+        request.kind = value
+      } else if (arg === '--status') {
+        request.status = value
+      } else {
+        request.project = value
+      }
     } else if (arg.startsWith('-')) {
       throw new Error(`arco todo list: opcao desconhecida: ${arg}`)
     } else {
       throw new Error(`arco todo list: argumento a mais: ${arg}`)
     }
   }
-  if (request.kind && !(TODO_KINDS as readonly string[]).includes(request.kind)) {
+  const kind = TODO_KINDS.find((entry) => entry === request.kind)
+  if (request.kind && !kind) {
     throw new Error(
       `arco todo list: tipo desconhecido: ${request.kind} (use: ${TODO_KINDS.join(' | ')})`
     )
   }
   if (request.status) {
     const status = request.status.replace(/_/g, '-')
-    const known = request.kind
-      ? [...KIND_STATUSES_HYPHEN[request.kind as TodoKind], 'paused', 'done']
-      : ALL_STATUSES_HYPHEN
+    const known = kind ? [...KIND_STATUSES_HYPHEN[kind], 'paused', 'done'] : ALL_STATUSES_HYPHEN
     if (!known.includes(status)) {
       throw new Error(
         `arco todo list: status desconhecido: ${request.status} (use: ${known.join(' | ')})`

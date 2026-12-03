@@ -18,25 +18,31 @@ import type {
   TodoStatus
 } from '../../shared/arco-board/task-types'
 import { BoardJournal, type BoardLoadReport } from './board-journal'
-import type { BoardMeta, BoardState } from './board-snapshot-codec'
+import { emptyBoardState, type BoardMeta, type BoardState } from './board-snapshot-codec'
 import { createTaskId, SHORT_ID_LENGTH } from './task-id'
 import { TodoEventsLog } from './todo-events-log'
 
 export type BoardChange = { kind: 'todos' | 'projects' | 'meta' | 'all' }
 
 export class BoardStore {
-  private state: BoardState
   private readonly listeners = new Set<(change: BoardChange) => void>()
-  readonly journal: BoardJournal
   readonly events: TodoEventsLog
-  readonly loadReport: BoardLoadReport
 
-  constructor(readonly dir: string) {
-    this.journal = new BoardJournal(dir, () => this.state)
+  private constructor(
+    readonly dir: string,
+    readonly journal: BoardJournal,
+    private state: BoardState,
+    readonly loadReport: BoardLoadReport
+  ) {
     this.events = new TodoEventsLog(dir)
-    const { state, report } = this.journal.load()
-    this.state = state
-    this.loadReport = report
+  }
+
+  static async open(dir: string): Promise<BoardStore> {
+    let store: BoardStore | null = null
+    const journal = new BoardJournal(dir, () => store?.state ?? emptyBoardState())
+    const { state, report } = await journal.load()
+    store = new BoardStore(dir, journal, state, report)
+    return store
   }
 
   get todos(): readonly TodoItem[] {
@@ -187,20 +193,25 @@ export class BoardStore {
     this.notify({ kind: 'meta' })
   }
 
-  /** Waits out a background compaction; call before computing a state for replaceAll. */
+  /** Waits out a background compaction. */
   whenIdle(): Promise<void> {
     return this.journal.idle()
   }
 
-  /** Bulk replacement (the import): one snapshot write instead of a journal line per task. */
-  replaceAll(state: BoardState): void {
+  /** Resolves once every change and history line so far is in its file. */
+  async written(): Promise<void> {
+    await Promise.all([this.journal.written(), this.events.idle()])
+  }
+
+  /** Bulk replacement (the import): the state changes now, then one snapshot write lands it. */
+  async replaceAll(state: BoardState): Promise<void> {
     this.state = state
-    this.journal.writeSnapshotSync()
     this.notify({ kind: 'all' })
+    await this.journal.snapshotNow()
   }
 
   async close(): Promise<void> {
     this.listeners.clear()
-    await this.journal.close()
+    await Promise.all([this.journal.close(), this.events.close()])
   }
 }

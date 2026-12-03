@@ -13,7 +13,6 @@ import type {
   TodoAdoRef,
   TodoItem,
   TodoKind,
-  TodoPriority,
   TodoSessionOwner,
   TodoStatus
 } from '../../shared/arco-board/task-types'
@@ -68,7 +67,7 @@ export function priorityProblem(priority: unknown): string | null {
   if (priority === undefined || priority === null || priority === '') {
     return null
   }
-  return TODO_PRIORITIES.includes(priority as TodoPriority)
+  return TODO_PRIORITIES.some((entry) => entry === priority)
     ? null
     : `Prioridade desconhecida: ${String(priority)} (use: ${TODO_PRIORITIES.join(' | ')})`
 }

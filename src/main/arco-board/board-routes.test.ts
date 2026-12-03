@@ -28,10 +28,7 @@ describe('board routes (Arco 3 contract)', () => {
   let dir: string
   let store: BoardStore
   let routes: Record<BoardRouteName, BoardRoute>
-  const deps: { store: BoardStore; sessions: BoardSessionDirectory } = {
-    store: null as unknown as BoardStore,
-    sessions: detachedSessionDirectory
-  }
+  let deps: { store: BoardStore; sessions: BoardSessionDirectory }
   // Through the MCP tool shape: payload -> route -> result, as the server does.
   const callTool = (name: string, args: Record<string, unknown>, caller: string | null = null) => {
     const definition = tool(name)
@@ -39,11 +36,10 @@ describe('board routes (Arco 3 contract)', () => {
     return answer.ok ? { ok: true, structured: definition.result(answer.data, args) } : answer
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'arco-board-routes-'))
-    store = new BoardStore(dir)
-    deps.store = store
-    deps.sessions = detachedSessionDirectory
+    store = await BoardStore.open(dir)
+    deps = { store, sessions: detachedSessionDirectory }
     routes = createBoardRoutes(deps)
     store.putProject({
       id: 'projSOA0000000000000x',
@@ -133,9 +129,10 @@ describe('board routes (Arco 3 contract)', () => {
       }
     })
     const viaCli = routes.todo({ title: 'no diretório', tags: [], cwd: '/abs/soa/sub' }, ctx)
-    expect(viaCli.ok && (viaCli.data as { todo: TodoItem }).todo.projectId).toBe(
-      'projSOA0000000000000x'
-    )
+    expect(viaCli).toMatchObject({
+      ok: true,
+      data: { todo: { projectId: 'projSOA0000000000000x' } }
+    })
     expect(routes.todo({ title: 'x', project: 'Medtest' }, ctx)).toEqual({
       ok: false,
       message:
@@ -159,7 +156,7 @@ describe('board routes (Arco 3 contract)', () => {
     expect(store.getTodo('Zz9Kp00000000000000xx')?.notes).toBe('um\n\ndois')
   })
 
-  it('reads statuses against the kind, aliases included, and keeps done in sync', () => {
+  it('reads statuses against the kind, aliases included, and keeps done in sync', async () => {
     const edit = (args: Record<string, unknown>) => callTool('todo_edit', { ref: 'aorOz', ...args })
     expect(edit({ kind: 'pr', status: 'review' })).toMatchObject({
       structured: { todo: { kind: 'pr', status: 'pr-waiting-review' } }
@@ -177,7 +174,9 @@ describe('board routes (Arco 3 contract)', () => {
     expect(store.todos.at(-1)?.id).toBe(done.id)
     callTool('todo_status', { ref: 'aorOz', status: 'todo' })
     expect(store.getTodo('aorOzGxfwrTzc17cf9hp_')).not.toHaveProperty('completedAt')
-    const history = store.events.historyOf(done.id).map((event) => `${event.from}>${event.to}`)
+    const history = (await store.events.historyOf(done.id)).map(
+      (event) => `${event.from}>${event.to}`
+    )
     expect(history).toEqual([
       'null>todo',
       'todo>pr_draft',
@@ -194,13 +193,20 @@ describe('board routes (Arco 3 contract)', () => {
       { ref: 'aorOz', kind: 'task', status: 'in-progress', session: 'current' },
       'paneAAAAAAAAAAAAAAAAA'
     )
-    const raw = routes['todo/list']({}, ctx)
-    const listed = raw.ok ? (raw.data as { todos: TodoItem[] }).todos : []
     // A status change re-places the task at the end of the open block, as in Arco 3.
-    expect(listed.map((todo) => todo.id.slice(0, 4))).toEqual(['aorQ', 'Zz9K', 'aorO'])
-    expect(listed[2]).toMatchObject({
-      status: 'task_in_progress',
-      session: { id: 'paneAAAAAAAAAAAAAAAAA' }
+    expect(routes['todo/list']({}, ctx)).toMatchObject({
+      ok: true,
+      data: {
+        todos: [
+          { id: 'aorQ1111111111111111x' },
+          { id: 'Zz9Kp00000000000000xx' },
+          {
+            id: 'aorOzGxfwrTzc17cf9hp_',
+            status: 'task_in_progress',
+            session: { id: 'paneAAAAAAAAAAAAAAAAA' }
+          }
+        ]
+      }
     })
     expect(callTool('todo_list', { kind: 'task', status: 'task-in-progress' })).toEqual({
       ok: true,

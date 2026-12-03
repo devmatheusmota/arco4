@@ -2,12 +2,14 @@
 // Policy: an import only creates what this board lacks. A task already here stays as it is, and so
 // does one deleted here (tombstoned). `overwrite: true` re-imports on top: Arco 3's copy replaces
 // the task in place and a tombstoned one comes back. Nothing is ever written under the Arco 3 dir.
-import { existsSync, readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { normalizeTodoKind, todoKindInitialStatus } from '../../shared/arco-board/task-kinds'
 import { openTaskInsertIndex } from '../../shared/arco-board/task-normalization'
 import type { BoardProject, TodoItem } from '../../shared/arco-board/task-types'
+import { readTextIfPresent } from './board-file-io'
 import type { Arco3ImportRecord, BoardState } from './board-snapshot-codec'
 import type { BoardStore } from './board-store'
 import { parseTodoEvents, TODO_EVENTS_FILE, todoEventKey } from './todo-events-log'
@@ -43,11 +45,10 @@ const TODO_FIELDS = new Set([
 ])
 
 /** Keeps the task's own fields verbatim and in their order; fills only what a reader needs. */
-export function importedTodo(raw: unknown): TodoItem | null {
-  if (!raw || typeof raw !== 'object') {
+export function importedTodo(source: unknown): TodoItem | null {
+  if (!isJsonRecord(source)) {
     return null
   }
-  const source = raw as Record<string, unknown>
   if (typeof source.id !== 'string' || !source.id.trim() || typeof source.title !== 'string') {
     return null
   }
@@ -72,14 +73,14 @@ export function importedTodo(raw: unknown): TodoItem | null {
   if (typeof todo.createdAt !== 'number') {
     todo.createdAt = 0
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: id and title are checked and every required field is filled above; the rest are Arco 3's own TodoItem fields, copied verbatim.
   return todo as TodoItem
 }
 
-export function importedProject(raw: unknown, now: number): BoardProject | null {
-  if (!raw || typeof raw !== 'object') {
+export function importedProject(source: unknown, now: number): BoardProject | null {
+  if (!isJsonRecord(source)) {
     return null
   }
-  const source = raw as Record<string, unknown>
   if (typeof source.id !== 'string' || !source.id || typeof source.name !== 'string') {
     return null
   }
@@ -92,13 +93,6 @@ export function importedProject(raw: unknown, now: number): BoardProject | null 
     ...(source.archived === true ? { archived: true } : {}),
     ...(typeof source.color === 'string' ? { color: source.color } : {})
   }
-}
-
-type Arco3File = {
-  projects?: unknown[]
-  todos?: unknown[]
-  preferences?: Record<string, unknown>
-  activeProjectId?: unknown
 }
 
 function mergeProjects(
@@ -171,11 +165,14 @@ export async function importArco3Profile(
 ): Promise<Arco3ImportRecord> {
   const source = options.sourceFile ?? defaultArco3ProfileFile()
   const overwrite = options.overwrite === true
-  const file = JSON.parse(readFileSync(source, 'utf8')) as Arco3File
-  const eventsFile = join(dirname(source), TODO_EVENTS_FILE)
-  const sourceEvents = existsSync(eventsFile)
-    ? parseTodoEvents(readFileSync(eventsFile, 'utf8'))
-    : []
+  const file: unknown = JSON.parse(await readFile(source, 'utf8'))
+  if (!isJsonRecord(file)) {
+    throw new Error(`${source} não é um projects.json do Arco 3`)
+  }
+  const sourceEvents = parseTodoEvents(
+    (await readTextIfPresent(join(dirname(source), TODO_EVENTS_FILE))) ?? ''
+  )
+  const known = new Set((await store.events.readAll()).map(todoEventKey))
   const now = Date.now()
   const rawTodos = Array.isArray(file.todos) ? file.todos : []
   const incomingTodos = rawTodos.map(importedTodo)
@@ -194,7 +191,6 @@ export async function importArco3Profile(
     incomingProjects,
     overwrite
   )
-  const known = new Set(store.events.readAll().map(todoEventKey))
   const missingEvents = sourceEvents.filter((event) => !known.has(todoEventKey(event)))
   const record: Arco3ImportRecord = {
     at: now,
@@ -210,7 +206,9 @@ export async function importArco3Profile(
   const remainingTombstones = overwrite
     ? [...tombstones].filter((id) => !validTodos.some((todo) => todo.id === id))
     : [...tombstones]
-  const adoDefaults = meta.adoDefaults ?? adoDefaultsFrom(file.preferences)
+  const adoDefaults =
+    meta.adoDefaults ??
+    adoDefaultsFrom(isJsonRecord(file.preferences) ? file.preferences : undefined)
   const activeProjectId =
     meta.activeProjectId ??
     (typeof file.activeProjectId === 'string' ? file.activeProjectId : undefined)
@@ -228,7 +226,7 @@ export async function importArco3Profile(
   if (remainingTombstones.length === 0) {
     delete next.meta.tombstones
   }
-  store.replaceAll(next)
   store.events.append(missingEvents)
+  await store.replaceAll(next)
   return record
 }

@@ -22,9 +22,9 @@ describe('Arco 3 projects.json export and Orca project mapping', () => {
   let dir: string
   let store: BoardStore
 
-  beforeEach(() => {
+  beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'arco-board-export-'))
-    store = new BoardStore(dir)
+    store = await BoardStore.open(dir)
     store.putProject({
       id: 'projSOA0000000000000x',
       name: 'SOA',
@@ -67,9 +67,9 @@ describe('Arco 3 projects.json export and Orca project mapping', () => {
       activeProjectId: 'projSOA0000000000000x'
     })
     store.updateTodo(task.id, (todo) => ({ ...todo, notes: 'nova' }))
-    exporter.flushSync()
-    expect(read().todos[0].notes).toBe('nova')
+    // Inside the throttle window: close() must still land it.
     await exporter.close()
+    expect(read().todos[0].notes).toBe('nova')
   })
 
   it('registers a project directory in Orca once and records the repo id', async () => {
@@ -84,7 +84,10 @@ describe('Arco 3 projects.json export and Orca project mapping', () => {
         return repo
       }
     }
-    const probe = { isDirectory: (path: string) => path === '/abs/soa', isGitCheckout: () => true }
+    const probe = {
+      isDirectory: async (path: string) => path === '/abs/soa',
+      isGitCheckout: async () => true
+    }
     const [first, concurrent] = await Promise.all([
       ensureOrcaProject(store, 'soa', runtime, probe),
       ensureOrcaProject(store, 'SOA', runtime, probe)

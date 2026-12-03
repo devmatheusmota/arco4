@@ -1,3 +1,4 @@
+import { isJsonRecord } from './json-record'
 import type {
   TodoItem,
   TodoPriority,
@@ -55,24 +56,24 @@ export function normalizeTodoTags(value: unknown): string[] {
 
 /** Only the id is required: a link written after its pane closed carries nothing else. */
 export function normalizeTodoSessionOwner(value: unknown): TodoSessionOwner | null {
-  const raw = value as Partial<TodoSessionOwner> | null | undefined
-  const id = typeof raw?.id === 'string' ? raw.id.trim() : ''
+  const raw = isJsonRecord(value) ? value : {}
+  const id = typeof raw.id === 'string' ? raw.id.trim() : ''
   if (!id) {
     return null
   }
   const text = (input: unknown): string | undefined =>
     typeof input === 'string' && input.trim() ? input.trim().slice(0, 200) : undefined
-  const projectId = text(raw?.projectId)
-  const agent = text(raw?.agent)
-  const name = text(raw?.name)
-  const cwd = text(raw?.cwd)
+  const projectId = text(raw.projectId)
+  const agent = text(raw.agent)
+  const name = text(raw.name)
+  const cwd = text(raw.cwd)
   return {
     id,
     ...(projectId ? { projectId } : {}),
     ...(agent ? { agent } : {}),
     ...(name ? { name } : {}),
     ...(cwd ? { cwd } : {}),
-    linkedAt: typeof raw?.linkedAt === 'number' ? raw.linkedAt : 0
+    linkedAt: typeof raw.linkedAt === 'number' ? raw.linkedAt : 0
   }
 }
 

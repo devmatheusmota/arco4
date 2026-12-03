@@ -9,6 +9,7 @@
 //   board.setSessionDirectory(P1's panes): resolves `session: "current"`, pa-N and live holders.
 //   board.projectsJsonPath: Arco 3 format export for ARCO_PROJECTS_JSON in the panes.
 //   board.ensureOrcaProject(ref, runtime): registers the project's directory as an Orca repo once.
+//   await board.close() on quit: journal, history and export writes are async and land there.
 import { join } from 'node:path'
 import type {
   TodoItem,
@@ -57,14 +58,12 @@ export type ArcoBoard = {
   projectsJsonPath: string
   /** Registers the board project's directory as an Orca repo once (runtime = OrcaRuntimeService). */
   ensureOrcaProject(ref: string, runtime: OrcaRepoRuntime): Promise<EnsuredOrcaProject>
-  /** Quit path: lands the pending export synchronously (the journal is already on disk). */
-  flushSync(): void
   close(): Promise<void>
 }
 
 export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoard> {
   const dir = join(options.userDataDir, ARCO_BOARD_DIR)
-  const store = new BoardStore(dir)
+  const store = await BoardStore.open(dir)
   const deps: BoardRouteDeps = { store, sessions: detachedSessionDirectory }
   const runImport = (importOptions: Arco3ImportOptions = {}) =>
     importArco3Profile(store, { sourceFile: options.arco3ProfileFile, ...importOptions })
@@ -116,7 +115,6 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
       }),
     projectsJsonPath: projectsExport.path,
     ensureOrcaProject: (ref, runtime) => ensureOrcaProject(store, ref, runtime),
-    flushSync: () => projectsExport.flushSync(),
     close: async () => {
       await projectsExport.close()
       await store.close()

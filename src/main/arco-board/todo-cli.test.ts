@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runTodoCli } from '../../shared/arco-board/todo-cli-run'
-import { createBoardRoutes, type BoardRouteName } from './board-routes'
+import { BOARD_ROUTE_NAMES, createBoardRoutes } from './board-routes'
 import { detachedSessionDirectory } from './board-session-directory'
 import { BoardStore } from './board-store'
 
@@ -13,9 +13,9 @@ describe('arco todo (CLI output contract)', () => {
   let out: string[]
   let run: (...argv: string[]) => Promise<string>
 
-  beforeEach(() => {
+  beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'arco-board-cli-'))
-    store = new BoardStore(dir)
+    store = await BoardStore.open(dir)
     store.putProject({
       id: 'projSOA0000000000000x',
       name: 'SOA',
@@ -30,7 +30,11 @@ describe('arco todo (CLI output contract)', () => {
         // What the listener does: route the payload, answer the CLI's post() contract.
         post: async (route, payload) => {
           const caller = typeof payload.sessionId === 'string' ? payload.sessionId : null
-          const answer = routes[route as BoardRouteName](payload, { callerSessionId: caller })
+          const name = BOARD_ROUTE_NAMES.find((entry) => entry === route)
+          if (!name) {
+            throw new Error(`no route ${route}`)
+          }
+          const answer = routes[name](payload, { callerSessionId: caller })
           if (!answer.ok) {
             throw new Error(answer.message)
           }

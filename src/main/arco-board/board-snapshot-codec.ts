@@ -46,9 +46,9 @@ export function emptyBoardState(): BoardState {
 }
 
 // Items are replaced, never mutated, so a cached string stays valid for its object.
-const encoded = new WeakMap<object, string>()
+const encoded = new WeakMap<TodoItem | BoardProject, string>()
 
-function encodeItem(item: object): string {
+function encodeItem(item: TodoItem | BoardProject): string {
   let text = encoded.get(item)
   if (text === undefined) {
     text = JSON.stringify(item)
@@ -57,7 +57,7 @@ function encodeItem(item: object): string {
   return text
 }
 
-export function encodeItems(items: readonly object[]): string {
+export function encodeItems(items: readonly (TodoItem | BoardProject)[]): string {
   return `[${items.map(encodeItem).join(',')}]`
 }
 
@@ -69,7 +69,14 @@ export function encodeSnapshot(state: BoardState, seq: number): string {
 }
 
 export function decodeSnapshot(text: string): { state: BoardState; seq: number } {
-  const raw = JSON.parse(text) as Partial<BoardState> & { seq?: unknown; format?: unknown }
+  // board.json is written only by encodeSnapshot; the checks guard a hand-edited or truncated file.
+  const raw: {
+    format?: unknown
+    seq?: unknown
+    meta?: BoardMeta
+    projects?: unknown
+    todos?: unknown
+  } = JSON.parse(text) ?? {}
   if (raw.format !== SNAPSHOT_FORMAT) {
     throw new Error(`unsupported board snapshot format: ${String(raw.format)}`)
   }

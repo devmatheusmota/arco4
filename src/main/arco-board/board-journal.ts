@@ -1,23 +1,11 @@
-// Board persistence: a snapshot (board.json) plus an append-only journal of single-item writes.
-// One edit appends one line (the changed task, ~5 KB) instead of rewriting the 4 MB board;
-// the journal folds into a new snapshot in the background once it grows.
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  truncateSync,
-  writeFileSync,
-  writeSync
-} from 'node:fs'
+// Board persistence: a snapshot (board.json) plus append-only journal files of single-item writes.
+// One edit appends one line (the changed task, ~5 KB) instead of rewriting the 4 MB board. A
+// compaction moves later appends to a new journal file, writes the snapshot in the background and
+// only then deletes the older files, so an edit that lands meanwhile is never lost.
+import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  durableWriteTempPath,
-  writeFileDurableIfCurrent,
-  writeFileDurableSync
-} from '../filesystem/durable-file-write'
+import { durableWriteTempPath, writeFileDurableIfCurrent } from '../filesystem/durable-file-write'
+import { OrderedFileAppender, readTextIfPresent } from './board-file-io'
 import {
   applyJournalOp,
   decodeSnapshot,
@@ -29,10 +17,14 @@ import {
 } from './board-snapshot-codec'
 
 export const BOARD_SNAPSHOT_FILE = 'board.json'
-export const BOARD_JOURNAL_FILE = 'board-journal.jsonl'
+const JOURNAL_FILE = /^board-journal-(\d+)\.jsonl$/
 const COMPACT_AFTER_BYTES = 1024 * 1024
 const COMPACT_AFTER_LINES = 500
 const COMPACT_IDLE_MS = 2000
+
+export function boardJournalFile(generation: number): string {
+  return `board-journal-${generation}.jsonl`
+}
 
 export type BoardLoadReport = {
   snapshotSeq: number
@@ -41,21 +33,22 @@ export type BoardLoadReport = {
   tornTail: boolean
 }
 
-function writeFully(fd: number, text: string): void {
-  const buffer = Buffer.from(text, 'utf8')
-  let offset = 0
-  while (offset < buffer.length) {
-    offset += writeSync(fd, buffer, offset, buffer.length - offset)
-  }
+async function journalGenerations(dir: string): Promise<number[]> {
+  const generations = (await readdir(dir)).flatMap((name) => {
+    const match = JOURNAL_FILE.exec(name)
+    return match ? [Number(match[1])] : []
+  })
+  return generations.sort((a, b) => a - b)
 }
 
 export class BoardJournal {
   private seq = 0
   private snapshotSeq = 0
-  private fd: number | null = null
+  private generation = 0
+  private appender: OrderedFileAppender | null = null
   private journalBytes = 0
   private journalLines = 0
-  private pendingDuringCompaction: string[] | null = null
+  private replaced = false
   private compaction: Promise<void> | null = null
   private compactTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -68,18 +61,16 @@ export class BoardJournal {
     return join(this.dir, BOARD_SNAPSHOT_FILE)
   }
 
-  get journalPath(): string {
-    return join(this.dir, BOARD_JOURNAL_FILE)
+  journalPath(generation: number): string {
+    return join(this.dir, boardJournalFile(generation))
   }
 
-  /** Reads snapshot + journal; drops a torn last line so the next append starts clean. */
-  load(): { state: BoardState; report: BoardLoadReport } {
-    mkdirSync(this.dir, { recursive: true })
-    let state = emptyBoardState()
-    let seq = 0
-    if (existsSync(this.snapshotPath)) {
-      ;({ state, seq } = decodeSnapshot(readFileSync(this.snapshotPath, 'utf8')))
-    }
+  /** Snapshot plus every journal file in order; appends go to a new file, so a torn line stays inert. */
+  async load(): Promise<{ state: BoardState; report: BoardLoadReport }> {
+    await mkdir(this.dir, { recursive: true })
+    const snapshot = await readTextIfPresent(this.snapshotPath)
+    const { state, seq } =
+      snapshot === null ? { state: emptyBoardState(), seq: 0 } : decodeSnapshot(snapshot)
     this.snapshotSeq = seq
     this.seq = seq
     const report: BoardLoadReport = {
@@ -88,46 +79,47 @@ export class BoardJournal {
       skippedLines: 0,
       tornTail: false
     }
-    const text = existsSync(this.journalPath) ? readFileSync(this.journalPath, 'utf8') : ''
-    const complete = text.endsWith('\n') ? text : text.slice(0, text.lastIndexOf('\n') + 1)
-    if (complete.length !== text.length) {
-      report.tornTail = true
-      truncateSync(this.journalPath, Buffer.byteLength(complete, 'utf8'))
-    }
-    const lines = complete.split('\n').filter(Boolean)
-    for (const line of lines) {
-      let entry: JournalOp & { seq?: number }
-      try {
-        entry = JSON.parse(line)
-      } catch {
-        report.skippedLines += 1
-        continue
+    const generations = await journalGenerations(this.dir)
+    for (const generation of generations) {
+      const text = (await readTextIfPresent(this.journalPath(generation))) ?? ''
+      report.tornTail ||= text.length > 0 && !text.endsWith('\n')
+      for (const line of text.split('\n')) {
+        if (!line) {
+          continue
+        }
+        this.journalBytes += Buffer.byteLength(line, 'utf8') + 1
+        this.journalLines += 1
+        let entry: JournalOp & { seq?: number }
+        try {
+          entry = JSON.parse(line)
+        } catch {
+          report.skippedLines += 1
+          continue
+        }
+        const entrySeq = typeof entry.seq === 'number' ? entry.seq : 0
+        if (entrySeq <= seq) {
+          continue
+        }
+        applyJournalOp(state, entry)
+        report.replayed += 1
+        this.seq = Math.max(this.seq, entrySeq)
       }
-      const entrySeq = typeof entry.seq === 'number' ? entry.seq : 0
-      if (entrySeq <= seq) {
-        continue
-      }
-      applyJournalOp(state, entry)
-      report.replayed += 1
-      this.seq = Math.max(this.seq, entrySeq)
     }
-    this.journalBytes = Buffer.byteLength(complete, 'utf8')
-    this.journalLines = lines.length
-    this.fd = openSync(this.journalPath, 'a')
+    this.generation = (generations.at(-1) ?? 0) + 1
+    this.appender = new OrderedFileAppender(this.journalPath(this.generation), 'board journal')
     if (this.journalLines > 0) {
       this.scheduleCompaction()
     }
     return { state, report }
   }
 
-  /** Appends one change. Synchronous on purpose: a returned write is already in the file. */
+  /** Queues one change; it reaches the file within the same turn of the event loop or the next. */
   record(op: JournalOp): void {
-    if (this.fd === null) {
+    if (!this.appender) {
       throw new Error('board journal is not open')
     }
     const line = encodeJournalLine(++this.seq, op)
-    writeFully(this.fd, line)
-    this.pendingDuringCompaction?.push(line)
+    this.appender.append(line)
     this.journalBytes += Buffer.byteLength(line, 'utf8')
     this.journalLines += 1
     if (this.journalBytes > COMPACT_AFTER_BYTES || this.journalLines > COMPACT_AFTER_LINES) {
@@ -136,7 +128,7 @@ export class BoardJournal {
   }
 
   scheduleCompaction(): void {
-    if (this.compactTimer || this.fd === null) {
+    if (this.compactTimer || !this.appender) {
       return
     }
     this.compactTimer = setTimeout(() => {
@@ -156,59 +148,53 @@ export class BoardJournal {
     return this.compaction
   }
 
+  /** The state was replaced outside the journal (bulk import): write it as the snapshot now. */
+  async snapshotNow(): Promise<void> {
+    this.seq += 1
+    this.replaced = true
+    await this.idle()
+    await this.compact()
+  }
+
   private async runCompaction(): Promise<void> {
+    const appender = this.appender
     const seq = this.seq
-    if (seq === this.snapshotSeq && this.journalLines === 0) {
+    const needsSnapshot = this.replaced || seq > this.snapshotSeq
+    if (!appender || (!needsSnapshot && this.journalLines === 0)) {
       return
     }
-    const payload = encodeSnapshot(this.currentState(), seq)
-    this.pendingDuringCompaction = []
-    let renamed = false
+    // Same turn as reading `seq`: every later record() lands in the new file, which survives.
+    const payload = needsSnapshot ? encodeSnapshot(this.currentState(), seq) : null
+    const counted = { bytes: this.journalBytes, lines: this.journalLines }
+    const retired = this.generation
+    this.generation += 1
+    this.replaced = false
+    this.journalBytes = 0
+    this.journalLines = 0
+    const switched = appender.switchTo(this.journalPath(this.generation))
     try {
-      renamed = await writeFileDurableIfCurrent(
-        durableWriteTempPath(this.snapshotPath),
-        this.snapshotPath,
-        payload,
-        () => this.snapshotSeq < seq
-      )
-    } finally {
-      const pending = this.pendingDuringCompaction ?? []
-      this.pendingDuringCompaction = null
-      if (renamed) {
-        this.snapshotSeq = seq
-        if (this.fd !== null) {
-          this.rotateJournal(pending)
+      if (payload !== null) {
+        const published = await writeFileDurableIfCurrent(
+          durableWriteTempPath(this.snapshotPath),
+          this.snapshotPath,
+          payload,
+          () => this.snapshotSeq < seq
+        )
+        if (!published) {
+          return
         }
+        this.snapshotSeq = seq
       }
+    } catch (error) {
+      this.replaced ||= payload !== null
+      this.journalBytes += counted.bytes
+      this.journalLines += counted.lines
+      throw error
+    } finally {
+      await switched
     }
-  }
-
-  /** Whole board in one synchronous write: after a bulk import, and for tests. */
-  writeSnapshotSync(): void {
-    const seq = this.seq
-    writeFileDurableSync(
-      durableWriteTempPath(this.snapshotPath),
-      this.snapshotPath,
-      encodeSnapshot(this.currentState(), seq)
-    )
-    this.snapshotSeq = seq
-    // An in-flight compaction may still publish an older snapshot; its rotation keeps what follows it.
-    if (!this.compaction && this.fd !== null) {
-      this.rotateJournal([])
-    }
-  }
-
-  private rotateJournal(keep: string[]): void {
-    const tmp = durableWriteTempPath(this.journalPath)
-    const text = keep.join('')
-    writeFileSync(tmp, text, 'utf8')
-    if (this.fd !== null) {
-      closeSync(this.fd)
-    }
-    renameSync(tmp, this.journalPath)
-    this.fd = openSync(this.journalPath, 'a')
-    this.journalBytes = Buffer.byteLength(text, 'utf8')
-    this.journalLines = keep.length
+    const stale = (await journalGenerations(this.dir)).filter((entry) => entry <= retired)
+    await Promise.all(stale.map((entry) => rm(this.journalPath(entry), { force: true })))
   }
 
   /** Resolves once no compaction is in flight, so a bulk snapshot cannot race an older one. */
@@ -216,6 +202,12 @@ export class BoardJournal {
     while (this.compaction) {
       await this.compaction.catch(() => {})
     }
+  }
+
+  /** Resolves once every recorded change is in a file. */
+  async written(): Promise<void> {
+    await this.idle()
+    await this.appender?.idle()
   }
 
   get journalSize(): { bytes: number; lines: number } {
@@ -227,10 +219,8 @@ export class BoardJournal {
       clearTimeout(this.compactTimer)
       this.compactTimer = null
     }
-    await this.compaction?.catch(() => {})
-    if (this.fd !== null) {
-      closeSync(this.fd)
-      this.fd = null
-    }
+    await this.idle()
+    await this.appender?.close()
+    this.appender = null
   }
 }

@@ -1,7 +1,7 @@
 // Board project (Arco 3 id, name, directory) <-> Orca repo. session_open needs the Orca repo
 // for a project name; ensureOrcaProject registers the directory through Orca's own addRepo
 // once and records the repo id on the board project (orcaRepoId).
-import { existsSync, statSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BoardProject } from '../../shared/arco-board/task-types'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -23,19 +23,22 @@ export type OrcaRepoRuntime = {
 export const orcaRuntimeFits = (runtime: OrcaRuntimeService): OrcaRepoRuntime => runtime
 
 export type DirectoryProbe = {
-  isDirectory(path: string): boolean
-  isGitCheckout(path: string): boolean
+  isDirectory(path: string): Promise<boolean>
+  isGitCheckout(path: string): Promise<boolean>
+}
+
+async function statOrNull(path: string) {
+  try {
+    return await stat(path)
+  } catch {
+    return null
+  }
 }
 
 const diskProbe: DirectoryProbe = {
-  isDirectory: (path) => {
-    try {
-      return statSync(path).isDirectory()
-    } catch {
-      return false
-    }
-  },
-  isGitCheckout: (path) => existsSync(join(path, '.git'))
+  isDirectory: async (path) => (await statOrNull(path))?.isDirectory() === true,
+  // `.git` is a directory in a clone and a file in a linked worktree.
+  isGitCheckout: async (path) => (await statOrNull(join(path, '.git'))) !== null
 }
 
 export type EnsuredOrcaProject =
@@ -73,14 +76,14 @@ async function ensure(
       created: false
     }
   }
-  if (!probe.isDirectory(path)) {
+  if (!(await probe.isDirectory(path))) {
     return {
       ok: false,
       message: `O diretório ${path} do projeto "${project.name}" não existe neste disco.`
     }
   }
   // addRepo reuses a registration it already has (hidden repos included), so a retry never doubles.
-  const kind = probe.isGitCheckout(path) ? 'git' : 'folder'
+  const kind = (await probe.isGitCheckout(path)) ? 'git' : 'folder'
   const repo = await runtime.addRepo(path, kind, undefined, project.name)
   const current = store.projects.find((entry) => entry.id === project.id) ?? project
   return {

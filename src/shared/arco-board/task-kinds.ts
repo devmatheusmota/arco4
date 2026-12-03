@@ -121,7 +121,7 @@ export function parseTodoKind(value: unknown): TodoKind | null {
     return null
   }
   const kind = value.trim().toLowerCase()
-  return Object.hasOwn(KINDS, kind) ? (kind as TodoKind) : null
+  return TODO_KINDS.find((entry) => entry === kind) ?? null
 }
 
 export function normalizeTodoKind(value: unknown): TodoKind {
@@ -207,14 +207,21 @@ export function spelledStatuses(statuses: readonly string[]): string {
 }
 
 // What the MCP server and the CLI print (Arco 3 electron/todo-kinds.cjs).
-export const KIND_STATUSES_HYPHEN: Record<TodoKind, string[]> = Object.fromEntries(
-  TODO_KINDS.map((kind) => [kind, KINDS[kind].stages.map(hyphenated)])
-) as Record<TodoKind, string[]>
+const hyphenStages = (kind: TodoKind): string[] => KINDS[kind].stages.map(hyphenated)
+export const KIND_STATUSES_HYPHEN: Record<TodoKind, string[]> = {
+  review: hyphenStages('review'),
+  pr: hyphenStages('pr'),
+  task: hyphenStages('task'),
+  refinement: hyphenStages('refinement'),
+  release: hyphenStages('release'),
+  investigation: hyphenStages('investigation'),
+  general: hyphenStages('general')
+}
 export const ALL_STATUSES_HYPHEN: readonly string[] = ALL_TODO_STATUSES.map(hyphenated)
 
 export function kindOf(todo: { kind?: unknown } | null | undefined): TodoKind {
   const kind = String(todo?.kind ?? 'general')
-  return (TODO_KINDS as readonly string[]).includes(kind) ? (kind as TodoKind) : 'general'
+  return TODO_KINDS.find((entry) => entry === kind) ?? 'general'
 }
 
 export function statusesOf(kind: TodoKind): string[] {

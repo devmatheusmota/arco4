@@ -1,6 +1,7 @@
 // The five todo_* tools of the `arco` MCP server, literal from Arco 3 electron/mcp-server.cjs.
 // The server validates args against inputSchema (+ atLeastOneOf), posts payload(args) plus the
 // caller's sessionId to `route`, and on ok answers result(data, args) as structuredContent.
+import { isJsonRecord } from './json-record'
 import { ALL_STATUSES_HYPHEN, kindOf, statusesOf, statusOf, TODO_KINDS } from './task-kinds'
 
 type SchemaProperty = {
@@ -57,13 +58,15 @@ function pick(source: Record<string, unknown>, keys: string[]): Record<string, u
   )
 }
 
-type RawTodo = Record<string, unknown> & {
-  id?: unknown
-  kind?: unknown
-  status?: unknown
-  completed?: unknown
-  session?: { id?: unknown }
-  notes?: unknown
+/** A task as the route answered it (underscore statuses, every field). */
+type RawTodo = Readonly<Record<string, unknown>>
+
+function todoIn(data: unknown): RawTodo | null {
+  return isJsonRecord(data) && isJsonRecord(data.todo) ? data.todo : null
+}
+
+function todosIn(data: unknown): RawTodo[] {
+  return isJsonRecord(data) && Array.isArray(data.todos) ? data.todos.filter(isJsonRecord) : []
 }
 
 /** A listing row: what picks a task out, not everything it holds. */
@@ -76,12 +79,14 @@ export function todoRow(todo: RawTodo): Record<string, unknown> {
     status: statusOf(todo),
     priority: todo.priority ?? 'normal',
     tags: todo.tags ?? [],
-    ...(todo.session?.id ? { session: String(todo.session.id).slice(0, 8) } : {})
+    ...(isJsonRecord(todo.session) && todo.session.id
+      ? { session: String(todo.session.id).slice(0, 8) }
+      : {})
   }
 }
 
 function todoResult(data: unknown): Record<string, unknown> {
-  const todo = (data as { todo?: RawTodo } | null)?.todo
+  const todo = todoIn(data)
   return { todo: todo ? { ...todoRow(todo), notes: todo.notes ?? '' } : null }
 }
 
@@ -133,7 +138,7 @@ export const TODO_MCP_TOOLS: readonly BoardMcpTool[] = [
     route: 'todo/list',
     payload: (args) => pick(args, ['project']),
     result: (data, args) => ({
-      todos: (((data as { todos?: RawTodo[] } | null)?.todos ?? []) as RawTodo[])
+      todos: todosIn(data)
         .map(todoRow)
         .filter((todo) => !args.kind || todo.kind === args.kind)
         .filter((todo) => !args.status || todo.status === args.status)
@@ -148,8 +153,7 @@ export const TODO_MCP_TOOLS: readonly BoardMcpTool[] = [
     route: 'todo/show',
     payload: (args) => ({ ref: args.ref }),
     result: (data) => {
-      const answer = data as { todo?: RawTodo; projectName?: string | null } | null
-      const todo = answer?.todo
+      const todo = todoIn(data)
       return {
         todo: todo
           ? {
@@ -159,7 +163,7 @@ export const TODO_MCP_TOOLS: readonly BoardMcpTool[] = [
               statuses: statusesOf(kindOf(todo))
             }
           : null,
-        projectName: answer?.projectName ?? null
+        projectName: (isJsonRecord(data) ? data.projectName : null) ?? null
       }
     }
   }),

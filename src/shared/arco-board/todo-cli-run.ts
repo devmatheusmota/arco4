@@ -1,8 +1,14 @@
 // `arco todo <sub> ...`: argv -> route call -> stdout, as Arco 3 electron/cli.cjs runTodo.
 // Pure: the CLI shell (P1) injects the HTTP post, the env and the terminal. A refusal throws an
 // Error whose message the caller prints to stderr before exiting 1; success returns (exit 0).
+import { isJsonRecord } from './json-record'
 import { kindOf, statusOf } from './task-kinds'
-import { formatTodoDetail, formatTodoReceipt, formatTodoTable } from './todo-cli-format'
+import {
+  formatTodoDetail,
+  formatTodoReceipt,
+  formatTodoTable,
+  type PrintableTodo
+} from './todo-cli-format'
 import {
   parseTodo,
   parseTodoEdit,
@@ -25,11 +31,13 @@ export type TodoCliIo = {
   writeErr(text: string): void
 }
 
-type Todo = Parameters<typeof formatTodoDetail>[0]
-type Data = { todos?: Todo[]; todo?: Todo; project?: unknown; projectName?: string | null }
+function dataOf(answer: TodoCliAnswer): Record<string, unknown> {
+  return isJsonRecord(answer.data) ? answer.data : {}
+}
 
-function dataOf(answer: TodoCliAnswer): Data {
-  return (answer.data ?? {}) as Data
+function todoOf(answer: TodoCliAnswer): PrintableTodo | null {
+  const todo = dataOf(answer).todo
+  return isJsonRecord(todo) ? todo : null
 }
 
 /** Sent with --session so the app can answer `current`: the pane id, then the directory. */
@@ -51,7 +59,8 @@ async function runList(args: string[], io: TodoCliIo): Promise<void> {
       )
     }
   }
-  const todos = dataOf(answer).todos ?? []
+  const listed: unknown = dataOf(answer).todos
+  const todos = Array.isArray(listed) ? listed.filter(isJsonRecord) : []
   if (answer.stale) {
     io.writeErr('aviso: o app nao respondeu; lista lida do arquivo em disco\n')
   }
@@ -68,14 +77,16 @@ async function runShow(args: string[], io: TodoCliIo): Promise<void> {
     throw new Error('arco todo show: informe a tarefa (id ou trecho do titulo)')
   }
   const answer = await io.post('todo/show', { ref })
-  const data = dataOf(answer) as Data & { sessionId?: string | null }
-  if (!data.todo) {
+  const data = dataOf(answer)
+  const todo = todoOf(answer)
+  if (!todo) {
     throw new Error(`nenhuma tarefa encontrada para "${ref}"`)
   }
+  const projectName = typeof data.projectName === 'string' ? data.projectName : null
   io.writeOut(
     target.has('--json')
-      ? `${JSON.stringify({ ...data.todo, sessionId: data.sessionId ?? null })}\n`
-      : formatTodoDetail(data.todo, data.projectName)
+      ? `${JSON.stringify({ ...todo, sessionId: data.sessionId ?? null })}\n`
+      : formatTodoDetail(todo, projectName)
   )
 }
 
@@ -86,7 +97,7 @@ async function runDelete(args: string[], io: TodoCliIo): Promise<void> {
     throw new Error('arco todo delete: informe a tarefa (id ou trecho do titulo)')
   }
   const found = await io.post('todo/show', { ref })
-  const todo = dataOf(found).todo
+  const todo = todoOf(found)
   if (!todo) {
     throw new Error(`nenhuma tarefa encontrada para "${ref}"`)
   }
@@ -101,7 +112,7 @@ async function runDelete(args: string[], io: TodoCliIo): Promise<void> {
     }
   }
   const answer = await io.post('todo/delete', { ref: todo.id })
-  io.writeOut(formatTodoReceipt('apagada', dataOf(answer).todo ?? todo))
+  io.writeOut(formatTodoReceipt('apagada', todoOf(answer) ?? todo))
 }
 
 async function runAdd(rest: string[], explicit: boolean, io: TodoCliIo): Promise<void> {
@@ -121,7 +132,7 @@ async function runAdd(rest: string[], explicit: boolean, io: TodoCliIo): Promise
     ...(parsed.adoRefInput ? { adoRefInput: parsed.adoRefInput } : {}),
     ...(parsed.session ? { session: parsed.session, force: parsed.force, ...sessionScope(io) } : {})
   })
-  io.writeOut(formatTodoReceipt('criada', dataOf(answer).todo))
+  io.writeOut(formatTodoReceipt('criada', todoOf(answer)))
 }
 
 /** `rest` is everything after `todo`: `['list', '--json']`, `['edit', 'abc', '--status', 'done']`. */
@@ -142,7 +153,7 @@ export async function runTodoCli(rest: readonly string[], io: TodoCliIo): Promis
         Object.assign(payload, sessionScope(io))
       }
       const answer = await io.post('todo/edit', payload)
-      io.writeOut(formatTodoReceipt('editada', dataOf(answer).todo))
+      io.writeOut(formatTodoReceipt('editada', todoOf(answer)))
       return
     }
     case 'status': {
@@ -151,7 +162,7 @@ export async function runTodoCli(rest: readonly string[], io: TodoCliIo): Promis
         throw new Error('arco todo status: informe a tarefa e o status')
       }
       const answer = await io.post('todo/edit', { ref, status })
-      io.writeOut(formatTodoReceipt(status, dataOf(answer).todo))
+      io.writeOut(formatTodoReceipt(status, todoOf(answer)))
       return
     }
     case 'delete':

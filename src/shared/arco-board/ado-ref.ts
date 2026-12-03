@@ -1,4 +1,5 @@
 // Azure DevOps reference on a task: work item plus pull requests (Arco 3 src/lib/adoRef.ts behaviour).
+import { isJsonRecord } from './json-record'
 import type { AdoPullRequest, TodoAdoRef } from './task-types'
 
 export type AdoRefDefaults = { org?: string; project?: string; repository?: string }
@@ -124,11 +125,10 @@ function normalizePullRequests(raw: Record<string, unknown>): AdoPullRequest[] {
     : [{ id: raw.prId, repository: raw.repository, project: raw.prProject }]
   const result: AdoPullRequest[] = []
   const seen = new Set<number>()
-  for (const item of source) {
-    if (!item || typeof item !== 'object') {
+  for (const entry of source) {
+    if (!isJsonRecord(entry)) {
       continue
     }
-    const entry = item as { id?: unknown; repository?: unknown; project?: unknown }
     const id = typeof entry.id === 'number' && entry.id > 0 ? entry.id : 0
     if (!id || seen.has(id)) {
       continue
@@ -146,11 +146,10 @@ function normalizePullRequests(raw: Record<string, unknown>): AdoPullRequest[] {
   return result
 }
 
-export function normalizeAdoRef(value: unknown): TodoAdoRef | null {
-  if (!value || typeof value !== 'object') {
+export function normalizeAdoRef(raw: unknown): TodoAdoRef | null {
+  if (!isJsonRecord(raw)) {
     return null
   }
-  const raw = value as Record<string, unknown>
   const org = typeof raw.org === 'string' ? raw.org.trim() : ''
   const project = typeof raw.project === 'string' ? raw.project.trim() : ''
   const workItemId = typeof raw.workItemId === 'number' && raw.workItemId >= 0 ? raw.workItemId : 0

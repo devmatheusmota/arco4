@@ -1,32 +1,17 @@
 // Text output of `arco todo ...` and its help block, as Arco 3 electron/cli.cjs prints them.
+import { isJsonRecord } from './json-record'
 import { KIND_STATUSES_HYPHEN, kindOf, statusOf, TODO_KINDS } from './task-kinds'
 
-type PrintableTodo = {
-  id?: unknown
-  title?: unknown
-  tags?: unknown
-  completed?: unknown
-  status?: unknown
-  kind?: unknown
-  priority?: unknown
-  projectId?: unknown
-  createdAt?: unknown
-  notes?: unknown
-  session?: { id?: unknown; name?: unknown; agent?: unknown } | null
-  adoRef?: {
-    org?: unknown
-    project?: unknown
-    workItemId?: unknown
-    prs?: { id?: unknown; repository?: unknown }[]
-  } | null
-}
+/** A task as the app answered it: printed field by field, whatever it carries. */
+export type PrintableTodo = Readonly<Record<string, unknown>>
 
 function tagsOf(todo: PrintableTodo): string {
-  return ((todo.tags as string[] | undefined) ?? []).map((tag) => `#${tag}`).join(' ')
+  const tags: unknown[] = Array.isArray(todo.tags) ? todo.tags : []
+  return tags.map((tag) => `#${String(tag)}`).join(' ')
 }
 
-function sessionIdOf(todo: PrintableTodo | null | undefined): string {
-  const id = todo?.session?.id
+function sessionIdOf(todo: PrintableTodo): string {
+  const id = isJsonRecord(todo.session) ? todo.session.id : undefined
   return typeof id === 'string' ? id : ''
 }
 
@@ -64,9 +49,9 @@ export function formatTodoReceipt(verb: string, todo: PrintableTodo | null | und
   return `${verb}  ${id}  ${statusOf(todo)}  ${String(todo.title ?? '')}${tags ? `  ${tags}` : ''}\n`
 }
 
-function formatSession(session: PrintableTodo['session']): string | null {
+function formatSession(session: unknown): string | null {
   const id = sessionIdOf({ session })
-  if (!id || !session) {
+  if (!id || !isJsonRecord(session)) {
     return null
   }
   const parts = [id.slice(0, 8)]
@@ -79,15 +64,16 @@ function formatSession(session: PrintableTodo['session']): string | null {
   return parts.join(' ')
 }
 
-export function formatAdoRef(ref: PrintableTodo['adoRef']): string | null {
-  if (!ref) {
+export function formatAdoRef(ref: unknown): string | null {
+  if (!isJsonRecord(ref)) {
     return null
   }
   const parts = [`${String(ref.org)}/${String(ref.project)}`]
   if (ref.workItemId) {
     parts.push(`#${String(ref.workItemId)}`)
   }
-  for (const pr of ref.prs ?? []) {
+  const prs: unknown[] = Array.isArray(ref.prs) ? ref.prs : []
+  for (const pr of prs.filter(isJsonRecord)) {
     parts.push(` !${String(pr.id)}`)
     if (pr.repository) {
       parts.push(` (${String(pr.repository)})`)
@@ -105,12 +91,13 @@ export function formatTodoDetail(todo: PrintableTodo, projectName?: string | nul
     ['status', statusOf(todo)],
     ['prioridade', String(todo.priority ?? 'normal')],
     ['tags', tagsOf(todo) || '-'],
-    ['projeto', projectName || (todo.projectId as string | undefined) || '-'],
+    ['projeto', projectName || (todo.projectId ? String(todo.projectId) : '') || '-'],
     ['ado', formatAdoRef(todo.adoRef) || '-'],
     ['sessao', formatSession(todo.session) || '-']
   ]
-  if (todo.createdAt) {
-    lines.push(['criada em', new Date(todo.createdAt as number).toISOString()])
+  const createdAt = todo.createdAt
+  if (createdAt && (typeof createdAt === 'number' || typeof createdAt === 'string')) {
+    lines.push(['criada em', new Date(createdAt).toISOString()])
   }
   const width = Math.max(...lines.map(([label]) => label.length))
   const head = lines.map(([label, value]) => `${label.padEnd(width)}  ${value}`).join('\n')

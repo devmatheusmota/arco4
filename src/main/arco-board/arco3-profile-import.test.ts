@@ -97,8 +97,8 @@ describe('importArco3Profile', () => {
   let sourceFile: string
   let boardDir: string
   const stores: BoardStore[] = []
-  const open = (): BoardStore => {
-    const store = new BoardStore(boardDir)
+  const open = async (): Promise<BoardStore> => {
+    const store = await BoardStore.open(boardDir)
     stores.push(store)
     return store
   }
@@ -121,7 +121,7 @@ describe('importArco3Profile', () => {
   })
 
   it('keeps ids, order, status, notes, sessions and adoRef byte for byte, and survives a reopen', async () => {
-    const store = open()
+    const store = await open()
     const record = await importArco3Profile(store, { sourceFile })
     expect(record).toMatchObject({
       todos: 4,
@@ -142,15 +142,15 @@ describe('importArco3Profile', () => {
       { id: PROJECT_A, name: 'SOA', defaultCwd: '/abs/soa', createdAt: 10, color: '#ef4444' },
       { id: PROJECT_B, name: 'EGA', defaultCwd: '/abs/ega', createdAt: 20, archived: true }
     ])
-    const reopened = new BoardStore(boardDir)
+    const reopened = await BoardStore.open(boardDir)
     stores.push(reopened)
     expect(JSON.stringify(reopened.todos)).toBe(JSON.stringify(expected))
-    expect(reopened.events.readAll()).toEqual(EVENTS)
+    expect(await reopened.events.readAll()).toEqual(EVENTS)
     expect(readFileSync(sourceFile, 'utf8')).toBe(JSON.stringify(SOURCE))
   })
 
   it('creates nothing on a second run and leaves a task deleted here deleted', async () => {
-    const store = open()
+    const store = await open()
     await importArco3Profile(store, { sourceFile })
     store.updateTodo(OPEN_PR.id, (todo) => ({ ...todo, title: 'editado no Arco 4' }))
     store.deleteTodo(OPEN_GENERAL.id)
@@ -158,11 +158,11 @@ describe('importArco3Profile', () => {
     expect(again).toMatchObject({ created: 0, unchanged: 2, skipped: 2, events: 0 })
     expect(store.todos.map((todo) => todo.id)).toEqual([OPEN_PR.id, DONE_REVIEW.id])
     expect(store.getTodo(OPEN_PR.id)?.title).toBe('editado no Arco 4')
-    expect(store.events.readAll()).toHaveLength(2)
+    expect(await store.events.readAll()).toHaveLength(2)
   })
 
   it('overwrite replaces edited tasks in place and brings a deleted one back', async () => {
-    const store = open()
+    const store = await open()
     await importArco3Profile(store, { sourceFile })
     store.updateTodo(OPEN_PR.id, (todo) => ({ ...todo, title: 'editado no Arco 4' }))
     store.deleteTodo(OPEN_GENERAL.id)
