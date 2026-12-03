@@ -37,8 +37,6 @@ module.exports = {
     afterInstall: 'resources/linux/packaging/arco4-after-install.sh',
     afterRemove: 'resources/linux/packaging/arco4-after-remove.sh'
   },
-  // The `arco` CLI runs this entry with the app executable in Node mode, outside app.asar.
-  asarUnpack: [...upstream.asarUnpack, 'out/main/arco-cli-entry.js'],
   // No Arco 4 release feed yet: never publish to, or update from, upstream releases.
   publish: null
 }
