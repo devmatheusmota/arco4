@@ -22,6 +22,7 @@ import { ConnectorTurnEvents } from '../connector-cloud/connector-turn-events'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { getWorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
 import { shutdownWatchersOnce } from '../startup/quit/filesystem-watcher-quit-shutdown'
+import { closeArcoBoard } from '../arco-board/arco-board-instance'
 
 // Config deletion is best effort, not durable state.
 const GROK_HOOK_CLEANUP_DEADLINE_MS = 2_000
@@ -265,6 +266,7 @@ export function beginDesktopCoreShutdown(
     { name: 'connector-turn-ends', promise: connectorTurnEndsFlush },
     { name: 'bot-memory-history', promise: botMemoryHistoryFlush },
     { name: 'bot-slack-icon-records', promise: botSlackIconRecordsFlush },
+    { name: 'arco-board', promise: closeArcoBoard() },
     { name: 'state', promise: storeFlush }
   ]
 }

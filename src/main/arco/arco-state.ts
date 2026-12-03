@@ -43,6 +43,17 @@ export function arcoMcpLaunchDir(): string | null {
   return dir ? join(dir, 'mcp-launch') : null
 }
 
+let projectsJson: string | null = null
+
+/** The board's Arco 3 format projects.json, exported to panes as ARCO_PROJECTS_JSON. */
+export function setArcoProjectsJson(path: string | null): void {
+  projectsJson = path
+}
+
+export function arcoProjectsJson(): string | null {
+  return projectsJson
+}
+
 export function arcoPaneRegistryFile(): string | null {
   return dir ? join(dir, 'panes.json') : null
 }

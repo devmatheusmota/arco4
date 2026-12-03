@@ -22,17 +22,40 @@ export type ArcoSessionTodoLinker = (args: {
   | { error: string }
   | {
       title: string
-      commit: (session: { paneKey: string; agent: string; projectId: string }) => Promise<{
-        data: Record<string, unknown>
-        message: string
-      }>
+      commit: (session: {
+        paneKey: string
+        agent: string
+        projectId: string
+        name: string | null
+      }) => Promise<{ data: Record<string, unknown>; message: string }>
     }
 >
 
+/**
+ * `project` named in another catalog (the board's Arco 3 projects): the Orca repo it maps to,
+ * a refusal, or null to match it against Orca's own projects.
+ */
+export type ArcoSessionProjectResolver = (
+  ref: string
+) => Promise<{ repoId: string } | { error: string } | null>
+
 let todoLinker: ArcoSessionTodoLinker | null = null
+let projectResolver: ArcoSessionProjectResolver | null = null
 
 export function setArcoSessionTodoLinker(linker: ArcoSessionTodoLinker | null): void {
   todoLinker = linker
+}
+
+export function setArcoSessionProjectResolver(resolver: ArcoSessionProjectResolver | null): void {
+  projectResolver = resolver
+}
+
+async function projectRepo(
+  payload: Record<string, unknown>
+): Promise<{ repoId: string | null } | { error: string }> {
+  const ref = typeof payload.project === 'string' ? payload.project.trim() : ''
+  const resolved = ref && projectResolver ? await projectResolver(ref) : null
+  return resolved ?? { repoId: null }
 }
 
 type Launched = { handle: string; paneKey: string; worktreeId: string | null }
@@ -137,8 +160,22 @@ export function openedMessage(plan: OpenPlan): string {
 }
 
 export function makeSessionOpenRoute(call: ArcoRuntimeCall = arcoRuntimeCall): ArcoRoute {
-  return async (payload, caller): Promise<ArcoAnswer> => {
+  return async (given, caller): Promise<ArcoAnswer> => {
+    // Before the read: mapping a board project can register its directory as a repo.
+    const mapped = await projectRepo(given)
+    if ('error' in mapped) {
+      return { ok: false, message: mapped.error }
+    }
     const view = await readArcoView(caller, call)
+    const repoId = mapped.repoId
+    const payload = repoId
+      ? {
+          ...given,
+          project:
+            view.worktrees.find((worktree) => worktree.repoId === repoId)?.projectId ??
+            `repo:${repoId}`
+        }
+      : given
     const planned = planSessionOpen(view, payload, caller)
     if ('error' in planned) {
       return { ok: false, message: planned.error }
@@ -172,7 +209,8 @@ export function makeSessionOpenRoute(call: ArcoRuntimeCall = arcoRuntimeCall): A
       const tied = await tie.commit({
         paneKey: launched.paneKey,
         agent: plan.agent,
-        projectId: plan.project.id
+        projectId: plan.project.id,
+        name
       })
       return {
         ok: true,

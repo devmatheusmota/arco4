@@ -61,12 +61,19 @@ export async function readOrcaSnapshot(
   }
 }
 
+let lastView: ArcoView | null = null
+
+/** The view the latest route read: what synchronous readers (the board's pane lookups) see. */
+export function lastArcoView(): ArcoView | null {
+  return lastView
+}
+
 export async function readArcoView(
   scope: ArcoCallerScope,
   call: ArcoRuntimeCall = arcoRuntimeCall
 ): Promise<ArcoView> {
   const snapshot = await readOrcaSnapshot(call)
-  return buildArcoView(snapshot, scope, {
+  lastView = buildArcoView(snapshot, scope, {
     factsFor: (paneKey) => {
       const ref = arcoPaneRefFor(paneKey)
       const entry = arcoPaneEntry(paneKey)
@@ -79,4 +86,5 @@ export async function readArcoView(
     tabFront: arcoTabFront,
     frontName: arcoFrontName
   })
+  return lastView
 }

@@ -4,7 +4,7 @@
 import { delimiter } from 'node:path'
 import { readInheritedPath } from '../../ipc/pty/host-env/path'
 import { resolvePathEnvKey } from '../../pty/environment/windows-path-segment-merge'
-import { arcoCliBinDir, arcoDir, arcoEndpointFile } from '../arco-state'
+import { arcoCliBinDir, arcoDir, arcoEndpointFile, arcoProjectsJson } from '../arco-state'
 import { arcoPaneRefFor } from './arco-pane-registry'
 
 /** Every ARCO_* variable a pane may carry; an inherited one names another app's pane. */
@@ -15,7 +15,8 @@ export const ARCO_PANE_ENV_KEYS = [
   'ARCO_ENDPOINT_FILE',
   'ARCO_CLI_BIN_DIR',
   'ARCO_MCP_TOKEN',
-  'ARCO_HOOKS_SETTINGS_FILE'
+  'ARCO_HOOKS_SETTINGS_FILE',
+  'ARCO_PROJECTS_JSON'
 ] as const
 
 export function stampArcoPaneEnv(env: Record<string, string>, paneKey: string | null): void {
@@ -36,6 +37,10 @@ export function stampArcoPaneEnv(env: Record<string, string>, paneKey: string | 
   const endpointFile = arcoEndpointFile()
   if (endpointFile) {
     env.ARCO_ENDPOINT_FILE = endpointFile
+  }
+  const projectsJson = arcoProjectsJson()
+  if (projectsJson) {
+    env.ARCO_PROJECTS_JSON = projectsJson
   }
   const binDir = arcoCliBinDir()
   if (binDir && process.platform !== 'win32') {

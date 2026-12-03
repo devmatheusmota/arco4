@@ -1,8 +1,8 @@
-// `arco session`, `arco group` and `arco project`: Arco 3's flags, messages and exit codes.
+// `arco session` and `arco group`: Arco 3's flags, messages and exit codes.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ArcoCliError, post, sessionScope, writeOut } from './arco-cli-client'
-import { formatGroupTable, formatProjectTable, formatSessionTable } from './arco-cli-format'
+import { formatGroupTable, formatSessionTable } from './arco-cli-format'
 import type { ArcoCliCommand } from './arco-cli-registry'
 import { confirmOnTty } from './arco-cli-confirm'
 import { recordList } from '../arco-json'
@@ -18,7 +18,7 @@ function onlyJsonFlag(command: string, args: readonly string[]): boolean {
   return args.includes('--json')
 }
 
-async function runList(
+export async function runList(
   command: string,
   route: string,
   key: string,
@@ -239,16 +239,6 @@ async function runGroup(args: string[]): Promise<void> {
   throw new ArcoCliError(`arco group: subcomando desconhecido: ${verb ?? ''} (use: list, close)`)
 }
 
-async function runProject(args: string[]): Promise<void> {
-  const [verb, ...rest] = args
-  if (verb === 'list' || verb === 'ls') {
-    return runList('project list', 'project/list', 'projects', formatProjectTable, rest, {
-      cwd: process.cwd()
-    })
-  }
-  throw new ArcoCliError(`arco project: subcomando desconhecido: ${verb ?? ''} (use: list)`)
-}
-
 export const ARCO_SESSION_CLI_COMMANDS: readonly ArcoCliCommand[] = [
   {
     name: 'session',
@@ -273,14 +263,6 @@ export const ARCO_SESSION_CLI_COMMANDS: readonly ArcoCliCommand[] = [
       <ref> e a frente: o id dela (a primeira coluna de "arco group list") ou
       um trecho do nome que so ela tenha; ou uma sessao dela (pa-3576, current).`,
     run: runGroup
-  },
-  {
-    name: 'project',
-    summary: '  arco project list           os projetos e o diretorio de cada um',
-    help: `  arco project list [--json]
-      lista os projetos: id curto, nome e diretorio padrao. * marca o projeto
-      que recebe o que for criado neste diretorio sem --project`,
-    run: runProject
   }
 ]
 

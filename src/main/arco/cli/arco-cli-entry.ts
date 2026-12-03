@@ -2,9 +2,11 @@
 // Plain Node only: no Electron, no main-process modules.
 import { appVersion, ArcoCliError, writeErr, writeOut } from './arco-cli-client'
 import { arcoUsage, findArcoCliCommand, registerArcoCliCommands } from './arco-cli-registry'
+import { ARCO_BOARD_CLI_COMMANDS } from './arco-cli-board-commands'
 import { ARCO_SESSION_CLI_COMMANDS } from './arco-cli-session-commands'
 
 registerArcoCliCommands(ARCO_SESSION_CLI_COMMANDS)
+registerArcoCliCommands(ARCO_BOARD_CLI_COMMANDS)
 
 const HELP = new Set(['help', '--help', '-h'])
 const VERSION = new Set(['version', '--version', '-v'])
