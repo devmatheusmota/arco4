@@ -1,0 +1,241 @@
+// argv parsing of `arco todo ...` (Arco 3 electron/cli.cjs); messages are pt-BR without accents.
+import { ALL_STATUSES_HYPHEN, KIND_STATUSES_HYPHEN, TODO_KINDS } from './task-kinds'
+import type { TodoKind } from './task-types'
+
+/** Words that read as a subcommand: `arco todo show abc` must not become a task named "show abc". */
+export const TODO_SUBCOMMANDS = new Set([
+  'list',
+  'ls',
+  'show',
+  'get',
+  'view',
+  'info',
+  'add',
+  'new',
+  'create',
+  'edit',
+  'update',
+  'set',
+  'status',
+  'delete',
+  'del',
+  'rm',
+  'remove',
+  'done',
+  'complete',
+  'close',
+  'reopen',
+  'open',
+  'start',
+  'move',
+  'tag',
+  'note',
+  'notes',
+  'help'
+])
+
+/** A lone word that reads as a generated id (`nEoxCda2`), not as a title word (`deploy`, `22657`). */
+export function looksLikeRef(word: string): boolean {
+  if (!/^[A-Za-z0-9_-]{6,24}$/.test(word)) {
+    return false
+  }
+  const mixedCase = /[a-z]/.test(word) && /[A-Z]/.test(word)
+  const lettersAndDigits = /[A-Za-z]/.test(word) && /\d/.test(word)
+  return mixedCase || lettersAndDigits || word.includes('_')
+}
+
+export type TodoAddArgs = {
+  title: string
+  tags: string[]
+  project: string | null
+  kind: string | null
+  status: string | null
+  priority: string | null
+  notes: string | null
+  adoRefInput: string | null
+  session: string | null
+  force: boolean
+}
+
+/** Options first, every other word joined as the title; an unknown `--x` is an error. */
+export function parseTodo(args: readonly string[]): TodoAddArgs {
+  const parsed: TodoAddArgs = {
+    title: '',
+    tags: [],
+    project: null,
+    kind: null,
+    status: null,
+    priority: null,
+    notes: null,
+    adoRefInput: null,
+    session: null,
+    force: false
+  }
+  const words: string[] = []
+  const valueFlags: Record<string, keyof TodoAddArgs> = {
+    '--project': 'project',
+    '--kind': 'kind',
+    '--status': 'status',
+    '--priority': 'priority',
+    '--notes': 'notes',
+    '--ado': 'adoRefInput',
+    '--session': 'session'
+  }
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]
+    if (arg === '--tag') {
+      parsed.tags.push(args[++index])
+    } else if (Object.hasOwn(valueFlags, arg)) {
+      ;(parsed as Record<string, unknown>)[valueFlags[arg]] = args[++index]
+    } else if (arg === '--force') {
+      parsed.force = true
+    } else if (arg.startsWith('--')) {
+      throw new Error(`arco todo: opcao desconhecida: ${arg}`)
+    } else {
+      words.push(arg)
+    }
+  }
+  parsed.title = words.join(' ')
+  parsed.tags = parsed.tags.filter(Boolean)
+  return parsed
+}
+
+/** The bare `arco todo <titulo>` form, guarded against mistyped subcommands and lone ids. */
+export function parseTodoImplicit(args: readonly string[]): TodoAddArgs {
+  const first = args[0] ?? ''
+  if (TODO_SUBCOMMANDS.has(first.toLowerCase())) {
+    throw new Error(
+      `arco todo: subcomando desconhecido: ${first}. Use: list | show | add | edit | status | delete`
+    )
+  }
+  const parsed = parseTodo(args)
+  const words = parsed.title.split(' ').filter(Boolean)
+  const ref = words.length <= 3 ? words.find(looksLikeRef) : undefined
+  if (ref) {
+    throw new Error(
+      `arco todo: "${ref}" parece o id de uma tarefa, nao um titulo. Use "arco todo show ${ref}" para ver, ou "arco todo add ${parsed.title}" para criar mesmo assim`
+    )
+  }
+  return parsed
+}
+
+/** Only the flags that appear are sent, so an edit never clears a field it was not asked about. */
+export function parseTodoEdit(args: readonly string[]): Record<string, unknown> {
+  const [ref, ...rest] = args
+  const payload: Record<string, unknown> = { ref: ref ?? '' }
+  const push = (key: string, value: string | undefined): void => {
+    if (value) {
+      payload[key] = [...((payload[key] as string[] | undefined) ?? []), value]
+    }
+  }
+  const valueFlags: Record<string, string> = {
+    '--title': 'title',
+    '--kind': 'kind',
+    '--status': 'status',
+    '--priority': 'priority',
+    '--notes': 'notes',
+    '--append-notes': 'appendNotes',
+    '--project': 'project',
+    '--ado': 'adoRefInput',
+    '--session': 'session'
+  }
+  const listFlags: Record<string, string> = {
+    '--tag': 'tags',
+    '--add-tag': 'addTags',
+    '--remove-tag': 'removeTags'
+  }
+  const switches: Record<string, string> = {
+    '--clear-ado': 'clearAdoRef',
+    '--clear-session': 'clearSession',
+    '--force': 'force'
+  }
+  for (let index = 0; index < rest.length; index += 1) {
+    const flag = rest[index]
+    if (Object.hasOwn(valueFlags, flag)) {
+      payload[valueFlags[flag]] = rest[++index]
+    } else if (Object.hasOwn(listFlags, flag)) {
+      push(listFlags[flag], rest[++index])
+    } else if (Object.hasOwn(switches, flag)) {
+      payload[switches[flag]] = true
+    } else {
+      throw new Error(`arco todo edit: opcao desconhecida: ${flag}`)
+    }
+  }
+  if (!payload.ref) {
+    throw new Error('arco todo edit: informe a tarefa (id ou trecho do titulo)')
+  }
+  if (Object.keys(payload).length === 1) {
+    throw new Error('arco todo edit: informe o que mudar')
+  }
+  return payload
+}
+
+export type TodoListArgs = {
+  json: boolean
+  kind: string | null
+  status: string | null
+  project: string | null
+}
+
+/** Unknown options, stray words and impossible statuses are refused, not ignored. */
+export function parseTodoList(args: readonly string[]): TodoListArgs {
+  const request: TodoListArgs = { json: false, kind: null, status: null, project: null }
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]
+    if (arg === '--json') {
+      request.json = true
+    } else if (arg === '--kind' || arg === '--status' || arg === '--project') {
+      const value = (args[++index] ?? '').trim()
+      if (!value || value.startsWith('--')) {
+        throw new Error(`arco todo list: ${arg} sem valor`)
+      }
+      request[arg.slice(2) as 'kind' | 'status' | 'project'] = value
+    } else if (arg.startsWith('-')) {
+      throw new Error(`arco todo list: opcao desconhecida: ${arg}`)
+    } else {
+      throw new Error(`arco todo list: argumento a mais: ${arg}`)
+    }
+  }
+  if (request.kind && !(TODO_KINDS as readonly string[]).includes(request.kind)) {
+    throw new Error(
+      `arco todo list: tipo desconhecido: ${request.kind} (use: ${TODO_KINDS.join(' | ')})`
+    )
+  }
+  if (request.status) {
+    const status = request.status.replace(/_/g, '-')
+    const known = request.kind
+      ? [...KIND_STATUSES_HYPHEN[request.kind as TodoKind], 'paused', 'done']
+      : ALL_STATUSES_HYPHEN
+    if (!known.includes(status)) {
+      throw new Error(
+        `arco todo list: status desconhecido: ${request.status} (use: ${known.join(' | ')})`
+      )
+    }
+    request.status = status
+  }
+  return request
+}
+
+/** One-task commands: leftovers are refused; only `--` marks an option (a short id may start with -). */
+export function parseTodoTarget(
+  verb: string,
+  args: readonly string[],
+  { flags = [], words: wanted = 1 }: { flags?: string[]; words?: number } = {}
+): { words: string[]; has: (flag: string) => boolean } {
+  const words: string[] = []
+  const seen = new Set<string>()
+  for (const arg of args) {
+    if (flags.includes(arg)) {
+      seen.add(arg)
+    } else if (arg.startsWith('--')) {
+      throw new Error(`arco todo ${verb}: opcao desconhecida: ${arg}`)
+    } else if (words.length < wanted) {
+      words.push(arg)
+    } else {
+      throw new Error(
+        `arco todo ${verb}: argumento a mais: ${arg} (trecho do titulo com espaco vai entre aspas)`
+      )
+    }
+  }
+  return { words, has: (flag) => seen.has(flag) }
+}
