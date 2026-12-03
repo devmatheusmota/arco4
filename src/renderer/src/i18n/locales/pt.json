@@ -32078,7 +32078,8 @@
     "usage": {
       "noToken": "Sem token salvo",
       "tokenRefused": "Token recusado",
-      "tokenHelp": "Adicione o token de novo em Configurações > Contas."
+      "tokenHelp": "Adicione o token de novo em Configurações > Contas.",
+      "manageAccounts": "Gerenciar contas por projeto…"
     },
     "settings": {
       "title": "Contas do Claude por projeto",

@@ -31963,7 +31963,8 @@
     "usage": {
       "noToken": "No saved token",
       "tokenRefused": "Token refused",
-      "tokenHelp": "Add the token again in Settings > Accounts."
+      "tokenHelp": "Add the token again in Settings > Accounts.",
+      "manageAccounts": "Manage accounts per project…"
     },
     "settings": {
       "title": "Claude accounts per project",

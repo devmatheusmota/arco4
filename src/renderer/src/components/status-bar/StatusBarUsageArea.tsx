@@ -34,6 +34,7 @@ import { useUsageRowWidths } from './composition/use-usage-row-widths'
 import { UsageUnitLabel, usageChipShowsPercentage } from './usage/usage-unit-label'
 import type { useStatusBarController } from './composition/use-status-bar-controller'
 import { isOwnerNotSetUpPlaceholder } from './usage/owner-usage-rate-limits'
+import { useOpenClaudeProjectAccountsSettings } from '@/lib/claude-project-accounts/open-claude-project-accounts-settings'
 
 type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>
 
@@ -44,6 +45,7 @@ export function StatusBarUsageArea({
   controller: StatusBarController
 }): React.JSX.Element {
   const t = useTranslate()
+  const openClaudeProjectAccounts = useOpenClaudeProjectAccountsSettings()
   const [usageAreaRef, usageWidths] = useUsageRowWidths()
   const {
     anyFetching,
@@ -202,7 +204,7 @@ export function StatusBarUsageArea({
                         display={usagePercentageDisplay}
                         mode={statusBarUsageMode}
                         actionsAvailable={usageActionsAvailable}
-                        onOpenAccounts={() => handleOpenProviderAccounts('claude')}
+                        onOpenAccounts={openClaudeProjectAccounts}
                       />
                     ) : null
                   }

@@ -52,3 +52,26 @@ export function getClaudeProjectAccountRowState(
   }
   return getUsageRosterRowState(reading, hasUsage, t)
 }
+
+export type ClaudeProjectAccountCardStatus = {
+  tone: 'loading' | 'error'
+  label: string
+  detail: string | null
+}
+
+/**
+ * What the details card says in place of its windows, or null to let the windows (and Orca's own
+ * error copy) show. Orca's copy for a missing or refused token speaks of a Claude login that runs
+ * again, which a setup-token never does, so those two keep the row's wording.
+ */
+export function getClaudeProjectAccountCardStatus(
+  state: UsageRosterRowState
+): ClaudeProjectAccountCardStatus | null {
+  if (state.kind === 'loading' && state.statusLabel) {
+    return { tone: 'loading', label: state.statusLabel, detail: null }
+  }
+  if (state.kind === 'error' && state.statusLabel && state.detail) {
+    return { tone: 'error', label: state.statusLabel, detail: state.detail }
+  }
+  return null
+}

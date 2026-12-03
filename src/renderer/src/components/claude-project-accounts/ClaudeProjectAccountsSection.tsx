@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useClaudeProjectAccounts } from '@/lib/claude-project-accounts/use-claude-project-accounts'
+import { CLAUDE_PROJECT_ACCOUNTS_SECTION_ID } from '@/lib/claude-project-accounts/open-claude-project-accounts-settings'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -62,7 +63,7 @@ export function ClaudeProjectAccountsSection({
   const projectCount = (id: string): number =>
     Object.values(state?.bindings ?? {}).filter((accountId) => accountId === id).length
 
-  return (
+  const group = (
     <SettingsGroup
       title={t('claudeProjectAccounts.settings.title', 'Claude accounts per project')}
       description={t(
@@ -170,5 +171,11 @@ export function ClaudeProjectAccountsSection({
         </p>
       </div>
     </SettingsGroup>
+  )
+  // Why the wrapper: the usage panel's link scrolls here, title included, like the Claude section.
+  return (
+    <div id={CLAUDE_PROJECT_ACCOUNTS_SECTION_ID} className="scroll-mt-6">
+      {group}
+    </div>
   )
 }
