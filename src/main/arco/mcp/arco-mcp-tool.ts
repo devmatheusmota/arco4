@@ -1,6 +1,7 @@
 // The shape of an arco MCP tool and the registry feature modules add theirs to. A tool either names
 // a `/cli/*` route (shared with the CLI) or runs in main by itself.
 import type { ArcoAnswer } from '../server/arco-routes'
+import { isRecord } from '../arco-json'
 
 export type ArcoToolProperty = {
   type: 'string' | 'boolean' | 'array'
@@ -77,10 +78,10 @@ export function arcoToolSchema(tool: ArcoTool): Record<string, unknown> {
 
 /** Arguments the schema does not allow are refused, never coerced; null when they pass. */
 export function validateArcoToolArgs(tool: ArcoTool, args: unknown): string | null {
-  if (args === null || typeof args !== 'object' || Array.isArray(args)) {
+  if (!isRecord(args)) {
     return 'arguments must be an object'
   }
-  const given = args as ArcoToolArgs
+  const given = args
   const accepted = Object.keys(tool.properties)
   for (const key of Object.keys(given)) {
     if (!Object.hasOwn(tool.properties, key)) {

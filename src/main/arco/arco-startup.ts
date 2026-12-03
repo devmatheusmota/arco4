@@ -4,6 +4,7 @@ import { app } from 'electron'
 import { join } from 'node:path'
 import { arcoCliBinDir, arcoCliVersion, arcoEndpointFile, configureArcoState } from './arco-state'
 import { ARCO_PANE_ENV_KEYS } from './panes/arco-pane-env'
+import { loadArcoPaneRegistry } from './panes/arco-pane-registry'
 import { registerArcoTools } from './mcp/arco-mcp-tool'
 import { registerArcoRoutes } from './server/arco-routes'
 import { startArcoListener } from './server/arco-listener'
@@ -22,6 +23,7 @@ export async function startArco(deps: ArcoSessionRouteDeps): Promise<void> {
   }
   const version = arcoCliVersion(app.getVersion())
   configureArcoState({ dir: join(app.getPath('userData'), 'arco'), version })
+  await loadArcoPaneRegistry()
   registerArcoRoutes(arcoSessionRoutes(deps))
   registerArcoTools(ARCO_SESSION_TOOLS)
   try {
@@ -32,11 +34,11 @@ export async function startArco(deps: ArcoSessionRouteDeps): Promise<void> {
   const binDir = arcoCliBinDir()
   const endpointFile = arcoEndpointFile()
   if (binDir && endpointFile) {
-    writeArcoCliLauncher(
+    await writeArcoCliLauncher(
       binDir,
       arcoCliLauncherScript({
         executable: process.execPath,
-        entry: arcoCliEntryPath(join(app.getAppPath(), 'out', 'main')),
+        entry: await arcoCliEntryPath(join(app.getAppPath(), 'out', 'main')),
         endpointFile,
         version
       })

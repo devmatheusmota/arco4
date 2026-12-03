@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import {
-  ARCO_AGENTS,
+  isArcoAgent,
   type ArcoFront,
   type ArcoGroupRow,
   type ArcoPane,
@@ -56,29 +56,24 @@ export function projectOwningDir(
   worktrees: readonly OrcaWorktree[],
   dir: string
 ): string | null {
+  const roots = [
+    ...projects.map((project) => ({ id: project.id, root: project.defaultCwd })),
+    ...worktrees.map((worktree) => ({ id: worktree.projectId ?? null, root: worktree.path }))
+  ]
   let best: { id: string; depth: number } | null = null
-  const consider = (id: string, root: string | null | undefined): void => {
-    if (root && isWithin(dir, root) && (!best || root.length > best.depth)) {
+  for (const { id, root } of roots) {
+    if (id && root && isWithin(dir, root) && (!best || root.length > best.depth)) {
       best = { id, depth: root.length }
     }
   }
-  for (const project of projects) {
-    consider(project.id, project.defaultCwd)
-  }
-  for (const worktree of worktrees) {
-    if (worktree.projectId) {
-      consider(worktree.projectId, worktree.path)
-    }
-  }
-  return (best as { id: string } | null)?.id ?? null
+  return best?.id ?? null
 }
 
 function agentOf(terminal: OrcaTerminal, facts: ArcoPaneFacts): string {
   if (facts.agent) {
     return facts.agent
   }
-  const seen = terminal.agentIdentity
-  return seen && (ARCO_AGENTS as readonly string[]).includes(seen) ? seen : 'shell'
+  return isArcoAgent(terminal.agentIdentity) ? terminal.agentIdentity : 'shell'
 }
 
 function statusOf(
@@ -88,19 +83,17 @@ function statusOf(
   if (!terminal.connected || !terminal.ptyId) {
     return { status: 'offline' }
   }
-  switch (terminal.agentStatus) {
-    case 'permission':
-      return { status: 'asking', asking: 'permission' }
-    case 'working':
-      return { status: 'working' }
-    case 'idle':
-      return { status: 'waiting' }
-    default:
-      // An agent pane whose agent exited is stopped; a shell pane at its prompt is waiting.
-      return {
-        status: agent !== 'shell' && terminal.isRunningAgent === false ? 'stopped' : 'waiting'
-      }
+  if (terminal.agentStatus === 'permission') {
+    return { status: 'asking', asking: 'permission' }
   }
+  if (terminal.agentStatus === 'working') {
+    return { status: 'working' }
+  }
+  if (terminal.agentStatus === 'idle') {
+    return { status: 'waiting' }
+  }
+  // An agent pane whose agent exited is stopped; a shell pane at its prompt is waiting.
+  return { status: agent !== 'shell' && terminal.isRunningAgent === false ? 'stopped' : 'waiting' }
 }
 
 function frontOf(

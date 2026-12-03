@@ -5,6 +5,7 @@ import { ArcoCliError, post, sessionScope, writeOut } from './arco-cli-client'
 import { formatGroupTable, formatProjectTable, formatSessionTable } from './arco-cli-format'
 import type { ArcoCliCommand } from './arco-cli-registry'
 import { confirmOnTty } from './arco-cli-confirm'
+import { recordList } from '../arco-json'
 
 const SEND_TEXT_MAX = 100_000
 const SESSION_SUBCOMMANDS = 'list, send, rename, new'
@@ -27,7 +28,7 @@ async function runList(
 ): Promise<void> {
   const json = onlyJsonFlag(command, args)
   const result = await post(route, payload)
-  const rows = (result.data?.[key] ?? []) as Record<string, unknown>[]
+  const rows = recordList(result.data?.[key])
   writeOut(json ? `${JSON.stringify(rows)}\n` : format(rows))
 }
 

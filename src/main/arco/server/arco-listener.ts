@@ -3,30 +3,29 @@
 // agents that outlive a restart (daemon-held terminals) keep reaching the server their config names.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { createArcoMcpServer } from '../mcp/arco-mcp-server'
 import { runArcoRoute } from './arco-routes'
+import { parseJsonRecord, stringField } from '../arco-json'
 import { arcoEndpointFile, arcoVersion, setArcoEndpoint, type ArcoEndpoint } from '../arco-state'
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024
 
-type SavedEndpoint = { port?: number; token?: string }
+type SavedEndpoint = { port: number | null; token: string | null }
 
-function readSaved(file: string): SavedEndpoint {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8')) as SavedEndpoint
-  } catch {
-    return {}
-  }
+async function readSaved(file: string): Promise<SavedEndpoint> {
+  const saved = parseJsonRecord(await readFile(file, 'utf8').catch(() => ''))
+  const port = saved?.port
+  return { port: typeof port === 'number' ? port : null, token: stringField(saved, 'token') }
 }
 
-function writeEndpointFile(file: string, endpoint: ArcoEndpoint): void {
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+async function writeEndpointFile(file: string, endpoint: ArcoEndpoint): Promise<void> {
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 })
   const temp = `${file}.${process.pid}.tmp`
   const body = { ...endpoint, pid: process.pid, version: arcoVersion() }
-  writeFileSync(temp, `${JSON.stringify(body)}\n`, { mode: 0o600 })
-  renameSync(temp, file)
+  await writeFile(temp, `${JSON.stringify(body)}\n`, { mode: 0o600 })
+  await rename(temp, file)
 }
 
 function header(request: IncomingMessage, name: string): string {
@@ -34,9 +33,16 @@ function header(request: IncomingMessage, name: string): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? ''
 }
 
-function send(response: ServerResponse, status: number, body: unknown, extra?: object): void {
+type ExtraHeaders = Readonly<Record<string, string>>
+
+function send(
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+  extra: ExtraHeaders = {}
+): void {
   if (body === null) {
-    response.writeHead(status, extra as Record<string, string> | undefined)
+    response.writeHead(status, extra)
     response.end()
     return
   }
@@ -63,13 +69,8 @@ function readBody(request: IncomingMessage): Promise<string | null> {
 }
 
 async function handleCli(route: string, raw: string, sessionHeader: string) {
-  let payload: Record<string, unknown>
-  try {
-    payload = raw.trim() ? (JSON.parse(raw) as Record<string, unknown>) : {}
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new Error('not an object')
-    }
-  } catch {
+  const payload = raw.trim() ? parseJsonRecord(raw) : {}
+  if (!payload) {
     return { status: 400, body: { ok: false, message: 'payload deve ser JSON' } }
   }
   const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : sessionHeader
@@ -91,9 +92,9 @@ export async function startArcoListener(): Promise<Server | null> {
   if (!file) {
     return null
   }
-  const saved = readSaved(file)
+  const saved = await readSaved(file)
   const token =
-    typeof saved.token === 'string' && /^[0-9a-f]{32}$/.test(saved.token)
+    saved.token !== null && /^[0-9a-f]{32}$/.test(saved.token)
       ? saved.token
       : randomBytes(16).toString('hex')
   const mcp = createArcoMcpServer({
@@ -153,12 +154,12 @@ export async function startArcoListener(): Promise<Server | null> {
     })
   let port: number
   try {
-    port = await listenOn(typeof saved.port === 'number' ? saved.port : 0)
+    port = await listenOn(saved.port ?? 0)
   } catch {
     port = await listenOn(0)
   }
   const endpoint = { url: `http://127.0.0.1:${port}`, token, port }
-  writeEndpointFile(file, endpoint)
+  await writeEndpointFile(file, endpoint)
   setArcoEndpoint(endpoint)
   return server
 }

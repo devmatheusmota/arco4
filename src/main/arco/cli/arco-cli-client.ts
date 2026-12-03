@@ -2,11 +2,17 @@
 // then `POST /cli/<route>` with the token. Plain Node: this runs under ELECTRON_RUN_AS_NODE.
 import { readFileSync, writeSync } from 'node:fs'
 import { request } from 'node:http'
+import { isRecord, parseJsonRecord, stringField } from '../arco-json'
 
 export class ArcoCliError extends Error {}
 
 type Endpoint = { url: string; token: string }
-export type ArcoCliAnswer = { ok: boolean; message?: string; data?: Record<string, unknown> }
+export type ArcoCliAnswer = {
+  ok: boolean
+  message?: string
+  data?: Record<string, unknown>
+  version?: string
+}
 
 function endpointFile(): string {
   const file = process.env.ARCO_ENDPOINT_FILE?.trim()
@@ -18,16 +24,32 @@ function endpointFile(): string {
 
 function readEndpoint(): Endpoint {
   const file = endpointFile()
-  let parsed: Partial<Endpoint>
+  let text: string
   try {
-    parsed = JSON.parse(readFileSync(file, 'utf8')) as Partial<Endpoint>
+    text = readFileSync(file, 'utf8')
   } catch {
     throw new ArcoCliError(`o app nao esta rodando (sem ${file})`)
   }
-  if (typeof parsed.url !== 'string' || typeof parsed.token !== 'string') {
+  const parsed = parseJsonRecord(text)
+  const url = stringField(parsed, 'url')
+  const token = stringField(parsed, 'token')
+  if (!url || !token) {
     throw new ArcoCliError(`nao consegui ler endpoint/token em ${file}`)
   }
-  return { url: parsed.url, token: parsed.token }
+  return { url, token }
+}
+
+function answerOf(text: string): ArcoCliAnswer | null {
+  const record = parseJsonRecord(text)
+  if (!record || typeof record.ok !== 'boolean') {
+    return null
+  }
+  return {
+    ok: record.ok,
+    ...(typeof record.message === 'string' ? { message: record.message } : {}),
+    ...(isRecord(record.data) ? { data: record.data } : {}),
+    ...(typeof record.version === 'string' ? { version: record.version } : {})
+  }
 }
 
 function postJson(
@@ -55,13 +77,7 @@ function postJson(
         response.on('data', (chunk: Buffer) => chunks.push(chunk))
         response.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8')
-          let parsed: ArcoCliAnswer | null = null
-          try {
-            parsed = text ? (JSON.parse(text) as ArcoCliAnswer) : null
-          } catch {
-            parsed = null
-          }
-          resolve({ status: response.statusCode ?? 0, body: parsed })
+          resolve({ status: response.statusCode ?? 0, body: answerOf(text) })
         })
       }
     )
@@ -93,8 +109,7 @@ export async function appVersion(): Promise<string | null> {
   try {
     const endpoint = readEndpoint()
     const reply = await postJson(`${endpoint.url}/version`, endpoint.token, {}, 1500)
-    const version = (reply.body as { version?: unknown } | null)?.version
-    return typeof version === 'string' ? version : null
+    return reply.body?.version ?? null
   } catch {
     return null
   }
@@ -114,7 +129,7 @@ export function writeTo(fd: number, text: string): void {
     try {
       offset += writeSync(fd, buffer, offset, buffer.length - offset)
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code
+      const code = isRecord(error) ? error.code : undefined
       if (code === 'EAGAIN') {
         continue
       }

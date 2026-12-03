@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { normalizePaneRef } from '../panes/arco-pane-ref'
-import { matchFront, matchPane } from './arco-session-match'
+import { matchFront, matchPane, type ArcoCallerScope } from './arco-session-match'
 import { buildArcoView } from './arco-session-view'
 import type { OrcaTerminal } from './arco-session-types'
 
@@ -32,7 +32,7 @@ const terminal = (
 
 const refs: Record<string, string> = { [T1]: 'pa-3576', [T2]: 'pa-3577', [T3]: 'pa-4100' }
 
-function view(scope = { sessionId: null as string | null, cwd: null as string | null }) {
+function view(scope: ArcoCallerScope = { sessionId: null, cwd: null }) {
   return buildArcoView(
     {
       projects: [{ id: 'repo:repo1', displayName: 'SOA', sourceRepoIds: ['repo1'] }],

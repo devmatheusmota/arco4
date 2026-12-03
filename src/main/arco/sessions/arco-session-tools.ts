@@ -1,6 +1,7 @@
 // The pane, front and project tools, with Arco 3's names, schemas, descriptions and output shapes.
 import type { ArcoTool, ArcoToolProperty } from '../mcp/arco-mcp-tool'
 import { openUrlInSystemBrowser } from './arco-open-url'
+import { isRecord } from '../arco-json'
 
 export const SEND_TEXT_MAX = 100_000
 const AGENT_ENUM = ['claude', 'codex', 'opencode', 'shell'] as const
@@ -11,8 +12,7 @@ const pane: ArcoToolProperty = {
   minLength: 1
 }
 
-const asRecord = (data: unknown): Record<string, unknown> =>
-  data && typeof data === 'object' ? { ...(data as Record<string, unknown>) } : {}
+const asRecord = (data: unknown): Record<string, unknown> => (isRecord(data) ? { ...data } : {})
 
 export const ARCO_SESSION_TOOLS: readonly ArcoTool[] = [
   {

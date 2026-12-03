@@ -38,6 +38,10 @@ export type OrcaSnapshot = {
 export type ArcoAgent = 'claude' | 'codex' | 'opencode' | 'shell'
 export const ARCO_AGENTS: readonly ArcoAgent[] = ['claude', 'codex', 'opencode', 'shell']
 
+export function isArcoAgent(value: unknown): value is ArcoAgent {
+  return ARCO_AGENTS.some((agent) => agent === value)
+}
+
 /** Arco's own facts about a pane, from the pane registry. */
 export type ArcoPaneFacts = { ref: string; name?: string; agent?: string }
 

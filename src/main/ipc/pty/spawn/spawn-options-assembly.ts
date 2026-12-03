@@ -123,7 +123,7 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
     shell,
     connectionId
   })
-  const arcoCommand = withArcoTerminalMcp({
+  const arcoCommand = await withArcoTerminalMcp({
     launchAgent,
     command: mcp.command,
     env,

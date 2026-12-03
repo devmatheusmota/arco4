@@ -5,7 +5,7 @@ import { callerPane, normalizeName, type ArcoCallerScope } from './arco-session-
 import { matchProject } from './arco-project-match'
 import { isWithin } from './arco-session-view'
 import {
-  ARCO_AGENTS,
+  isArcoAgent,
   type ArcoAgent,
   type ArcoFront,
   type ArcoProjectRow,
@@ -81,11 +81,11 @@ export function planSessionOpen(
   scope: ArcoCallerScope
 ): { plan: OpenPlan } | { error: string } {
   const agent = text(payload.agent) || 'claude'
-  if (!(ARCO_AGENTS as readonly string[]).includes(agent)) {
+  if (!isArcoAgent(agent)) {
     return { error: `Agente desconhecido: ${agent}` }
   }
   const mode = text(payload.worktree) || 'inherit'
-  if (!(WORKTREE_MODES as readonly string[]).includes(mode)) {
+  if (!WORKTREE_MODES.some((known) => known === mode)) {
     return { error: `worktree deve ser inherit, new ou none (veio "${mode}")` }
   }
   const caller = callerPane(view, scope)
@@ -125,7 +125,7 @@ export function planSessionOpen(
   }
   return {
     plan: {
-      agent: agent as ArcoAgent,
+      agent,
       project,
       frontName: front?.name ?? newFrontName,
       placement: placement.placement,

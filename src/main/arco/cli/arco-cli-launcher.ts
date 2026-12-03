@@ -1,16 +1,22 @@
 // Writes `<userData>/arco/bin/arco`, the launcher Arco 4's panes find first on PATH: it runs the CLI
 // entry with this app's own executable in Node mode, packaged or in dev. /usr/bin/arco (Arco 3) is
 // never touched.
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { access, chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const singleQuoted = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
 
 /** The CLI entry beside main's bundle; out of app.asar when packaged, where Node mode reads it. */
-export function arcoCliEntryPath(mainDir: string): string {
+export async function arcoCliEntryPath(mainDir: string): Promise<string> {
   const entry = join(mainDir, 'arco-cli-entry.js')
   const unpacked = entry.replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2')
-  return unpacked !== entry && existsSync(unpacked) ? unpacked : entry
+  if (unpacked === entry) {
+    return entry
+  }
+  return access(unpacked).then(
+    () => unpacked,
+    () => entry
+  )
 }
 
 export function arcoCliLauncherScript(options: {
@@ -30,23 +36,18 @@ ELECTRON_RUN_AS_NODE=1 exec ${singleQuoted(options.executable)} ${singleQuoted(o
 `
 }
 
-export function writeArcoCliLauncher(binDir: string, script: string): string | null {
+export async function writeArcoCliLauncher(binDir: string, script: string): Promise<string | null> {
   const path = join(binDir, 'arco')
   try {
-    let current: string | null = null
-    try {
-      current = readFileSync(path, 'utf8')
-    } catch {
-      current = null
-    }
+    const current = await readFile(path, 'utf8').catch(() => null)
     if (current !== script) {
-      mkdirSync(binDir, { recursive: true, mode: 0o700 })
+      await mkdir(binDir, { recursive: true, mode: 0o700 })
       // A shell reads scripts as it runs them; replace the file whole, never rewrite it in place.
       const temp = `${path}.${process.pid}.tmp`
-      writeFileSync(temp, script, { mode: 0o755 })
-      renameSync(temp, path)
+      await writeFile(temp, script, { mode: 0o755 })
+      await rename(temp, path)
     }
-    chmodSync(path, 0o755)
+    await chmod(path, 0o755)
     return path
   } catch (error) {
     console.warn('[arco] could not write the arco CLI launcher', error)

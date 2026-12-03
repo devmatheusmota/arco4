@@ -2,6 +2,7 @@
 import type { ArcoAnswer, ArcoCaller, ArcoRoute } from '../server/arco-routes'
 import { readArcoView } from './arco-orca-snapshot'
 import { groupRows } from './arco-session-view'
+import type { ArcoSessionRow } from './arco-session-types'
 
 export const sessionListRoute: ArcoRoute = async (
   _payload,
@@ -22,8 +23,8 @@ export const projectListRoute: ArcoRoute = async (_payload, caller) => {
 }
 
 /** Optional fields appear only when they hold something, as in Arco 3. */
-function withoutEmpty<T extends object>(row: T): T {
+function withoutEmpty(row: ArcoSessionRow): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(row).filter(([, value]) => value !== undefined && value !== null && value !== '')
-  ) as T
+  )
 }

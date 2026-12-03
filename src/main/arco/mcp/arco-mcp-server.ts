@@ -8,6 +8,7 @@ import {
   validateArcoToolArgs,
   type ArcoToolDispatch
 } from './arco-mcp-tool'
+import { isRecord } from '../arco-json'
 
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
@@ -39,12 +40,13 @@ export function createArcoMcpServer(options: {
     if (!tool) {
       return { error: { code: -32602, message: `Unknown tool: ${String(params?.name)}` } }
     }
-    const args = params?.arguments ?? {}
-    const problem = validateArcoToolArgs(tool, args)
-    if (problem) {
+    const given = params?.arguments ?? {}
+    const problem = isRecord(given)
+      ? validateArcoToolArgs(tool, given)
+      : 'arguments must be an object'
+    if (problem || !isRecord(given)) {
       return { result: toolError(`${tool.name}: ${problem}`) }
     }
-    const given = args as Record<string, unknown>
     if ('run' in tool) {
       const ran = await tool.run(given)
       return {
@@ -106,13 +108,8 @@ export function createArcoMcpServer(options: {
       const error = { code: -32700, message: 'Parse error' }
       return { status: 400, body: { jsonrpc: '2.0', id: null, error } }
     }
-    const record = message as Record<string, unknown> | null
-    if (
-      !record ||
-      typeof record !== 'object' ||
-      Array.isArray(record) ||
-      record.jsonrpc !== '2.0'
-    ) {
+    const record = isRecord(message) ? message : null
+    if (!record || record.jsonrpc !== '2.0') {
       const error = { code: -32600, message: 'Invalid Request' }
       return { status: 400, body: { jsonrpc: '2.0', id: null, error } }
     }
@@ -121,7 +118,7 @@ export function createArcoMcpServer(options: {
     }
     let outcome: Outcome
     try {
-      const params = record.params as Record<string, unknown> | undefined
+      const params = isRecord(record.params) ? record.params : undefined
       outcome = await handleMessage(record.method, params, caller)
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error)

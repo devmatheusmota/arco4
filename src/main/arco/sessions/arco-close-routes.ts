@@ -1,6 +1,6 @@
 // session/close, group/close and session/rename, with Arco 3's refusals and answers. A front of the
 // project tree is its tabs; a worktree front is an Orca workspace whose worktree goes with it.
-import { existsSync } from 'node:fs'
+import { access } from 'node:fs/promises'
 import { forgetArcoFront, setArcoPaneFacts } from '../panes/arco-pane-registry'
 import { isExplicitPaneRef, normalizePaneRef } from '../panes/arco-pane-ref'
 import { arcoRuntimeCall, type ArcoRuntimeCall } from '../runtime/arco-runtime-call'
@@ -152,7 +152,13 @@ export function makeGroupCloseRoute(call: ArcoRuntimeCall = arcoRuntimeCall): Ar
     let failure = ''
     try {
       await closeFront(front, panes, call)
-      if (front.worktreePath && existsSync(front.worktreePath)) {
+      const onDisk = front.worktreePath
+        ? await access(front.worktreePath).then(
+            () => true,
+            () => false
+          )
+        : false
+      if (onDisk) {
         state = 'left'
       }
     } catch (error) {
