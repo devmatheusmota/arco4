@@ -13,6 +13,21 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+// Module-level so the React Compiler can still compile the component (no try/finally inside it).
+async function runWhileBusy(
+  setBusy: (busy: boolean) => void,
+  action: () => Promise<void>
+): Promise<void> {
+  setBusy(true)
+  try {
+    await action()
+  } catch (error) {
+    toast.error(errorText(error))
+  } finally {
+    setBusy(false)
+  }
+}
+
 /** Extra Claude subscriptions a project can pick in its sidebar menu; this computer's only. */
 export function ClaudeProjectAccountsSection({
   remote
@@ -31,30 +46,18 @@ export function ClaudeProjectAccountsSection({
     return null
   }
 
-  const addAccount = async (): Promise<void> => {
-    setBusy(true)
-    try {
+  const addAccount = (): Promise<void> =>
+    runWhileBusy(setBusy, async () => {
       await bridge.addAccount(label.trim(), token.trim())
       setLabel('')
       setToken('')
-    } catch (error) {
-      toast.error(errorText(error))
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
-  const removeAccount = async (id: string): Promise<void> => {
-    setBusy(true)
-    try {
+  const removeAccount = (id: string): Promise<void> =>
+    runWhileBusy(setBusy, async () => {
       await bridge.removeAccount(id)
       setConfirmRemoveId(null)
-    } catch (error) {
-      toast.error(errorText(error))
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
   const projectCount = (id: string): number =>
     Object.values(state?.bindings ?? {}).filter((accountId) => accountId === id).length
