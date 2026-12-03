@@ -58,6 +58,11 @@ export function arcoPaneRegistryFile(): string | null {
   return dir ? join(dir, 'panes.json') : null
 }
 
+/** session_send's messages still waiting for a pane's composer, kept across restarts. */
+export function arcoSendQueueFile(): string | null {
+  return dir ? join(dir, 'send-queue.json') : null
+}
+
 /** The `arco` CLI version: the app's, floored at the Arco 4 line so dev builds pass skill preflights. */
 export function arcoCliVersion(appVersion: string): string {
   const major = Number(appVersion.split('.')[0])

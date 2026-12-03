@@ -1,7 +1,9 @@
 // session_send: resolves the target pane, refuses what Arco 3 refused (no text, not running, a dialog
 // open for the person), puts the sender line on top, and hands the text to the send queue, which
 // holds it while the pane's composer has the person's draft.
+import { arcoSendQueueFile } from '../arco-state'
 import { arcoRuntimeCall, type ArcoRuntimeCall } from '../runtime/arco-runtime-call'
+import { makeHeldLanesWriter, readHeldLanes } from './arco-send-queue-file'
 import type { ArcoAnswer, ArcoRoute } from '../server/arco-routes'
 import { readArcoView } from './arco-orca-snapshot'
 import { matchPane } from './arco-session-match'
@@ -65,8 +67,10 @@ export function makeArcoSendQueue(
   holdFor: (ptyId: string) => ComposerHold,
   call: ArcoRuntimeCall = arcoRuntimeCall
 ): ArcoSendQueue {
-  return createArcoSendQueue({
+  const file = arcoSendQueueFile()
+  const queue = createArcoSendQueue({
     holdFor,
+    ...(file ? { persist: makeHeldLanesWriter(file) } : {}),
     isAsking: async (target) => {
       const answer = await call<{ agentStatus?: { status?: string | null } }>(
         'terminal.agentStatus',
@@ -95,6 +99,10 @@ export function makeArcoSendQueue(
       return live?.ptyId ? { ...target, handle: live.handle, ptyId: live.ptyId } : null
     }
   })
+  if (file) {
+    void readHeldLanes(file).then((lanes) => queue.restore(lanes))
+  }
+  return queue
 }
 
 export function makeSessionSendRoute(
