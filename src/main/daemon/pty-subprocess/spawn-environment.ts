@@ -182,8 +182,8 @@ export function createDaemonPtyEnvironment(opts: PtySubprocessOptions): Record<s
     TERM: 'xterm-256color',
     COLORTERM: 'truecolor',
     TERM_PROGRAM: 'Orca',
-    TERM_PROGRAM_VERSION: process.env.ORCA_APP_VERSION ?? '0.0.0-dev',
-    FORCE_HYPERLINK: '1'
+    // No FORCE_HYPERLINK: OSC 8 escapes leak into the tool output agents read.
+    TERM_PROGRAM_VERSION: process.env.ORCA_APP_VERSION ?? '0.0.0-dev'
   } satisfies Record<string, string>
   if (opts.env?.[ORCA_IMAGE_PROTOCOL_ENV] === undefined) {
     delete env[ORCA_IMAGE_PROTOCOL_ENV]

@@ -34,7 +34,7 @@ import {
 import { restoreOrStripOverlayEnv } from '../../../../shared/agent-launch/startup/agent-overlay-env'
 import { AGENT_HOOK_RUNTIME_ENV_KEYS } from './spawn-env-keys'
 import { CLAUDE_HOOK_PLUGIN_DIR_ENV } from '../../../../shared/agent-hook-listener/providers/claude/claude-hook-plugin'
-import { getClaudeHookPluginDir } from '../../../claude/hooks/claude-hook-plugin'
+import { applyHostAgentHookPaths } from './host-agent-hook-paths'
 import { applyManagedDataAccountEnvironment } from '../../../managed-data-accounts/launch-environment'
 import { applyOpenCodeStatusPluginEnv, captureOpenCodeSourceConfig } from './opencode-config'
 import { applyRemoteViewerClipboardEnv } from './remote-viewer-clipboard-env'
@@ -125,9 +125,7 @@ export function buildPtyHostEnv(
   }
   if (opts.agentStatusHooksEnabled) {
     Object.assign(baseEnv, agentHookServer.buildPtyEnv())
-    if (opts.isWsl !== true && isTuiAgentEnabled('claude', opts.disabledTuiAgents)) {
-      baseEnv[CLAUDE_HOOK_PLUGIN_DIR_ENV] = getClaudeHookPluginDir(opts.userDataPath)
-    }
+    applyHostAgentHookPaths(baseEnv, opts)
     const wslHookRelay =
       opts.isWsl === true ? (opts.wslHookRelay ?? getLoadedWslHookRelayManager()) : null
     if (opts.isWsl === true && wslHookRelay) {

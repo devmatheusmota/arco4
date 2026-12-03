@@ -8,9 +8,10 @@ import { markerName, ownership } from './agent-view-binding-plan'
 import { serializeClaudeAgentViewConfig } from './agent-view-config-lock'
 
 /** Uninstall only: disabling keeps the marker so a re-enable remembers opt-outs; none will come. */
+// The user's own ~/.claude is skipped: a marker there is Orca's or Arco 3's, never written by this app.
 export async function forgetClaudeAgentViewMarkers(): Promise<void> {
   const homes = await listClaudeProfileHomesAsync(getAppEnvironment().getPath('userData'))
-  for (const configDir of [undefined, ...homes]) {
+  for (const configDir of homes) {
     const configPath = getConfigPath(undefined, configDir)
     const markerPath = join(dirname(configPath), markerName)
     await serializeClaudeAgentViewConfig(configPath, async () => {

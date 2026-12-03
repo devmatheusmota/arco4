@@ -92,9 +92,10 @@ describe('Droid managed hooks', () => {
         Stop: [USER_STOP[0], {}],
         PreToolUse: [USER_GUARD[0], {}]
       })
-      // Uninstall must disclose hooks.json while it carries Orca's entries.
+      // Uninstall must disclose hooks.json while it carries Orca's entries. Remote scripts stay in
+      // `.orca` while local ones moved to `.arco4`, so only the local install matches the local status.
       expect(droidHookService.getStatus()).toMatchObject({
-        state: 'installed',
+        state: target === 'local' ? 'installed' : 'not_installed',
         additionalConfigPaths: [hooksPath]
       })
 

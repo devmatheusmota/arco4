@@ -4,6 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import type { AppPathName } from '../../../shared/app-lifecycle/app-environment'
+import { APP_HOME_DIRECTORY_NAME } from '../../../shared/app-lifecycle/identity/app-home-directory'
 
 // Empty exported paths remain unset.
 function env(name: string): string | null {
@@ -17,7 +18,7 @@ export function resolveUserDataPath(): string {
     return explicit
   }
   const xdg = env('XDG_DATA_HOME')
-  return xdg ? join(xdg, 'Orca') : join(homedir(), '.orca')
+  return xdg ? join(xdg, 'Orca') : join(homedir(), APP_HOME_DIRECTORY_NAME)
 }
 
 function resolveAppDataPath(): string {

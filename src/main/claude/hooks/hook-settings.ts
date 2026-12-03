@@ -23,6 +23,7 @@ import {
 import { wrapWindowsDirectCmdHookCommand } from '../../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
 import { buildWindowsNativeHookGuard } from '../../agent-hooks/installation/commands/windows-native-hook-guard-command'
 import { hookDefaultConfigDir } from './hook-default-config-dir'
+import { APP_HOME_DIRECTORY_NAME } from '../../../shared/app-lifecycle/identity/app-home-directory'
 import { withPlannedAsync, type ClaudeManagedHookPlan } from './claude-managed-hook-events'
 import {
   claudeManagedHookForms,
@@ -170,10 +171,9 @@ export function getWindowsManagedLifecycleHook(scriptPath: string): HookCommandC
 }
 
 function getWindowsPowerShellLifecycleCommand(scriptPath: string): string {
-  const scriptFileName = win32.basename(scriptPath)
-  const quotedRelativePath = quotePowerShellLiteral(`.orca\\agent-hooks\\${scriptFileName}`)
+  const relativePath = `${APP_HOME_DIRECTORY_NAME}\\agent-hooks\\${win32.basename(scriptPath)}`
   return (
-    `$scriptPath = Join-Path $env:USERPROFILE ${quotedRelativePath}; ` +
+    `$scriptPath = Join-Path $env:USERPROFILE ${quotePowerShellLiteral(relativePath)}; ` +
     'if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }; ' +
     "[Console]::In.ReadToEnd() | Out-Null; Write-Output '{}'; exit 0"
   )

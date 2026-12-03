@@ -1,4 +1,3 @@
-import { rmSync } from 'node:fs'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import {
   listClaudeProfileHomes,
@@ -34,10 +33,14 @@ import {
 } from './hooks/windows-hook-files'
 
 import { getManagedStatusLineScript } from './hooks/statusline-script'
-// oxfmt-ignore
-import { installClaudeManagedStatusLine, retireClaudeManagedStatusLine } from './hooks/statusline-install'
 import { refuseProfileAtDefaultHome } from './hooks/claude-profile-hook-target'
-import { publishClaudeHookPlugin, removeClaudeHookPlugin } from './hooks/claude-hook-plugin'
+import {
+  getClaudeHookPluginHooksPath,
+  plainClaudeHookStatus,
+  publishClaudeHookPlugin,
+  removeClaudeHookPlugin
+} from './hooks/claude-hook-plugin'
+import { APP_HOME_DIRECTORY_NAME } from '../../shared/app-lifecycle/identity/app-home-directory'
 import {
   applyManagedHooks,
   CLAUDE_HOOK_SETTINGS,
@@ -46,12 +49,8 @@ import {
   getManagedScriptPath,
   getPosixManagedScriptFileName,
   getRemoteConfigPath,
-  getStatusLineInstallMarkerPath,
-  getStatusLineScriptFileName,
   getStatusLineScriptPath,
   findManagedEventHookForms,
-  removeManagedHooks,
-  removeManagedStatusLine,
   type ClaudeCompatibleHookSettings
 } from './hooks/hook-settings'
 import { claudeAcceptsExecFormHooks } from './cli-capabilities/claude-hook-event-versions'
@@ -116,6 +115,24 @@ export class ClaudeHookService {
       : (this.options.hookPlan ?? OPENCLAUDE_MANAGED_HOOK_PLAN)
   }
 
+  /**
+   * Where this target's hooks live. The user's own folder (no configDir: ~/.claude, often a dotfiles link
+   * Orca and Arco 3 also hook) is never written; Claude gets the hooks from the app's plugin instead.
+   */
+  private hooksConfigPath(configDir: string | undefined): string | null {
+    if (configDir !== undefined) {
+      return getConfigPath(this.options.settings, configDir)
+    }
+    return this.options.agent === 'claude'
+      ? getClaudeHookPluginHooksPath(getAppEnvironment().getPath('userData'))
+      : null
+  }
+
+  private unhookedUserConfig(): AgentHookInstallStatus {
+    const configPath = getConfigPath(this.options.settings)
+    return plainClaudeHookStatus(this.options.agent, 'not_installed', configPath)
+  }
+
   private unparsableSettings(configPath: string): AgentHookInstallStatus {
     return {
       agent: this.options.agent,
@@ -131,7 +148,10 @@ export class ClaudeHookService {
     if (refused) {
       return refused
     }
-    const configPath = getConfigPath(this.options.settings, options.configDir)
+    const configPath = this.hooksConfigPath(options.configDir)
+    if (!configPath) {
+      return this.unhookedUserConfig()
+    }
     const scriptPath = getManagedScriptPath(this.options.settings)
     const config = readHooksJson(configPath)
     if (!config) {
@@ -167,8 +187,9 @@ export class ClaudeHookService {
 
   async refreshManagedScripts(): Promise<void> {
     if (this.options.agent === 'claude') {
+      // The user's own folder stays untouched; only the app's profile homes are refreshed.
       const profiles = await listClaudeProfileHomesAsync(getAppEnvironment().getPath('userData'))
-      for (const configDir of [undefined, ...profiles]) {
+      for (const configDir of profiles) {
         await refreshClaudeAgentView(getConfigPath(this.options.settings, configDir)).catch(
           (error: unknown) => {
             console.warn('[agent-hooks] Claude agent view refresh failed', error)
@@ -193,9 +214,14 @@ export class ClaudeHookService {
     if (refused) {
       return refused
     }
-    const configPath = getConfigPath(this.options.settings, options.configDir)
+    const ownsConfig = options.configDir !== undefined
+    const configPath = this.hooksConfigPath(options.configDir)
+    if (!configPath) {
+      return this.unhookedUserConfig()
+    }
     const scriptPath = getManagedScriptPath(this.options.settings)
-    const config = readHooksJson(configPath)
+    // The plugin is built from scratch; an unreadable user settings.json must not hold it back.
+    const config = ownsConfig ? readHooksJson(configPath) : {}
     if (!config) {
       return this.unparsableSettings(configPath)
     }
@@ -203,7 +229,7 @@ export class ClaudeHookService {
     const plan = this.managedHookPlan(options)
     const exePath = this.usesWindowsEntry ? installWindowsClaudeHookExecutable(scriptPath) : null
     const execForm = claudeAcceptsExecFormHooks(options.claudeVersion)
-    let nextConfig = applyManagedHooks(
+    const nextConfig = applyManagedHooks(
       config,
       (eventName) =>
         getManagedEventHook(eventName, scriptPath, this.options.settings, exePath, { execForm }),
@@ -217,20 +243,18 @@ export class ClaudeHookService {
     } else {
       writeManagedScript(scriptPath, payload)
     }
-    if (options.configDir === undefined) {
+    if (!ownsConfig) {
       const merged = nextConfig.hooks ?? {}
-      // applyManagedHooks appends Orca's entry last per event; reuse it so a user's async choice carries over.
       publishClaudeHookPlugin(this.options.agent, () =>
         Object.fromEntries(
           plan.install.map(({ eventName }) => [eventName, merged[eventName].slice(-1)])
         )
       )
-    }
-    // Profiles inherit statusLine from the default-home settings copy.
-    if (options.configDir === undefined && plan.statusLine === 'install') {
-      nextConfig = installClaudeManagedStatusLine(nextConfig, this.options.settings)
-    } else if (options.configDir === undefined && plan.statusLine === 'retire') {
-      nextConfig = retireClaudeManagedStatusLine(nextConfig, this.options.settings)
+      // The plugin is written asynchronously; report what was just queued instead of racing the write.
+      const status = plainClaudeHookStatus(this.options.agent, 'installed', configPath)
+      return this.usesWindowsEntry
+        ? getWindowsClaudeHookFileStatus(status, scriptPath, exePath !== null)
+        : status
     }
     writeHooksJson(configPath, nextConfig)
     return this.getStatus(options)
@@ -244,7 +268,8 @@ export class ClaudeHookService {
     // Remote hook installation targets POSIX hosts regardless of the client platform.
     const remoteConfigPath = getRemoteConfigPath(remoteHome, this.options.settings)
     const remoteScriptFileName = getPosixManagedScriptFileName(this.options.settings)
-    const remoteScriptPath = `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/${remoteScriptFileName}`
+    // Same folder the runtime-home command resolves through ${HOME-}.
+    const remoteScriptPath = `${remoteHome.replace(/\/$/, '')}/${APP_HOME_DIRECTORY_NAME}/agent-hooks/${remoteScriptFileName}`
     try {
       const config = await readHooksJsonRemote(sftp, remoteConfigPath)
       if (!config) {
@@ -294,39 +319,18 @@ export class ClaudeHookService {
     }
   }
 
+  // Matching is by script name, so Orca's and Arco 3's entries in the user's settings.json would count as
+  // ours: that file is left alone and only the app's plugin goes.
   remove(): AgentHookInstallStatus {
     removeClaudeHookPlugin(this.options.agent)
-    const configPath = getConfigPath(this.options.settings)
-    const config = readHooksJson(configPath)
-    if (!config) {
-      return this.unparsableSettings(configPath)
+    if (this.options.agent !== 'claude') {
+      return this.unhookedUserConfig()
     }
-    const { config: hooksRemoved, changed: hooksChanged } = removeManagedHooks(
-      config,
-      getManagedScriptFileName(this.options.settings)
-    )
-    const { config: nextConfig, changed: statusLineChanged } = removeManagedStatusLine(
-      hooksRemoved,
-      getStatusLineScriptFileName(this.options.settings)
-    )
-    if (hooksChanged || statusLineChanged) {
-      writeHooksJson(configPath, nextConfig)
+    for (const configDir of listClaudeProfileHomes(getAppEnvironment().getPath('userData'))) {
+      removeClaudeAgentView(getConfigPath(this.options.settings, configDir))
     }
-    if (this.options.agent === 'claude') {
-      for (const configDir of [
-        undefined,
-        ...listClaudeProfileHomes(getAppEnvironment().getPath('userData'))
-      ]) {
-        removeClaudeAgentView(getConfigPath(this.options.settings, configDir))
-      }
-      try {
-        // Explicit uninstall resets opt-out memory for a future re-enable.
-        rmSync(getStatusLineInstallMarkerPath(this.options.settings), { force: true })
-      } catch {
-        // Marker cleanup is best-effort.
-      }
-    }
-    return this.getStatus()
+    // The plugin folder is removed asynchronously; reading it now could still find the hooks.
+    return plainClaudeHookStatus(this.options.agent, 'not_installed')
   }
 }
 

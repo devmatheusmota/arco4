@@ -95,10 +95,10 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
 
   it('migrates legacy PowerShell hooks on refresh, preserves user hooks, and cleans up on remove', async () => {
     const configPath = join(homeDir, '.cursor', 'hooks.json')
-    const corePath = join(homeDir, '.orca', 'agent-hooks', 'cursor-hook.cmd')
+    const corePath = join(homeDir, '.arco4', 'agent-hooks', 'cursor-hook.cmd')
     const wrapperPath = join(
       homeDir,
-      '.orca',
+      '.arco4',
       'agent-hooks',
       CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME
     )
@@ -183,8 +183,8 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
 
     expect(readHooksJson(configPath)?.hooks).toEqual({})
     expect(
-      existsSync(join(homeDir, '.orca', 'agent-hooks', CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME))
+      existsSync(join(homeDir, '.arco4', 'agent-hooks', CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME))
     ).toBe(false)
-    expect(existsSync(join(homeDir, '.orca', 'agent-hooks', 'cursor-hook.cmd'))).toBe(false)
+    expect(existsSync(join(homeDir, '.arco4', 'agent-hooks', 'cursor-hook.cmd'))).toBe(false)
   })
 })

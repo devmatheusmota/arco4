@@ -52,6 +52,9 @@ export class ClaudeAgentViewService {
   private writesConfig = false
   private pluginRoot?: string
   private readonly configs = new Set<string>()
+  // The app's profile homes: the only config folders whose keybindings.json and marker it writes. The user's
+  // own (~/.claude, a CLAUDE_CONFIG_DIR they set) is shared with Orca and Arco 3; its existing binding is only read.
+  private readonly ownedConfigs = new Set<string>()
   private defaultConfig = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
 
   constructor(
@@ -88,17 +91,16 @@ export class ClaudeAgentViewService {
       const cachedEnv = enabled ? undefined : await this.deps.loginEnv({ cachedOnly: true })
       this.defaultConfig =
         env.CLAUDE_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
-      for (const dir of [
-        this.defaultConfig,
-        cachedEnv?.CLAUDE_CONFIG_DIR,
-        customConfig,
-        ...(await this.deps.listProfiles(this.userDataPath))
-      ]) {
+      for (const dir of [this.defaultConfig, cachedEnv?.CLAUDE_CONFIG_DIR, customConfig]) {
         if (dir) {
           this.configs.add(resolve(dir))
         }
       }
-      for (const dir of writesConfig ? this.configs : []) {
+      for (const dir of await this.deps.listProfiles(this.userDataPath)) {
+        this.configs.add(resolve(dir))
+        this.ownedConfigs.add(resolve(dir))
+      }
+      for (const dir of writesConfig ? this.ownedConfigs : []) {
         await this.deps.reconcileConfig(join(dir, 'settings.json'), enabled)
       }
       const root = enabled ? await this.deps.ensurePlugin(this.userDataPath) : undefined
@@ -110,10 +112,11 @@ export class ClaudeAgentViewService {
 
   prepareProfile(configDir: string): Promise<void> {
     const dir = resolve(configDir)
-    if (this.configs.has(dir)) {
+    if (this.ownedConfigs.has(dir)) {
       return this.tail
     }
     this.configs.add(dir)
+    this.ownedConfigs.add(dir)
     return this.enqueue(async () => {
       if (this.writesConfig) {
         await this.deps.reconcileConfig(join(dir, 'settings.json'), this.enabled)
