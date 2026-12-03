@@ -1,5 +1,6 @@
 import React from 'react'
-import { AlertCircle, Plus, Search } from 'lucide-react'
+import { AlertCircle, Play, Plus, Search } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RailPage, RailPageBody, RailPageNotice } from '@/components/rail-page/RailPage'
@@ -9,7 +10,9 @@ import { RailPageToolbar, RailPageViews } from '@/components/rail-page/RailPageT
 import { useTranslate } from '@/i18n/use-translate'
 import { revealTerminalPane } from '@/lib/workspace/activation/reveal-terminal-pane'
 import { useAppStore } from '@/store/index'
+import type { ArcoBoardOpenFrontRequest } from '../../../../shared/arco-board/arco-board-ipc-types'
 import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { TodoKind } from '../../../../shared/arco-board/task-types'
 import {
   buildArcoBoardRows,
@@ -21,6 +24,7 @@ import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { arcoSessionTarget } from './arco-board-session-target'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
+import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
 import { ArcoBoardSourceSwitch } from './ArcoBoardSourceSwitch'
 import { ArcoBoardTaskDetail, type ArcoBoardTaskEdit } from './ArcoBoardTaskDetail'
 import { ArcoBoardTaskList } from './ArcoBoardTaskList'
@@ -55,6 +59,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
   const [selectedId, setSelectedId] = React.useState(remembered.selectedId)
   const [collapsed, setCollapsed] = React.useState(() => new Set(remembered.collapsed))
   const [creating, setCreating] = React.useState(false)
+  const [openingFront, setOpeningFront] = React.useState(false)
   const searchRef = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => {
     remembered = { filters, selectedId, collapsed: [...collapsed] }
@@ -122,6 +127,36 @@ export default function ArcoBoardPage(): React.JSX.Element {
   }
   const filterProject =
     filters.project !== ALL && filters.project !== NO_PROJECT ? filters.project : null
+  const openFront = async (request: ArcoBoardOpenFrontRequest): Promise<string | null> => {
+    const api = window.api.arcoBoard
+    if (!api) {
+      return t('arcoBoard.unavailable', 'The task board is only available in the desktop app.')
+    }
+    const result = await api.openFront(request)
+    if (!result.ok) {
+      return result.message
+    }
+    reload()
+    const pane = parsePaneKey(result.paneKey)
+    toast.success(t('arcoBoard.frontOpened', 'Front open'), {
+      description: result.todo?.title,
+      ...(pane
+        ? {
+            action: {
+              label: t('arcoBoard.focusSession', 'Go to session'),
+              onClick: () =>
+                revealTerminalPane({
+                  worktreeId: result.worktreeId,
+                  tabId: pane.tabId,
+                  leafId: pane.leafId,
+                  executionHostId: null
+                })
+            }
+          }
+        : {})
+    })
+    return null
+  }
 
   return (
     <RailPage
@@ -281,6 +316,22 @@ export default function ArcoBoardPage(): React.JSX.Element {
             onFocusSession={() => selected.session && focusSession(selected.session.id)}
             onClose={() => setSelectedId(null)}
             onEdit={(edit) => editTask(selected.id, edit)}
+            actions={
+              <Button size="sm" onClick={() => setOpeningFront(true)}>
+                <Play className="size-3.5" />
+                {t('arcoBoard.openFront', 'Open a front')}
+              </Button>
+            }
+          />
+        ) : null}
+        {selected ? (
+          <ArcoBoardOpenFrontDialog
+            key={`front:${selected.id}`}
+            todo={selected}
+            projects={projects}
+            open={openingFront}
+            onOpenChange={setOpeningFront}
+            onOpenFront={openFront}
           />
         ) : null}
       </RailPageBody>

@@ -2,14 +2,19 @@
 // MCP tools call, so every edit from the page goes through the board's own checks.
 import { ipcMain } from 'electron'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import type {
-  ArcoBoardRouteName,
-  ArcoBoardRouteResult,
-  ArcoBoardSnapshot
+import {
+  ARCO_BOARD_FRONT_AGENTS,
+  type ArcoBoardOpenFrontRequest,
+  type ArcoBoardOpenFrontResult,
+  type ArcoBoardRouteName,
+  type ArcoBoardRouteResult,
+  type ArcoBoardSnapshot
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { ArcoBoard } from './arco-board'
 import { initArcoBoard } from './arco-board-instance'
+import { openFrontFromTask } from './arco-board-open-front'
 
 const PAGE_ROUTES: readonly ArcoBoardRouteName[] = ['todo', 'todo/edit', 'todo/delete']
 
@@ -18,7 +23,7 @@ function isPageRoute(value: unknown): value is ArcoBoardRouteName {
 }
 
 /** Runs with the core handlers at startup; it also starts the board, without waiting for it. */
-export function registerArcoBoardHandlers(): void {
+export function registerArcoBoardHandlers(runtime: OrcaRuntimeService): void {
   let revision = 0
   const ready = (): Promise<ArcoBoard> => initArcoBoard(getAppEnvironment().getPath('userData'))
   void ready().then(
@@ -52,4 +57,33 @@ export function registerArcoBoardHandlers(): void {
       })
     }
   )
+
+  ipcMain.handle(
+    'arcoBoard:openFront',
+    async (_event, request: unknown): Promise<ArcoBoardOpenFrontResult> => {
+      const parsed = openFrontRequest(request)
+      if (!parsed) {
+        return { ok: false, message: 'Pedido de frente inválido.' }
+      }
+      return openFrontFromTask(await ready(), runtime, parsed)
+    }
+  )
+}
+
+function openFrontRequest(value: unknown): ArcoBoardOpenFrontRequest | null {
+  if (!isJsonRecord(value)) {
+    return null
+  }
+  const { todoId, agent, worktree, prompt, projectId } = value
+  const knownAgent = ARCO_BOARD_FRONT_AGENTS.find((entry) => entry === agent)
+  if (typeof todoId !== 'string' || !knownAgent || (worktree !== 'new' && worktree !== 'none')) {
+    return null
+  }
+  return {
+    todoId,
+    agent: knownAgent,
+    worktree,
+    prompt: typeof prompt === 'string' ? prompt : '',
+    ...(typeof projectId === 'string' && projectId ? { projectId } : {})
+  }
 }
