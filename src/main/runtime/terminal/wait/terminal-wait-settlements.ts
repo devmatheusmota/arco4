@@ -248,6 +248,22 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
     return holding ? (draft ? 'draft' : 'restoring') : null
   }
 
+  /** Arco's session_send gate: the same reads as delivery's hold, without the cap, because a sent
+   *  message must never land in text the person is still writing, however old the draft. */
+  readComposerDraftHold(ptyId: string): 'prompt' | 'draft' | 'restoring' | null {
+    if (!this.ptysById.has(ptyId)) {
+      return null
+    }
+    if (this.isPtyAwaitingUserInput(ptyId)) {
+      return 'prompt'
+    }
+    const state = this.readWholeScreenModel(ptyId)
+    if (!state) {
+      return this.headlessHydrationState.get(ptyId) === 'pending' ? 'restoring' : null
+    }
+    return this.hasComposerDraft(ptyId, state.emulator.getCursorLineContext()) ? 'draft' : null
+  }
+
   // Why: OpenCode's and Pi's composers have no prompt glyph, so only their own panes are read with
   // their layouts.
   private hasComposerDraft(ptyId: string, context: TerminalCursorContext | null): boolean {
