@@ -7,7 +7,11 @@ import {
   normalizeTodoTags,
   normalizeTodoTitle
 } from '../../shared/arco-board/task-normalization'
-import type { TodoItem, TodoSessionOwner } from '../../shared/arco-board/task-types'
+import type {
+  TodoEventSource,
+  TodoItem,
+  TodoSessionOwner
+} from '../../shared/arco-board/task-types'
 import { findProject, projectOwningCwd } from './board-project-resolution'
 import type { BoardSessionDirectory } from './board-session-directory'
 import type { BoardStore } from './board-store'
@@ -21,7 +25,8 @@ import {
   type BoardRouteResult
 } from './todo-request-checks'
 
-export type BoardRouteContext = { callerSessionId: string | null }
+/** `source` stamps the history line; the board page sends `ui`, everything else is `cli`. */
+export type BoardRouteContext = { callerSessionId: string | null; source?: TodoEventSource }
 export type BoardRouteDeps = { store: BoardStore; sessions: BoardSessionDirectory }
 export type RouteParams = Record<string, unknown>
 
@@ -141,6 +146,6 @@ export function handleTodoAdd(
     ...(adoRef ? { adoRef } : {}),
     ...(session ? { session } : {})
   }
-  store.addTodo(todo, 'cli')
+  store.addTodo(todo, ctx.source ?? 'cli')
   return { ok: true, message: 'criada', data: { todo: store.getTodo(todo.id) ?? todo } }
 }

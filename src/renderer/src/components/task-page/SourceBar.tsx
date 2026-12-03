@@ -14,6 +14,7 @@ import {
   SelectItem
 } from '@/components/ui/select'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { ArcoBoardSourceButton } from '@/components/arco-board/ArcoBoardSourceSwitch'
 export function TaskPageSourceBar({
   model
 }: {
@@ -55,6 +56,10 @@ export function TaskPageSourceBar({
         className="flex shrink-0 items-center rounded-md border border-border p-0.5"
         data-contextual-tour-target="tasks-source-filters"
       >
+        <ArcoBoardSourceButton
+          active={false}
+          onOpen={() => openTaskPage({ arcoBoard: true }, { recordTasksInteraction: false })}
+        />
         {visibleSourceOptions.map((source) => {
           const active = taskSource === source.id
           const sourceAvailabilityNotice = taskSourceAvailabilityNoticeByProvider[source.id] ?? null

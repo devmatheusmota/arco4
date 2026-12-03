@@ -1,0 +1,357 @@
+import React from 'react'
+import { AlertCircle, Play, Plus, Search } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { RailPage, RailPageBody, RailPageNotice } from '@/components/rail-page/RailPage'
+import { RailPageHeader } from '@/components/rail-page/RailPageHeader'
+import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
+import { RailPageToolbar, RailPageViews } from '@/components/rail-page/RailPageToolbar'
+import { useTranslate } from '@/i18n/use-translate'
+import { revealTerminalPane } from '@/lib/workspace/activation/reveal-terminal-pane'
+import { useAppStore } from '@/store/index'
+import type {
+  ArcoBoardLivePane,
+  ArcoBoardOpenFrontRequest
+} from '../../../../shared/arco-board/arco-board-ipc-types'
+import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
+import type { TodoKind } from '../../../../shared/arco-board/task-types'
+import {
+  buildArcoBoardRows,
+  DEFAULT_ARCO_BOARD_FILTERS,
+  type ArcoBoardFilters,
+  type ArcoBoardGrouping
+} from './arco-board-list-model'
+import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
+import { arcoSessionTarget, isArcoSessionOpen, windowTabIdsKey } from './arco-board-session-target'
+import { ArcoBoardChoice } from './ArcoBoardChoice'
+import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
+import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
+import { ArcoBoardSourceSwitch } from './ArcoBoardSourceSwitch'
+import { ArcoBoardTaskDetail, type ArcoBoardTaskEdit } from './ArcoBoardTaskDetail'
+import { ArcoBoardTaskList } from './ArcoBoardTaskList'
+import { useArcoBoardSnapshot } from './use-arco-board-snapshot'
+
+const ALL = 'all'
+const NO_PROJECT = 'none'
+
+function createdTodoId(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null || !('todo' in data)) {
+    return null
+  }
+  const todo = data.todo
+  return typeof todo === 'object' && todo !== null && 'id' in todo && typeof todo.id === 'string'
+    ? todo.id
+    : null
+}
+
+// Filters and selection outlive the page, so leaving for a session and coming back keeps the place.
+let remembered: { filters: ArcoBoardFilters; selectedId: string | null; collapsed: string[] } = {
+  filters: DEFAULT_ARCO_BOARD_FILTERS,
+  selectedId: null,
+  collapsed: []
+}
+
+const NO_LIVE_PANES: Readonly<Record<string, ArcoBoardLivePane>> = {}
+
+export default function ArcoBoardPage(): React.JSX.Element {
+  const t = useTranslate()
+  const closeTaskPage = useAppStore((s) => s.closeTaskPage)
+  const tabIdsKey = useAppStore((s) => windowTabIdsKey(s.tabsByWorktree))
+  const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
+  // A tab opening or closing can open or close a task's session; the listener's panes follow.
+  React.useEffect(() => reload(), [tabIdsKey, reload])
+  const [filters, setFilters] = React.useState(remembered.filters)
+  const [selectedId, setSelectedId] = React.useState(remembered.selectedId)
+  const [collapsed, setCollapsed] = React.useState(() => new Set(remembered.collapsed))
+  const [creating, setCreating] = React.useState(false)
+  const [openingFront, setOpeningFront] = React.useState(false)
+  const [frontRound, setFrontRound] = React.useState(0)
+  const [createRound, setCreateRound] = React.useState(0)
+  const searchRef = React.useRef<HTMLInputElement>(null)
+  React.useEffect(() => {
+    remembered = { filters, selectedId, collapsed: [...collapsed] }
+  }, [filters, selectedId, collapsed])
+
+  const projects = snapshot?.projects ?? []
+  const listed = React.useMemo(
+    () =>
+      buildArcoBoardRows(snapshot?.todos ?? [], snapshot?.projects ?? [], filters, collapsed, {
+        noProject: t('arcoBoard.noProject', 'No project'),
+        done: t('arcoBoard.doneSection', 'Done'),
+        stage: (kind, status, withKind) =>
+          withKind ? `${arcoKindLabel(kind)} · ${arcoStageLabel(status)}` : arcoStageLabel(status)
+      }),
+    [snapshot, filters, collapsed, t]
+  )
+  const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
+  const livePanes = snapshot?.livePanes ?? NO_LIVE_PANES
+  const isSessionOpen = React.useCallback(
+    (paneKey: string) => isArcoSessionOpen(tabIdsKey, livePanes, paneKey),
+    [tabIdsKey, livePanes]
+  )
+  const focusSession = (paneKey: string): void => {
+    const target = arcoSessionTarget(useAppStore.getState().tabsByWorktree, livePanes, paneKey)
+    if (target) {
+      revealTerminalPane(target)
+    }
+  }
+  const setFilter = <K extends keyof ArcoBoardFilters>(key: K, value: ArcoBoardFilters[K]): void =>
+    setFilters((current) => ({ ...current, [key]: value }))
+  const toggleSection = (key: string): void =>
+    setCollapsed((current) => {
+      const next = new Set(current)
+      if (next.has(key)) {
+        next.delete(key)
+      } else {
+        next.add(key)
+      }
+      return next
+    })
+  const searchLabel = t('arcoBoard.search', 'Search tasks')
+  const editTask = async (todoId: string, edit: ArcoBoardTaskEdit): Promise<string | null> => {
+    const result = await runRoute('todo/edit', { ...edit, ref: todoId })
+    return result.ok ? null : result.message
+  }
+  const createTask = async (task: ArcoBoardNewTask): Promise<string | null> => {
+    const result = await runRoute('todo', {
+      title: task.title,
+      kind: task.kind,
+      priority: task.priority,
+      ...(task.project ? { project: task.project } : {}),
+      ...(task.notes.trim() ? { notes: task.notes } : {})
+    })
+    if (!result.ok) {
+      return result.message
+    }
+    const created = createdTodoId(result.data)
+    if (created) {
+      // The route files a task without a project under the active one; "No project" means none.
+      if (!task.project) {
+        await runRoute('todo/edit', { ref: created, project: '' })
+      }
+      setSelectedId(created)
+    }
+    return null
+  }
+  const filterProject =
+    filters.project !== ALL && filters.project !== NO_PROJECT ? filters.project : null
+  const openFront = async (request: ArcoBoardOpenFrontRequest): Promise<string | null> => {
+    const api = window.api.arcoBoard
+    if (!api) {
+      return t('arcoBoard.unavailable', 'The task board is only available in the desktop app.')
+    }
+    const result = await api.openFront(request)
+    if (!result.ok) {
+      return result.message
+    }
+    reload()
+    toast.success(t('arcoBoard.frontOpened', 'Front open'), {
+      description: result.todo?.title,
+      action: {
+        label: t('arcoBoard.focusSession', 'Go to session'),
+        // Read at click time: the page's snapshot predates the pane.
+        onClick: () =>
+          void api.getSnapshot().then((fresh) => {
+            const tabs = useAppStore.getState().tabsByWorktree
+            const target = arcoSessionTarget(tabs, fresh.livePanes, result.paneKey)
+            if (target) {
+              revealTerminalPane(target)
+            }
+          })
+      }
+    })
+    return null
+  }
+
+  return (
+    <RailPage
+      onKeyDown={(event) => {
+        // Portaled dialogs and menus bubble here through React; their Esc is theirs.
+        const inPage = event.target instanceof Node && event.currentTarget.contains(event.target)
+        if (event.key !== 'Escape' || event.defaultPrevented || !inPage) {
+          return
+        }
+        event.preventDefault()
+        if (selected) {
+          setSelectedId(null)
+        } else {
+          closeTaskPage()
+        }
+      }}
+      data-arco-board-page=""
+    >
+      <RailPageHeader
+        title={t('worktreeJumpPalette.tasksHeader', 'Tasks')}
+        count={listed.matched}
+        close={{
+          label: t('auto.components.TaskPage.1a06219d5c', 'Close tasks'),
+          tooltip: t('auto.components.TaskPage.4826fd1ad8', 'Close · Esc'),
+          onClose: closeTaskPage
+        }}
+        scope={<ArcoBoardSourceSwitch />}
+        actions={
+          <Button
+            variant="outline"
+            size="toolbar"
+            onClick={() => {
+              setCreateRound((round) => round + 1)
+              setCreating(true)
+            }}
+            disabled={!snapshot}
+          >
+            <Plus className="size-3.5" />
+            {t('arcoBoard.newTask', 'New task')}
+          </Button>
+        }
+      />
+      <ArcoBoardCreateDialog
+        // A blank form, on the current project filter, every time it opens.
+        key={`create:${createRound}`}
+        open={creating}
+        onOpenChange={setCreating}
+        projects={projects}
+        defaultProjectId={filterProject ?? selected?.projectId ?? null}
+        onCreate={createTask}
+      />
+      <RailPageToolbar
+        start={
+          <RailPageViews<ArcoBoardGrouping>
+            label={t('arcoBoard.grouping', 'Group tasks')}
+            value={filters.grouping}
+            onValueChange={(grouping) => setFilter('grouping', grouping)}
+            items={[
+              { value: 'project', label: t('arcoBoard.byProject', 'By project') },
+              { value: 'stage', label: t('arcoBoard.byStage', 'By stage') }
+            ]}
+          />
+        }
+        end={
+          <>
+            <ArcoBoardChoice<string>
+              value={filters.project}
+              label={t('arcoBoard.field.project', 'Project')}
+              options={[
+                { value: ALL, label: t('arcoBoard.allProjects', 'All projects') },
+                { value: NO_PROJECT, label: t('arcoBoard.noProject', 'No project') },
+                ...projects
+                  .filter((project) => !project.archived)
+                  .map((project) => ({ value: project.id, label: project.name }))
+              ]}
+              onChange={(project) => setFilter('project', project)}
+              className="max-w-44"
+            />
+            <ArcoBoardChoice<TodoKind | typeof ALL>
+              value={filters.kind}
+              label={t('arcoBoard.field.kind', 'Kind')}
+              options={[
+                { value: ALL, label: t('arcoBoard.allKinds', 'All kinds') },
+                ...TODO_KINDS.map((kind) => ({ value: kind, label: arcoKindLabel(kind) }))
+              ]}
+              onChange={(kind) => setFilter('kind', kind)}
+              className="max-w-36"
+            />
+            <Button
+              variant={filters.showDone ? 'secondary' : 'outline'}
+              size="toolbar"
+              aria-pressed={filters.showDone}
+              onClick={() => setFilter('showDone', !filters.showDone)}
+            >
+              {filters.showDone
+                ? t('arcoBoard.hideDone', 'Hide done')
+                : t('arcoBoard.showDone', 'Show done ({{count}})', { count: listed.hiddenDone })}
+            </Button>
+            <RailPageSearch inputRef={searchRef} hasValue={filters.query !== ''}>
+              <div className="relative w-full">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  ref={searchRef}
+                  value={filters.query}
+                  onChange={(event) => setFilter('query', event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape' && filters.query) {
+                      event.preventDefault()
+                      setFilter('query', '')
+                    }
+                  }}
+                  placeholder={searchLabel}
+                  aria-label={searchLabel}
+                  density="compact"
+                  surface="background"
+                  inset="leadingIcon"
+                  adornment={filters.query === '' ? 'shortcut' : 'none'}
+                />
+              </div>
+            </RailPageSearch>
+          </>
+        }
+      />
+      {error ? (
+        <RailPageNotice>
+          <div role="alert" className="flex items-center gap-2 text-xs text-muted-foreground">
+            <AlertCircle className="size-3.5 flex-none" />
+            <span className="min-w-0 truncate">{error}</span>
+            <Button variant="link" size="inlineText" onClick={reload}>
+              {t('arcoBoard.retry', 'Try again')}
+            </Button>
+          </div>
+        </RailPageNotice>
+      ) : null}
+      <RailPageBody className="flex-row">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {snapshot ? (
+            <ArcoBoardTaskList
+              rows={listed.rows}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onToggleSection={toggleSection}
+              showProject={filters.grouping === 'stage'}
+              isSessionOpen={isSessionOpen}
+              emptyLabel={
+                filters.query
+                  ? t('arcoBoard.emptySearch', 'No task matches “{{query}}”.', {
+                      query: filters.query
+                    })
+                  : t('arcoBoard.empty', 'No open tasks here.')
+              }
+            />
+          ) : null}
+        </div>
+        {selected ? (
+          <ArcoBoardTaskDetail
+            key={selected.id}
+            todo={selected}
+            projects={projects}
+            sessionOpen={selected.session ? isSessionOpen(selected.session.id) : false}
+            onFocusSession={() => selected.session && focusSession(selected.session.id)}
+            onClose={() => setSelectedId(null)}
+            onEdit={(edit) => editTask(selected.id, edit)}
+            actions={
+              <Button
+                size="sm"
+                onClick={() => {
+                  setFrontRound((round) => round + 1)
+                  setOpeningFront(true)
+                }}
+              >
+                <Play className="size-3.5" />
+                {t('arcoBoard.openFront', 'Open a front')}
+              </Button>
+            }
+          />
+        ) : null}
+        {selected ? (
+          <ArcoBoardOpenFrontDialog
+            // A fresh form (and prompt from the task as it is now) every time it opens.
+            key={`front:${selected.id}:${frontRound}`}
+            todo={selected}
+            projects={projects}
+            open={openingFront}
+            onOpenChange={setOpeningFront}
+            onOpenFront={openFront}
+          />
+        ) : null}
+      </RailPageBody>
+    </RailPage>
+  )
+}

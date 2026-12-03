@@ -79,6 +79,8 @@ export type OpenAgentSendPopoverTargetModeArgs = {
 }
 
 export type TaskPageData = {
+  /** Arco 4: true opens the task board, false Orca's sources; absent picks by the other fields. */
+  arcoBoard?: boolean
   preselectedRepoId?: string
   prefilledName?: string
   taskSource?: TaskProvider
