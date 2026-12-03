@@ -47,6 +47,7 @@ import { registerAgentHookHandlers } from '../agent-hooks/agent-hooks'
 import { getPtyIdForPaneKey } from '../pty/pane/key-state'
 import { registerLazyClaudeAccountHandlers } from '../accounts/lazy-claude-accounts-handlers'
 import { registerClaudeProjectAccounts } from '../../claude-project-accounts/claude-project-accounts-ipc'
+import { registerArcoBoardHandlers } from '../../arco-board/arco-board-ipc'
 import { registerUpdaterHandlers } from '../../updater/lifecycle/updater-ipc-handlers'
 import { registerLazyClipboardHandlers } from '../../window/clipboard/lazy-clipboard-ipc-handlers'
 import { setTrustedClipboardRendererWebContentsId } from '../../window/clipboard/clipboard-ipc-sender-trust'
@@ -113,6 +114,7 @@ export async function registerCoreHandlers(
       runtime.moveRunningClaudePanes(change, held)
     )
     registerClaudeProjectAccounts(store)
+    registerArcoBoardHandlers()
     registerLazyAccountAndDiagnosticIpcHandlers(rateLimits)
     registerLazyRateLimitHandlers(rateLimits, codexAccounts, () => store.getSettings())
     registerGitHubHandlers(store, stats, runtime)

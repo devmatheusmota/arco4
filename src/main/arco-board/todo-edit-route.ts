@@ -185,11 +185,12 @@ export function handleTodoEdit(
     owner = resolved.owner
   }
 
+  const source = ctx.source ?? 'cli'
   if (kindPicked.kind) {
-    store.setKind(todo.id, kindPicked.kind, 'cli')
+    store.setKind(todo.id, kindPicked.kind, source)
   }
   if (statusPicked.status) {
-    store.setStatus(todo.id, statusPicked.status, 'cli')
+    store.setStatus(todo.id, statusPicked.status, source)
   }
   const adoRef = normalizeAdoRef(ado.adoRef)
   store.updateTodo(todo.id, (current) =>
