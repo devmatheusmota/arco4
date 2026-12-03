@@ -2,7 +2,7 @@
 // reads and the pane registry come in as arguments.
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
-import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { terminalPaneKey } from './arco-pane-key'
 import {
   isArcoAgent,
   type ArcoFront,
@@ -151,15 +151,18 @@ export function buildArcoView(
 ): ArcoView {
   const worktreesById = new Map(snapshot.worktrees.map((worktree) => [worktree.id, worktree]))
   const callerTerminal = caller.sessionId
-    ? snapshot.terminals.find((t) => makePaneKey(t.tabId, t.leafId) === caller.sessionId)
+    ? snapshot.terminals.find((t) => terminalPaneKey(t) === caller.sessionId)
     : undefined
   const projects = projectRows(snapshot, callerTerminal?.worktreePath ?? caller.cwd)
   const projectsById = new Map(projects.map((project) => [project.id, project]))
   const projectOf = (worktree: OrcaWorktree | undefined): ArcoProjectRow | undefined =>
     worktree?.projectId ? projectsById.get(worktree.projectId) : undefined
   const fronts = new Map<string, ArcoFront>()
-  const panes: ArcoPane[] = snapshot.terminals.map((terminal) => {
-    const paneKey = makePaneKey(terminal.tabId, terminal.leafId)
+  const mounted = snapshot.terminals.flatMap((terminal) => {
+    const paneKey = terminalPaneKey(terminal)
+    return paneKey ? [{ terminal, paneKey }] : []
+  })
+  const panes: ArcoPane[] = mounted.map(({ terminal, paneKey }) => {
     const facts = deps.factsFor(paneKey)
     const worktree = worktreesById.get(terminal.worktreeId)
     const project = projectOf(worktree)

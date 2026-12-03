@@ -14,7 +14,7 @@ import {
   type SendTarget
 } from './arco-send-queue'
 import type { ArcoPane } from './arco-session-types'
-import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { terminalPaneKey } from './arco-pane-key'
 
 const AGENTS_WITH_ARCO_MCP = new Set(['claude', 'codex', 'opencode'])
 
@@ -93,9 +93,7 @@ export function makeArcoSendQueue(
       const listed = await call<{
         terminals: { handle: string; ptyId: string | null; tabId: string; leafId: string }[]
       }>('terminal.list', { includePreview: false })
-      const live = listed.terminals.find(
-        (terminal) => makePaneKey(terminal.tabId, terminal.leafId) === target.paneKey
-      )
+      const live = listed.terminals.find((terminal) => terminalPaneKey(terminal) === target.paneKey)
       return live?.ptyId ? { ...target, handle: live.handle, ptyId: live.ptyId } : null
     }
   })

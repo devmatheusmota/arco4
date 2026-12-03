@@ -32,7 +32,10 @@ const terminal = (
 
 const refs: Record<string, string> = { [T1]: 'pa-3576', [T2]: 'pa-3577', [T3]: 'pa-4100' }
 
-function view(scope: ArcoCallerScope = { sessionId: null, cwd: null }) {
+function view(
+  scope: ArcoCallerScope = { sessionId: null, cwd: null },
+  extraTerminals: OrcaTerminal[] = []
+) {
   return buildArcoView(
     {
       projects: [{ id: 'repo:repo1', displayName: 'SOA', sourceRepoIds: ['repo1'] }],
@@ -57,7 +60,8 @@ function view(scope: ArcoCallerScope = { sessionId: null, cwd: null }) {
       terminals: [
         terminal(T1, MAIN, '/w/soa', 'pilha soa'),
         terminal(T2, MAIN, '/w/soa', 'segunda aba'),
-        terminal(T3, FIX, '/w/fix', 'fix')
+        terminal(T3, FIX, '/w/fix', 'fix'),
+        ...extraTerminals
       ]
     },
     scope,
@@ -69,6 +73,19 @@ function view(scope: ArcoCallerScope = { sessionId: null, cwd: null }) {
     }
   )
 }
+
+it('leaves out a PTY Orca lists without a pane instead of failing the whole view', () => {
+  // After a restart Orca lists shells that outlived their pane under `pty:<ptyId>` tab and leaf ids.
+  const orphanId = `pty:${MAIN}@@93e8f365`
+  const orphan: OrcaTerminal = {
+    ...terminal(T1, MAIN, '/w/soa', ''),
+    tabId: orphanId,
+    leafId: orphanId,
+    title: null
+  }
+  const listed = view({ sessionId: null, cwd: null }, [orphan])
+  expect(listed.panes.map((pane) => pane.row.ref)).toEqual(['pa-3576', 'pa-3577', 'pa-4100'])
+})
 
 it('reads pa-N the way Arco 3 did', () => {
   expect(normalizePaneRef('pa-3576')).toBe('pa-3576')
