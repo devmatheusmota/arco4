@@ -15,6 +15,7 @@ import {
   setArcoSessionTodoLinker,
   type ArcoSessionTodoLinker
 } from '../sessions/arco-session-open'
+import { seedOrcaSidebarFromBoard } from './arco-board-sidebar-seed'
 import {
   boardProjectForOrca,
   boardProjectForPane,
@@ -77,6 +78,9 @@ function todoLinker(board: ArcoBoard): ArcoSessionTodoLinker {
 }
 
 export function attachArcoBoard(board: ArcoBoard, repos: OrcaRepoRuntime): void {
+  void seedOrcaSidebarFromBoard(board, repos).catch((error) => {
+    console.warn('[arco] could not add the imported projects to the sidebar', error)
+  })
   board.setSessionDirectory(makeArcoBoardSessionDirectory(board))
   registerArcoRoutes(
     Object.fromEntries(BOARD_ROUTE_NAMES.map((name) => [name, boardRoute(board, name)]))

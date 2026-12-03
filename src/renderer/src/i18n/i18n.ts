@@ -120,9 +120,15 @@ export function subscribeTranslationScope(listener: () => void): () => void {
   }
 }
 
+// Upstream copy names the product Orca in every locale; this fork shows it as Arco.
+const withArcoBrand = (value: string): string =>
+  value.includes('Orca') || value.includes('ORCA')
+    ? value.replace(/\b(Orca|ORCA)\b/g, (name) => (name === 'ORCA' ? 'ARCO' : 'Arco'))
+    : value
+
 export function translate(key: string, fallback: string, options?: TOptions): string {
   if (options !== undefined) {
-    return orcaI18n.translate(key, fallback, options)
+    return withArcoBrand(orcaI18n.translate(key, fallback, options))
   }
   const scope = `${i18n.isInitialized}\0${i18n.language}\0${getTranslationResourceVersion()}`
   if (
@@ -137,7 +143,7 @@ export function translate(key: string, fallback: string, options?: TOptions): st
   if (cached !== undefined) {
     return cached
   }
-  const value = orcaI18n.translate(key, fallback)
+  const value = withArcoBrand(orcaI18n.translate(key, fallback))
   plainTranslationCache.set(cacheKey, value)
   return value
 }

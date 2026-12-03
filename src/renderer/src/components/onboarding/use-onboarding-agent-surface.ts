@@ -84,10 +84,10 @@ export function useOnboardingAgentSurface({
   agentInteractedRef,
   setSelectedAgent
 }: AgentSurfaceArgs) {
-  // Unchosen, a first run recommends Chat; a replay reflects the saved Chat UI setting.
+  // Arco 4 starts agents in a terminal; a replay reflects the saved Chat UI setting.
   const [choice, setAgentSurface] = useState<AgentSurface | null>(null)
-  const agentSurface: AgentSurface =
-    choice ?? (!surfaceChosen || settings?.agentDefaultSurface === 'chat' ? 'chat' : 'terminal')
+  const savedChat = surfaceChosen && settings?.agentDefaultSurface === 'chat'
+  const agentSurface: AgentSurface = choice ?? (savedChat ? 'chat' : 'terminal')
 
   const { chatAgents, chatDetected, refreshDetectedAgents } = useChatAgentDetection()
   const chatSettings = {
@@ -103,7 +103,7 @@ export function useOnboardingAgentSurface({
   )
 
   // A replay's saved agent stays put until the person picks Chat again.
-  const pickChatAgent = choice === 'chat' || (choice === null && !surfaceChosen)
+  const pickChatAgent = choice === 'chat' || (choice === null && savedChat)
   useEffect(() => {
     if (
       pickChatAgent &&

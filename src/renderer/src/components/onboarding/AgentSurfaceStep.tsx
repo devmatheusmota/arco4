@@ -45,7 +45,6 @@ export function AgentSurfaceStep({
           value="chat"
           icon={MessagesSquare}
           label={t('components.onboarding.agentSurface.chat.label', 'Chat UI')}
-          badge={t('components.onboarding.agentSurface.chat.recommended', 'Recommended')}
           description={t(
             'components.onboarding.agentSurface.chat.description',
             'Agents reply in a chat, with rendered messages and diffs.'
@@ -69,6 +68,7 @@ export function AgentSurfaceStep({
           value="terminal"
           icon={SquareTerminal}
           label={t('components.onboarding.agentSurface.terminal.label', 'Terminal')}
+          badge={t('components.onboarding.agentSurface.chat.recommended', 'Recommended')}
           description={t(
             'components.onboarding.agentSurface.terminal.description',
             "Each agent's own CLI, exactly as it ships. Works with every CLI agent."

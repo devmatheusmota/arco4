@@ -1904,12 +1904,7 @@ html.native-shell .app-layout {
   height: 16px;
   flex-shrink: 0;
   margin: 0 4px 0 10px;
-  opacity: 0.75;
-}
-
-/* .dark lives on the root; descendant :not(.dark) would also match dark mode. */
-:root:not(.dark) .titlebar-logo {
-  filter: invert(1);
+  border-radius: 4px;
 }
 
 /* Fixed window controls replace hidden native chrome in every layout mode. */

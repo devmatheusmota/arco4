@@ -57,7 +57,7 @@ export function AgentSurfaceTreatment({
             <span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 px-3 py-3 sm:px-4">
               <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                 {label}
-                {value === 'chat' && (
+                {value === 'terminal' && (
                   <Badge variant="secondary">
                     {t('components.onboarding.agentSurface.chat.recommended', 'Recommended')}
                   </Badge>
