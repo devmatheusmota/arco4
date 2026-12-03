@@ -84,8 +84,9 @@ export function getPlatformUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
+  // The packaged Arco 4 keeps its profile in appData/arco4 (configure-process), apart from Orca's.
   if (platform === 'darwin') {
-    return join(homeDir, 'Library', 'Application Support', 'orca')
+    return join(homeDir, 'Library', 'Application Support', 'arco4')
   }
   if (platform === 'win32') {
     const appData = process.env.APPDATA
@@ -95,8 +96,7 @@ export function getPlatformUserDataPath(
         'APPDATA is not set, so the Orca runtime metadata path cannot be resolved.'
       )
     }
-    return join(appData, 'orca')
+    return join(appData, 'arco4')
   }
-  // Match Electron’s packaged userData path.
-  return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'orca')
+  return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'arco4')
 }
