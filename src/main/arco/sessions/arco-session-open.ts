@@ -3,6 +3,10 @@
 // agent's trust screen. Then records the pane's name, agent and front.
 import { randomUUID } from 'node:crypto'
 import {
+  isWorkspaceKey,
+  worktreeWorkspaceKey
+} from '../../../shared/workspace/identity/workspace-scope'
+import {
   arcoPaneRefFor,
   setArcoFrontName,
   setArcoPaneFacts,
@@ -60,14 +64,42 @@ async function projectRepo(
 
 type Launched = { handle: string; paneKey: string; worktreeId: string | null }
 
-async function createWorktree(plan: OpenPlan, call: ArcoRuntimeCall, name: string) {
+/**
+ * The workspace of the pane that asked, so a new worktree opens as its child, the way Orca's own
+ * CLI does from ORCA_WORKSPACE_ID. Sent as the inferred parent: when Orca cannot resolve it the
+ * worktree is still created, only without the tie.
+ */
+export function callerParentWorkspace(
+  panes: readonly { row: { id: string }; terminal: { worktreeId: string } }[],
+  sessionId: string | null
+): string | null {
+  const worktreeId = sessionId
+    ? panes.find((pane) => pane.row.id === sessionId)?.terminal.worktreeId
+    : undefined
+  if (!worktreeId) {
+    return null
+  }
+  return isWorkspaceKey(worktreeId) ? worktreeId : worktreeWorkspaceKey(worktreeId)
+}
+
+async function createWorktree(
+  plan: OpenPlan,
+  call: ArcoRuntimeCall,
+  name: string,
+  parent: string | null
+) {
   const placement = plan.placement
   if (placement.kind !== 'new-worktree') {
     return placement.worktreeId
   }
   const created = await call<{ worktree?: { id?: string }; id?: string }>(
     'worktree.create',
-    { repo: `id:${placement.repoId}`, name, activate: false },
+    {
+      repo: `id:${placement.repoId}`,
+      name,
+      activate: false,
+      ...(parent ? { envParentWorkspace: parent } : {})
+    },
     120_000
   )
   const id = created.worktree?.id ?? created.id
@@ -80,14 +112,16 @@ async function createWorktree(plan: OpenPlan, call: ArcoRuntimeCall, name: strin
 async function launch(
   plan: OpenPlan,
   call: ArcoRuntimeCall,
-  name: string | null
+  name: string | null,
+  parent: string | null
 ): Promise<Launched> {
   const placement = plan.placement
   if (plan.agent === 'shell') {
     const worktreeId = await createWorktree(
       plan,
       call,
-      placement.kind === 'new-worktree' ? placement.name : ''
+      placement.kind === 'new-worktree' ? placement.name : '',
+      parent
     )
     const created = await call<{ terminal: { handle: string; paneKey: string } }>(
       'terminal.create',
@@ -101,7 +135,12 @@ async function launch(
       ? { kind: 'existing', worktree: `id:${placement.worktreeId}` }
       : {
           kind: 'create-worktree',
-          create: { repo: `id:${placement.repoId}`, name: placement.name, activate: false }
+          create: {
+            repo: `id:${placement.repoId}`,
+            name: placement.name,
+            activate: false,
+            ...(parent ? { envParentWorkspace: parent } : {})
+          }
         }
   const launched = await call<{
     outcome: { kind: string; handle?: string; paneKey?: string }
@@ -196,7 +235,12 @@ export function makeSessionOpenRoute(call: ArcoRuntimeCall = arcoRuntimeCall): A
       }
     }
     const name = plan.name ?? (tie && 'title' in tie ? tie.title : null)
-    const launched = await launch(plan, call, name)
+    const launched = await launch(
+      plan,
+      call,
+      name,
+      callerParentWorkspace(view.panes, caller.sessionId)
+    )
     setArcoPaneFacts(launched.paneKey, { agent: plan.agent, ...(name ? { name } : {}) })
     recordFront(plan, launched)
     if (name && plan.agent !== 'shell') {
