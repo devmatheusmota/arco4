@@ -6,6 +6,7 @@ import { updaterCodedMessage } from '../../../shared/updater/updater-failure-cop
 import { isTeamUpdatesDisabled, managesUpdates } from '../releases/updater-release-policy'
 import { UpdaterScheduling } from './updater-scheduling'
 import { isPendingTeamRestart } from './updater-state'
+import { canUsePackagedUpdater } from './arco4-release-feed'
 
 export abstract class UpdaterMenuChecks extends UpdaterScheduling {
   protected checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
@@ -19,7 +20,7 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
     ) {
       return
     }
-    if (!app.isPackaged) {
+    if (!canUsePackagedUpdater()) {
       this.sendStatus({ state: 'not-available', userInitiated: true })
       return
     }

@@ -34,7 +34,7 @@ APP_DIR="$(cd "$RESOURCES_DIR/.." >/dev/null 2>&1 && pwd)"
 
 # orca-ide avoids the GNOME Orca name; -f excludes executable directories.
 ELECTRON=""
-for candidate in orca-ide orca Orca; do
+for candidate in orca-ide orca Orca arco4; do
 	if [ -f "$APP_DIR/$candidate" ] && [ -x "$APP_DIR/$candidate" ]; then
 		ELECTRON="$APP_DIR/$candidate"
 		break

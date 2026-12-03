@@ -220,6 +220,8 @@ export function configureDevUserDataPath(isDev: boolean): void {
   }
 
   if (!isDev) {
+    // Arco 4 keeps its own profile so it never shares ~/.config/orca with an installed Orca.
+    app.setPath('userData', join(app.getPath('appData'), 'arco4'))
     return
   }
   const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH

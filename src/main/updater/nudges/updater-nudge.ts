@@ -8,10 +8,11 @@ import {
 } from '../lifecycle/updater-state'
 import { isTeamUpdatesDisabled, type TeamUpdatePolicy } from '../releases/updater-release-policy'
 import { UpdaterBuildSelection } from '../releases/updater-build-selection'
+import { canUsePackagedUpdater } from '../lifecycle/arco4-release-feed'
 
 export abstract class UpdaterNudge extends UpdaterBuildSelection {
   protected async checkForUpdateNudge(): Promise<void> {
-    if (!app.isPackaged || !this.areBackgroundUpdateChecksEnabled()) {
+    if (!canUsePackagedUpdater() || !this.areBackgroundUpdateChecksEnabled()) {
       return
     }
     if (this.nudgeCheckInFlight) {
