@@ -9,13 +9,12 @@ import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
 import { RailPageToolbar, RailPageViews } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
 import { revealTerminalPane } from '@/lib/workspace/activation/reveal-terminal-pane'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { useAppStore } from '@/store/index'
-import type {
-  ArcoBoardLivePane,
-  ArcoBoardOpenFrontRequest
-} from '../../../../shared/arco-board/arco-board-ipc-types'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import type { ArcoBoardOpenFrontRequest } from '../../../../shared/arco-board/arco-board-ipc-types'
 import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
-import type { TodoKind } from '../../../../shared/arco-board/task-types'
+import type { TodoItem, TodoKind } from '../../../../shared/arco-board/task-types'
 import {
   buildArcoBoardRows,
   DEFAULT_ARCO_BOARD_FILTERS,
@@ -23,7 +22,7 @@ import {
   type ArcoBoardGrouping
 } from './arco-board-list-model'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
-import { arcoSessionTarget, isArcoSessionOpen, windowTabIdsKey } from './arco-board-session-target'
+import { frontPaneTarget, isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
 import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
@@ -52,17 +51,30 @@ let remembered: { filters: ArcoBoardFilters; selectedId: string | null; collapse
   collapsed: []
 }
 
-const NO_LIVE_PANES: Readonly<Record<string, ArcoBoardLivePane>> = {}
+/** A task's front, and the pane on it the task was last worked from when that tab is still open. */
+function goToFront(frontId: string, links: TodoItem['sessions']): void {
+  const pane = frontPaneTarget(useAppStore.getState().tabsByWorktree, frontId, links)
+  if (pane) {
+    revealTerminalPane(pane)
+  } else {
+    activateAndRevealWorktree(frontId)
+  }
+}
 
 export default function ArcoBoardPage(): React.JSX.Element {
   const t = useTranslate()
   const closeTaskPage = useAppStore((s) => s.closeTaskPage)
-  const tabIdsKey = useAppStore((s) => windowTabIdsKey(s.tabsByWorktree))
+  const frontIdsKey = useAppStore((s) => openFrontIdsKey(selectWorktreesByRepo(s)))
+  const pageData = useAppStore((s) => s.taskPageData)
   const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
-  // A tab opening or closing can open or close a task's session; the listener's panes follow.
-  React.useEffect(() => reload(), [tabIdsKey, reload])
   const [filters, setFilters] = React.useState(remembered.filters)
   const [selectedId, setSelectedId] = React.useState(remembered.selectedId)
+  // A front's card opens the page on its task; every open asks again, the same task included.
+  React.useEffect(() => {
+    if (pageData.arcoBoardTaskId) {
+      setSelectedId(pageData.arcoBoardTaskId)
+    }
+  }, [pageData])
   const [collapsed, setCollapsed] = React.useState(() => new Set(remembered.collapsed))
   const [creating, setCreating] = React.useState(false)
   const [openingFront, setOpeningFront] = React.useState(false)
@@ -85,17 +97,10 @@ export default function ArcoBoardPage(): React.JSX.Element {
     [snapshot, filters, collapsed, t]
   )
   const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
-  const livePanes = snapshot?.livePanes ?? NO_LIVE_PANES
   const isSessionOpen = React.useCallback(
-    (paneKey: string) => isArcoSessionOpen(tabIdsKey, livePanes, paneKey),
-    [tabIdsKey, livePanes]
+    (frontId: string) => isFrontOpen(frontIdsKey, frontId),
+    [frontIdsKey]
   )
-  const focusSession = (paneKey: string): void => {
-    const target = arcoSessionTarget(useAppStore.getState().tabsByWorktree, livePanes, paneKey)
-    if (target) {
-      revealTerminalPane(target)
-    }
-  }
   const setFilter = <K extends keyof ArcoBoardFilters>(key: K, value: ArcoBoardFilters[K]): void =>
     setFilters((current) => ({ ...current, [key]: value }))
   const toggleSection = (key: string): void =>
@@ -150,15 +155,10 @@ export default function ArcoBoardPage(): React.JSX.Element {
       description: result.todo?.title,
       action: {
         label: t('arcoBoard.focusSession', 'Go to session'),
-        // Read at click time: the page's snapshot predates the pane.
         onClick: () =>
-          void api.getSnapshot().then((fresh) => {
-            const tabs = useAppStore.getState().tabsByWorktree
-            const target = arcoSessionTarget(tabs, fresh.livePanes, result.paneKey)
-            if (target) {
-              revealTerminalPane(target)
-            }
-          })
+          goToFront(result.worktreeId, [
+            { projectId: '', terminalId: result.paneKey, agent: '', startedAt: Date.now() }
+          ])
       }
     })
     return null
@@ -323,7 +323,9 @@ export default function ArcoBoardPage(): React.JSX.Element {
             todo={selected}
             projects={projects}
             sessionOpen={selected.session ? isSessionOpen(selected.session.id) : false}
-            onFocusSession={() => selected.session && focusSession(selected.session.id)}
+            onFocusSession={() =>
+              selected.session && goToFront(selected.session.id, selected.sessions)
+            }
             onClose={() => setSelectedId(null)}
             onEdit={(edit) => editTask(selected.id, edit)}
             actions={

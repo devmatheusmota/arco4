@@ -18,6 +18,8 @@ import {
 import type { WorktreeCardProps } from '../controller/worktree-card-model'
 import type { useWorktreeCardFoundation } from '../controller/use-worktree-card-foundation'
 import { useTranslate } from '@/i18n/use-translate'
+import { useFrontBoardTask } from '@/components/arco-board/use-arco-board-snapshot'
+import { withBoardTaskReviewUrl } from '../review/board-task-review-url'
 
 type Foundation = ReturnType<typeof useWorktreeCardFoundation>
 
@@ -112,8 +114,10 @@ export function useWorktreeCardReviewDetails({
     linkedAzureDevOpsPR,
     linkedGiteaPR,
     cachedBranchFallbackGitHubPRNumber,
-    prDisplay
+    prDisplay: resolvedPrDisplay
   } = resolveWorktreeCardReview(worktree, hostedReviewEntry, prCacheEntry, t)
+  const boardTask = useFrontBoardTask(worktree.id)
+  const prDisplay = withBoardTaskReviewUrl(resolvedPrDisplay, boardTask)
 
   return {
     detachedHeadDisplay,

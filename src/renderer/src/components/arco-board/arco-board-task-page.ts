@@ -5,6 +5,9 @@ export function isArcoBoardTaskPage(data: TaskPageData): boolean {
   if (data.arcoBoard !== undefined) {
     return data.arcoBoard
   }
+  if (data.arcoBoardTaskId) {
+    return true
+  }
   return (
     !data.taskSource &&
     !data.openGitHubWorkItem &&

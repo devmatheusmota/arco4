@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { frontLabel } from '../../../../shared/arco-board/front-label'
 import {
   normalizeTodoKind,
   TODO_KINDS,
@@ -217,9 +218,7 @@ export function ArcoBoardTaskDetail({
                     sessionOpen ? 'size-3.5 text-agent-working' : 'size-3.5 text-muted-foreground'
                   }
                 />
-                <span className="truncate">
-                  {todo.session.name ?? todo.session.agent ?? todo.session.id.slice(0, 8)}
-                </span>
+                <span className="truncate">{frontLabel(todo.session)}</span>
                 <span className="text-xs text-muted-foreground">
                   {sessionOpen
                     ? t('arcoBoard.sessionOpen', 'Session open')

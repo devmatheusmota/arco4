@@ -1,12 +1,10 @@
-// The board page's channel to the board: a snapshot to read, and the same routes the CLI and the
-// MCP tools call, so every edit from the page goes through the board's own checks.
+// The board page's channel to the board: a snapshot to read, and the same routes `orca todo`
+// calls, so every edit from the page goes through the board's own checks.
 import { BrowserWindow, ipcMain } from 'electron'
-import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import {
   ARCO_BOARD_CHANGED_CHANNEL,
   ARCO_BOARD_FRONT_AGENTS,
   type ArcoBoardChange,
-  type ArcoBoardLivePane,
   type ArcoBoardOpenFrontRequest,
   type ArcoBoardOpenFrontResult,
   type ArcoBoardRouteName,
@@ -14,10 +12,8 @@ import {
   type ArcoBoardSnapshot
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
-import { readArcoView } from '../arco/sessions/arco-orca-snapshot'
-import type { ArcoBoard } from './arco-board'
-import { initArcoBoard } from './arco-board-instance'
 import { openFrontFromTask } from './arco-board-open-front'
+import { readyArcoBoard, runBoardRoute } from './board-route-runner'
 
 const PAGE_ROUTES: readonly ArcoBoardRouteName[] = ['todo', 'todo/edit', 'todo/delete']
 
@@ -25,7 +21,7 @@ function isPageRoute(value: unknown): value is ArcoBoardRouteName {
   return PAGE_ROUTES.some((route) => route === value)
 }
 
-// A burst of edits (an import, an agent's run of todo_edit calls) reaches the page as one ping.
+// A burst of edits (an import, an agent's run of `orca todo edit`) reaches the page as one ping.
 const CHANGE_PING_DELAY_MS = 50
 
 function pingWindows(change: ArcoBoardChange): void {
@@ -40,10 +36,9 @@ function pingWindows(change: ArcoBoardChange): void {
 export function registerArcoBoardHandlers(): void {
   let revision = 0
   let pending: ReturnType<typeof setTimeout> | null = null
-  const ready = (): Promise<ArcoBoard> => initArcoBoard(getAppEnvironment().getPath('userData'))
-  void ready().then(
+  void readyArcoBoard().then(
     (board) => {
-      // Every writer (this page, the CLI, the MCP tools of other panes) goes through the store.
+      // Every writer (this page, `orca todo` from any pane) goes through the store.
       board.store.subscribe(() => {
         revision += 1
         pending ??= setTimeout(() => {
@@ -56,13 +51,8 @@ export function registerArcoBoardHandlers(): void {
   )
 
   ipcMain.handle('arcoBoard:getSnapshot', async (): Promise<ArcoBoardSnapshot> => {
-    const board = await ready()
-    return {
-      revision,
-      todos: [...board.store.todos],
-      projects: [...board.store.projects],
-      livePanes: await livePanes()
-    }
+    const board = await readyArcoBoard()
+    return { revision, todos: [...board.store.todos], projects: [...board.store.projects] }
   })
 
   ipcMain.handle(
@@ -71,11 +61,7 @@ export function registerArcoBoardHandlers(): void {
       if (!isPageRoute(route)) {
         return { ok: false, message: `Rota do quadro desconhecida: ${String(route)}` }
       }
-      const board = await ready()
-      return board.routes[route](isJsonRecord(params) ? params : {}, {
-        callerSessionId: null,
-        source: 'ui'
-      })
+      return runBoardRoute(route, isJsonRecord(params) ? params : {}, {}, { source: 'ui' })
     }
   )
 
@@ -86,21 +72,9 @@ export function registerArcoBoardHandlers(): void {
       if (!parsed) {
         return { ok: false, message: 'Pedido de frente inválido.' }
       }
-      return openFrontFromTask(await ready(), parsed)
+      return openFrontFromTask(await readyArcoBoard(), parsed)
     }
   )
-}
-
-// Background panes (a front opened from the page, an agent's session_open) have no tab in the
-// window until it shows their workspace, so "open" comes from the listener's view.
-async function livePanes(): Promise<Record<string, ArcoBoardLivePane>> {
-  const view = await readArcoView({ sessionId: null, cwd: null }).catch(() => null)
-  const panes: Record<string, ArcoBoardLivePane> = {}
-  for (const pane of view?.panes ?? []) {
-    const { worktreeId, tabId, leafId } = pane.terminal
-    panes[pane.row.id] = { worktreeId, tabId, leafId }
-  }
-  return panes
 }
 
 function openFrontRequest(value: unknown): ArcoBoardOpenFrontRequest | null {

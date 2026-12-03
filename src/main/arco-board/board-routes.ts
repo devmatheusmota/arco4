@@ -1,6 +1,7 @@
-// Route table the listener mounts at POST /cli/<route> and the MCP tools dispatch to.
+// Route table behind Orca's `board.route` RPC (`orca todo`) and the board page.
 // Each route answers `{ ok, message?, data? }` exactly as Arco 3's cliBridge did.
 import { basename } from 'node:path'
+import { BOARD_ROUTE_NAMES, type BoardRouteName } from '../../shared/arco-board/board-route-names'
 import type { BoardProject } from '../../shared/arco-board/task-types'
 import {
   describeProject,
@@ -20,20 +21,12 @@ import {
   type RouteParams
 } from './todo-add-route'
 import { handleTodoEdit } from './todo-edit-route'
+import { handleTodoCurrent, handleTodoLink } from './todo-front-routes'
 import { failure, resolveTodo, type BoardRouteResult } from './todo-request-checks'
 
 export type BoardRoute = (params: RouteParams, ctx: BoardRouteContext) => BoardRouteResult
 
-export const BOARD_ROUTE_NAMES = [
-  'todo',
-  'todo/list',
-  'todo/show',
-  'todo/edit',
-  'todo/delete',
-  'project/list',
-  'project/add'
-] as const
-export type BoardRouteName = (typeof BOARD_ROUTE_NAMES)[number]
+export { BOARD_ROUTE_NAMES, type BoardRouteName }
 
 function handleTodoList(params: RouteParams, { store }: BoardRouteDeps): BoardRouteResult {
   const wanted = text(params.project)
@@ -54,11 +47,8 @@ function handleTodoList(params: RouteParams, { store }: BoardRouteDeps): BoardRo
   }
 }
 
-function handleTodoShow(
-  params: RouteParams,
-  { store, sessions }: BoardRouteDeps
-): BoardRouteResult {
-  const found = resolveTodo(store, sessions, params.ref, 'mostrar')
+function handleTodoShow(params: RouteParams, { store }: BoardRouteDeps): BoardRouteResult {
+  const found = resolveTodo(store, params.ref, 'mostrar')
   if ('error' in found) {
     return found.error
   }
@@ -73,11 +63,8 @@ function handleTodoShow(
   }
 }
 
-function handleTodoDelete(
-  params: RouteParams,
-  { store, sessions }: BoardRouteDeps
-): BoardRouteResult {
-  const found = resolveTodo(store, sessions, params.ref, 'apagar')
+function handleTodoDelete(params: RouteParams, { store }: BoardRouteDeps): BoardRouteResult {
+  const found = resolveTodo(store, params.ref, 'apagar')
   if ('error' in found) {
     return found.error
   }
@@ -121,7 +108,7 @@ function handleProjectAdd(params: RouteParams, { store }: BoardRouteDeps): Board
   )
   if (sameDir) {
     return failure(
-      `O projeto ${describeProject(sameDir)} já aponta para ${cwd}. Use --project "${sameDir.name}" nas tarefas e sessões dele.`
+      `O projeto ${describeProject(sameDir)} já aponta para ${cwd}. Use --project "${sameDir.name}" nas tarefas dele.`
     )
   }
   const sameName = store.projects.find(
@@ -129,7 +116,7 @@ function handleProjectAdd(params: RouteParams, { store }: BoardRouteDeps): Board
   )
   if (sameName) {
     return failure(
-      `Já existe um projeto chamado ${describeProject(sameName)}. Passe outro nome: arco project add <nome> --cwd ${cwd}.`
+      `Já existe um projeto chamado ${describeProject(sameName)}. Passe outro nome: orca todo project add <nome> --cwd ${cwd}.`
     )
   }
   const taken = new Set(store.projects.map((project) => project.id.slice(0, 8)))
@@ -160,6 +147,8 @@ export function createBoardRoutes(deps: BoardRouteDeps): Record<BoardRouteName, 
     'todo/show': guarded((params) => handleTodoShow(params, deps)),
     'todo/edit': guarded((params, ctx) => handleTodoEdit(params, ctx, deps)),
     'todo/delete': guarded((params) => handleTodoDelete(params, deps)),
+    'todo/current': guarded((_params, ctx) => handleTodoCurrent(ctx, deps)),
+    'todo/link': guarded((params, ctx) => handleTodoLink(params, ctx, deps)),
     'project/list': guarded((params, ctx) => handleProjectList(params, ctx, deps)),
     'project/add': guarded((params) => handleProjectAdd(params, deps))
   }

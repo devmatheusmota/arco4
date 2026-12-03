@@ -1,0 +1,70 @@
+// What a claude started here is told about Arco 4: nothing in a repository hints at the board or
+// at `orca todo`, and without it the agent works on a task it cannot move. One line, appended to
+// claude's own system prompt, since it costs context in every session.
+import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
+import type { AgentStartupShell } from '../../shared/agent-launch/startup/tui-agent-startup-shell'
+import { SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV } from '../../shared/agent-launch/startup/setup-agent-sequencing'
+import { withArgs } from '../mcp-servers/terminal/terminal-mcp-delivery'
+
+export const ARCO_BOARD_AGENT_CONTEXT = [
+  'This session runs inside Arco 4. Its one command line is `orca`; there is no `arco` command and no arco MCP server here.',
+  'A front is an Orca worktree: open one for a task with `orca worktree create --name <name> --agent claude --prompt <text> --todo <ref>`, reach another agent with `orca agent send|read|wait`, and close a front, this one included, with `orca front close`.',
+  "Keep the task board honest. Every task has a kind (review, pr, task, refinement, release, investigation, general) with stages of its own, listed by `orca todo show <ref>`: move it to the stage the work is in with `orca todo status <ref> <status>`. in-progress and review mean that kind's start and hand-back.",
+  '`orca todo current` is the task of this front and `orca todo link <ref>` ties one to it; `orca todo --help` lists the rest (list, add, edit, delete, project list|add). Do not edit the task board any other way.'
+].join(' ')
+
+// Set once the board's services start: only the Arco 4 app has a board to point agents at.
+let boardRunning = false
+
+export function markArcoBoardRunning(): void {
+  boardRunning = true
+}
+
+export type ArcoBoardContextInput = {
+  launchAgent: TuiAgent | undefined
+  command: string | undefined
+  env: Record<string, string>
+  shell: AgentStartupShell
+  cwd: string | undefined
+  connectionId: string | undefined
+  isFreshLaunch: boolean
+}
+
+/**
+ * The launch command with the board context; the command as given for any other launch. A setup
+ * sequence carries the agent's command in the env, so the context goes there instead.
+ */
+export function withArcoBoardContext(input: ArcoBoardContextInput): string | undefined {
+  const { command, env } = input
+  // A remote host's claude runs another machine's Orca, whose board this is not.
+  if (
+    !boardRunning ||
+    !command ||
+    input.launchAgent !== 'claude' ||
+    !input.isFreshLaunch ||
+    input.connectionId
+  ) {
+    return command
+  }
+  const sequenced = env[SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV]
+  const appended = withArgs(
+    {
+      servers: [],
+      token: null,
+      command: sequenced ?? command,
+      shell: input.shell,
+      env,
+      cwd: input.cwd
+    },
+    ['claude'],
+    ['--append-system-prompt', ARCO_BOARD_AGENT_CONTEXT]
+  )
+  if (!appended) {
+    return command
+  }
+  if (sequenced !== undefined) {
+    env[SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV] = appended
+    return command
+  }
+  return appended
+}

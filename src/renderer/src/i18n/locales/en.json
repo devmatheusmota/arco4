@@ -31987,6 +31987,8 @@
     "byProject": "By project",
     "byStage": "By stage",
     "cancel": "Cancel",
+    "cardTask": "Arco task",
+    "cardTaskOpen": "Open the task on the Tasks page",
     "closeDetail": "Close details",
     "completedAt": "Completed {{date}}",
     "createdAt": "Created {{date}}",

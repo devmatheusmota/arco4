@@ -78,6 +78,11 @@ export async function main(
     await runClaudeTeams(argv.slice(1), cwd)
     return
   }
+  if (argv[0] === 'todo') {
+    configureExecutable?.(['todo'])
+    await runTodo(argv.slice(1), cwd)
+    return
+  }
   // Why: tools that use orca as BROWSER run it with the URL as the only argument (#21956).
   const commandArgv =
     argv.length === 1 && /^https?:\/\//i.test(argv[0]) ? ['open-url', '--url', argv[0]] : argv
@@ -258,6 +263,18 @@ async function runClaudeTeams(argv: string[], cwd: string): Promise<void> {
     })
   } catch (error) {
     reportCliError(error, false, { commandPath: ['claude-teams'] })
+    process.exitCode = 1
+  }
+}
+
+// The board's own parser reads its flags (Arco 3's `arco todo` grammar), so they skip Orca's.
+async function runTodo(argv: string[], cwd: string): Promise<void> {
+  try {
+    // The board lives in the Orca on this machine, never in a paired or selected remote one.
+    const client = new (await loadRuntimeClientClass())(undefined, undefined, null, null)
+    await dispatch(['todo'], { flags: new Map(), client, cwd, json: false, rawArgs: argv })
+  } catch (error) {
+    reportCliError(error, false, { commandPath: ['todo'] })
     process.exitCode = 1
   }
 }

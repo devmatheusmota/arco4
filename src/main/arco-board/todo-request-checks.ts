@@ -1,5 +1,6 @@
 // Checks shared by the todo routes; every message is the Arco 3 cliBridge wording.
 import { parseAdoRef } from '../../shared/arco-board/ado-ref'
+import { frontLabel } from '../../shared/arco-board/front-label'
 import {
   parseTodoKind,
   parseTodoStatus,
@@ -16,7 +17,7 @@ import type {
   TodoSessionOwner,
   TodoStatus
 } from '../../shared/arco-board/task-types'
-import { findTodoByRef, normalizePaneRef } from '../../shared/arco-board/todo-ref-match'
+import { findTodoByRef } from '../../shared/arco-board/todo-ref-match'
 import type { BoardSessionDirectory } from './board-session-directory'
 import type { BoardStore } from './board-store'
 
@@ -108,10 +109,8 @@ export function adoRefChoice(
   }
 }
 
-/** Task first: bare digits are a PR number or a title piece far more often than a pane. */
 export function resolveTodo(
   store: BoardStore,
-  sessions: BoardSessionDirectory,
   rawRef: unknown,
   verb: string
 ): { todo: TodoItem } | Refusal {
@@ -130,25 +129,10 @@ export function resolveTodo(
       .join('; ')
     return { error: failure(`"${ref}" corresponde a ${ambiguous.length} tarefas: ${names}…`) }
   }
-  const asPane = normalizePaneRef(ref)
-  if (asPane && sessions.hasPaneRef(asPane)) {
-    return {
-      error: failure(
-        `${asPane} é um pane, não uma tarefa. Para mandar texto: arco session send ${asPane} <texto>. Para ver os panes: arco session list.`
-      )
-    }
-  }
-  if (asPane && ref.toLowerCase().startsWith('pa-')) {
-    return {
-      error: failure(
-        `${asPane} tem cara de referência de pane, não de tarefa, e nenhum pane atende por ela. Veja os panes abertos com arco session list.`
-      )
-    }
-  }
   return { error: failure(`Nenhuma tarefa encontrada para "${ref}".`) }
 }
 
-/** Only an open pane holds a task; a closed pane's link is history and can be replaced. */
+/** Only an open front holds a task; a closed front's link is history and can be replaced. */
 export function sessionConflict(
   todo: TodoItem,
   next: TodoSessionOwner,
@@ -159,10 +143,7 @@ export function sessionConflict(
   if (!current || current.id === next.id || force) {
     return null
   }
-  const label = current.name
-    ? `${current.id.slice(0, 8)} (${current.name})`
-    : current.id.slice(0, 8)
   return failure(
-    `A tarefa já é da sessão ${label}. Use --force para transferir, ou --clear-session antes.`
+    `A tarefa já é da frente ${frontLabel(current)}. Use --force para transferir, ou --clear-session antes.`
   )
 }

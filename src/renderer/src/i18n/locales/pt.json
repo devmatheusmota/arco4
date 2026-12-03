@@ -32102,6 +32102,8 @@
     "byProject": "Por projeto",
     "byStage": "Por etapa",
     "cancel": "Cancelar",
+    "cardTask": "Tarefa do Arco",
+    "cardTaskOpen": "Abrir a tarefa na página Tarefas",
     "closeDetail": "Fechar detalhes",
     "completedAt": "Concluída em {{date}}",
     "createdAt": "Criada em {{date}}",

@@ -7,7 +7,11 @@ import { BOARD_ROUTE_NAMES, createBoardRoutes } from './board-routes'
 import { detachedSessionDirectory } from './board-session-directory'
 import { BoardStore } from './board-store'
 
-describe('arco todo (CLI output contract)', () => {
+// The terminal `orca todo` runs in: an Orca pane of the worktree (front) /abs/soa-a.
+const FRONT = 'repo::/abs/soa-a'
+const PANE = 'tab1:leaf1'
+
+describe('orca todo (CLI output contract)', () => {
   let dir: string
   let store: BoardStore
   let out: string[]
@@ -27,22 +31,21 @@ describe('arco todo (CLI output contract)', () => {
     run = async (...argv) => {
       out = []
       await runTodoCli(argv.slice(1), {
-        // What the listener does: route the payload, answer the CLI's post() contract.
+        // What board.route does: run the route with the calling front and pane.
         post: async (route, payload) => {
-          const caller = typeof payload.sessionId === 'string' ? payload.sessionId : null
           const name = BOARD_ROUTE_NAMES.find((entry) => entry === route)
           if (!name) {
             throw new Error(`no route ${route}`)
           }
-          const answer = routes[name](payload, { callerSessionId: caller })
+          const answer = routes[name](payload, { callerSessionId: FRONT, callerPaneKey: PANE })
           if (!answer.ok) {
             throw new Error(answer.message)
           }
           return answer
         },
-        env: { ARCO_SESSION_ID: 'paneAAAAAAAAAAAAAAAAA' },
         cwd: '/abs/soa',
         stdinIsTTY: false,
+        resolveProjectDir: (raw) => raw,
         ask: async () => 'n',
         writeOut: (text) => out.push(text),
         writeErr: (text) => out.push(`ERR:${text}`)
@@ -74,7 +77,7 @@ describe('arco todo (CLI output contract)', () => {
     expect(created).toBe(`criada  ${id.slice(0, 8)}  task-todo  [TASK] revisar deploy  #pr\n`)
     expect(store.todos[0]).toMatchObject({
       projectId: 'projSOA0000000000000x',
-      session: { id: 'paneAAAAAAAAAAAAAAAAA', cwd: '/abs/soa' }
+      session: { id: FRONT, cwd: '/abs/soa' }
     })
 
     await run(
@@ -111,10 +114,10 @@ describe('arco todo (CLI output contract)', () => {
       completed: false
     })
     expect(await run('todo', 'list')).toBe(
-      `${id.slice(0, 8)}  task-in-progress  [TASK] revisar deploy  #pr  @paneAAAA\n`
+      `${id.slice(0, 8)}  task-in-progress  [TASK] revisar deploy  #pr  @soa-a\n`
     )
     const shown = JSON.parse(await run('todo', 'show', id, '--json'))
-    expect(shown).toMatchObject({ id, notes: 'linha', sessionId: 'paneAAAAAAAAAAAAAAAAA' })
+    expect(shown).toMatchObject({ id, notes: 'linha', sessionId: FRONT })
     const createdAt = new Date(store.todos[0].createdAt).toISOString()
     expect(await run('todo', 'show', id)).toBe(
       [
@@ -126,7 +129,7 @@ describe('arco todo (CLI output contract)', () => {
         'tags        #pr',
         'projeto     SOA',
         'ado         org/Plataforma EMR#25406 !12538 (SOA)',
-        'sessao      paneAAAA',
+        'frente      soa-a',
         `criada em   ${createdAt}`,
         'notas',
         '  linha',
@@ -137,29 +140,47 @@ describe('arco todo (CLI output contract)', () => {
     expect(store.todos[0]).not.toHaveProperty('adoRef')
   })
 
+  it('links a task to this front and pane, and current finds it from either', async () => {
+    await expect(run('todo', 'current')).rejects.toThrow(/^Nenhuma tarefa ligada a esta frente/)
+    await run('todo', 'add', 'revisar o card do PR', '--kind', 'review')
+    const id = store.todos[0].id
+    expect(await run('todo', 'link', 'card do PR')).toBe(
+      `ligada  ${id.slice(0, 8)}  review-pending  revisar o card do PR\n`
+    )
+    expect(store.todos[0]).toMatchObject({
+      session: { id: FRONT },
+      sessions: [{ terminalId: PANE }]
+    })
+    expect(JSON.parse(await run('todo', 'current', '--json'))).toMatchObject({
+      id,
+      sessionId: FRONT
+    })
+    expect(await run('todo', 'project', 'list')).toBe('* projSOA0  SOA  /abs/soa\n')
+  })
+
   it('refuses mistyped commands instead of filing them as tasks', async () => {
     await expect(run('todo', 'shwo', 'abc')).resolves.toMatch(/^criada {2}/)
     await expect(run('todo', 'show', 'revisar', 'PR')).rejects.toThrow(
-      'arco todo show: argumento a mais: PR (trecho do titulo com espaco vai entre aspas)'
+      'orca todo show: argumento a mais: PR (trecho do titulo com espaco vai entre aspas)'
     )
     await expect(run('todo', 'status')).rejects.toThrow(
-      'arco todo status: informe a tarefa e o status'
+      'orca todo status: informe a tarefa e o status'
     )
     await expect(run('todo', 'done', 'x')).rejects.toThrow(
-      'arco todo: subcomando desconhecido: done. Use: list | show | add | edit | status | delete'
+      'orca todo: subcomando desconhecido: done. Use: list | show | current | link | add | edit | status | delete | project'
     )
     await expect(run('todo', 'r8rxXKOs')).rejects.toThrow(
-      'arco todo: "r8rxXKOs" parece o id de uma tarefa, nao um titulo. Use "arco todo show r8rxXKOs" para ver, ou "arco todo add r8rxXKOs" para criar mesmo assim'
+      'orca todo: "r8rxXKOs" parece o id de uma tarefa, nao um titulo. Use "orca todo show r8rxXKOs" para ver, ou "orca todo add r8rxXKOs" para criar mesmo assim'
     )
     await expect(run('todo', 'add', 'x', '--adoo', '1')).rejects.toThrow(
-      'arco todo: opcao desconhecida: --adoo'
+      'orca todo: opcao desconhecida: --adoo'
     )
     await expect(run('todo', 'list', '--status', 'doing')).rejects.toThrow(
-      /^arco todo list: status desconhecido: doing \(use: review-pending/
+      /^orca todo list: status desconhecido: doing \(use: review-pending/
     )
-    await expect(run('todo', 'edit', 'shwo')).rejects.toThrow('arco todo edit: informe o que mudar')
+    await expect(run('todo', 'edit', 'shwo')).rejects.toThrow('orca todo edit: informe o que mudar')
     await expect(run('todo', 'delete', 'shwo')).rejects.toThrow(
-      'arco todo delete: sem terminal interativo, use --yes para confirmar'
+      'orca todo delete: sem terminal interativo, use --yes para confirmar'
     )
     const ref = store.todos[0].id.slice(0, 8)
     expect(await run('todo', 'delete', 'shwo', '--yes')).toBe(`apagada  ${ref}  todo  shwo abc\n`)

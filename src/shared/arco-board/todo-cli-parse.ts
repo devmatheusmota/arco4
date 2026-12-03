@@ -1,7 +1,7 @@
-// argv parsing of `arco todo ...` (Arco 3 electron/cli.cjs); messages are pt-BR without accents.
+// argv parsing of `orca todo ...` (Arco 3 electron/cli.cjs); messages are pt-BR without accents.
 import { ALL_STATUSES_HYPHEN, KIND_STATUSES_HYPHEN, TODO_KINDS } from './task-kinds'
 
-/** Words that read as a subcommand: `arco todo show abc` must not become a task named "show abc". */
+/** Words that read as a subcommand: `orca todo show abc` must not become a task named "show abc". */
 export const TODO_SUBCOMMANDS = new Set([
   'list',
   'ls',
@@ -30,6 +30,10 @@ export const TODO_SUBCOMMANDS = new Set([
   'tag',
   'note',
   'notes',
+  'current',
+  'link',
+  'project',
+  'projects',
   'help'
 ])
 
@@ -92,7 +96,7 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     } else if (arg === '--force') {
       parsed.force = true
     } else if (arg.startsWith('--')) {
-      throw new Error(`arco todo: opcao desconhecida: ${arg}`)
+      throw new Error(`orca todo: opcao desconhecida: ${arg}`)
     } else {
       words.push(arg)
     }
@@ -102,12 +106,12 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
   return parsed
 }
 
-/** The bare `arco todo <titulo>` form, guarded against mistyped subcommands and lone ids. */
+/** The bare `orca todo <titulo>` form, guarded against mistyped subcommands and lone ids. */
 export function parseTodoImplicit(args: readonly string[]): TodoAddArgs {
   const first = args[0] ?? ''
   if (TODO_SUBCOMMANDS.has(first.toLowerCase())) {
     throw new Error(
-      `arco todo: subcomando desconhecido: ${first}. Use: list | show | add | edit | status | delete`
+      `orca todo: subcomando desconhecido: ${first}. Use: list | show | current | link | add | edit | status | delete | project`
     )
   }
   const parsed = parseTodo(args)
@@ -115,7 +119,7 @@ export function parseTodoImplicit(args: readonly string[]): TodoAddArgs {
   const ref = words.length <= 3 ? words.find(looksLikeRef) : undefined
   if (ref) {
     throw new Error(
-      `arco todo: "${ref}" parece o id de uma tarefa, nao um titulo. Use "arco todo show ${ref}" para ver, ou "arco todo add ${parsed.title}" para criar mesmo assim`
+      `orca todo: "${ref}" parece o id de uma tarefa, nao um titulo. Use "orca todo show ${ref}" para ver, ou "orca todo add ${parsed.title}" para criar mesmo assim`
     )
   }
   return parsed
@@ -161,14 +165,14 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
     } else if (Object.hasOwn(switches, flag)) {
       payload[switches[flag]] = true
     } else {
-      throw new Error(`arco todo edit: opcao desconhecida: ${flag}`)
+      throw new Error(`orca todo edit: opcao desconhecida: ${flag}`)
     }
   }
   if (!payload.ref) {
-    throw new Error('arco todo edit: informe a tarefa (id ou trecho do titulo)')
+    throw new Error('orca todo edit: informe a tarefa (id ou trecho do titulo)')
   }
   if (Object.keys(payload).length === 1) {
-    throw new Error('arco todo edit: informe o que mudar')
+    throw new Error('orca todo edit: informe o que mudar')
   }
   return payload
 }
@@ -190,7 +194,7 @@ export function parseTodoList(args: readonly string[]): TodoListArgs {
     } else if (arg === '--kind' || arg === '--status' || arg === '--project') {
       const value = (args[++index] ?? '').trim()
       if (!value || value.startsWith('--')) {
-        throw new Error(`arco todo list: ${arg} sem valor`)
+        throw new Error(`orca todo list: ${arg} sem valor`)
       }
       if (arg === '--kind') {
         request.kind = value
@@ -200,15 +204,15 @@ export function parseTodoList(args: readonly string[]): TodoListArgs {
         request.project = value
       }
     } else if (arg.startsWith('-')) {
-      throw new Error(`arco todo list: opcao desconhecida: ${arg}`)
+      throw new Error(`orca todo list: opcao desconhecida: ${arg}`)
     } else {
-      throw new Error(`arco todo list: argumento a mais: ${arg}`)
+      throw new Error(`orca todo list: argumento a mais: ${arg}`)
     }
   }
   const kind = TODO_KINDS.find((entry) => entry === request.kind)
   if (request.kind && !kind) {
     throw new Error(
-      `arco todo list: tipo desconhecido: ${request.kind} (use: ${TODO_KINDS.join(' | ')})`
+      `orca todo list: tipo desconhecido: ${request.kind} (use: ${TODO_KINDS.join(' | ')})`
     )
   }
   if (request.status) {
@@ -216,7 +220,7 @@ export function parseTodoList(args: readonly string[]): TodoListArgs {
     const known = kind ? [...KIND_STATUSES_HYPHEN[kind], 'paused', 'done'] : ALL_STATUSES_HYPHEN
     if (!known.includes(status)) {
       throw new Error(
-        `arco todo list: status desconhecido: ${request.status} (use: ${known.join(' | ')})`
+        `orca todo list: status desconhecido: ${request.status} (use: ${known.join(' | ')})`
       )
     }
     request.status = status
@@ -236,12 +240,12 @@ export function parseTodoTarget(
     if (flags.includes(arg)) {
       seen.add(arg)
     } else if (arg.startsWith('--')) {
-      throw new Error(`arco todo ${verb}: opcao desconhecida: ${arg}`)
+      throw new Error(`orca todo ${verb}: opcao desconhecida: ${arg}`)
     } else if (words.length < wanted) {
       words.push(arg)
     } else {
       throw new Error(
-        `arco todo ${verb}: argumento a mais: ${arg} (trecho do titulo com espaco vai entre aspas)`
+        `orca todo ${verb}: argumento a mais: ${arg} (trecho do titulo com espaco vai entre aspas)`
       )
     }
   }

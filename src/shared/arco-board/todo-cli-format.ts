@@ -1,4 +1,5 @@
-// Text output of `arco todo ...` and its help block, as Arco 3 electron/cli.cjs prints them.
+// Text output of `orca todo ...` and its help block, as Arco 3 electron/cli.cjs printed them.
+import { frontLabel } from './front-label'
 import { isJsonRecord } from './json-record'
 import { KIND_STATUSES_HYPHEN, kindOf, statusOf, TODO_KINDS } from './task-kinds'
 
@@ -10,12 +11,7 @@ function tagsOf(todo: PrintableTodo): string {
   return tags.map((tag) => `#${String(tag)}`).join(' ')
 }
 
-function sessionIdOf(todo: PrintableTodo): string {
-  const id = isJsonRecord(todo.session) ? todo.session.id : undefined
-  return typeof id === 'string' ? id : ''
-}
-
-/** `<id8>  <status>  <titulo>[  #tags][  @<session8>]`, columns padded to the widest. */
+/** `<id8>  <status>  <titulo>[  #tags][  @<frente>]`, columns padded to the widest. */
 export function formatTodoTable(todos: readonly PrintableTodo[]): string {
   if (todos.length === 0) {
     return 'nenhuma tarefa\n'
@@ -25,7 +21,7 @@ export function formatTodoTable(todos: readonly PrintableTodo[]): string {
     status: statusOf(todo),
     title: String(todo.title ?? ''),
     tags: tagsOf(todo),
-    session: sessionIdOf(todo) ? `@${sessionIdOf(todo).slice(0, 8)}` : ''
+    session: frontLabel(todo.session) ? `@${frontLabel(todo.session)}` : ''
   }))
   const idWidth = Math.max(...rows.map((row) => row.id.length))
   const statusWidth = Math.max(...rows.map((row) => row.status.length))
@@ -50,14 +46,11 @@ export function formatTodoReceipt(verb: string, todo: PrintableTodo | null | und
 }
 
 function formatSession(session: unknown): string | null {
-  const id = sessionIdOf({ session })
-  if (!id || !isJsonRecord(session)) {
+  const label = frontLabel(session)
+  if (!label || !isJsonRecord(session)) {
     return null
   }
-  const parts = [id.slice(0, 8)]
-  if (session.name) {
-    parts.push(String(session.name))
-  }
+  const parts = [label]
   if (session.agent) {
     parts.push(`(${String(session.agent)})`)
   }
@@ -82,7 +75,7 @@ export function formatAdoRef(ref: unknown): string | null {
   return parts.join('')
 }
 
-/** `arco todo show`: aligned `rotulo  valor` lines, then the notes indented by two spaces. */
+/** `orca todo show`: aligned `rotulo  valor` lines, then the notes indented by two spaces. */
 export function formatTodoDetail(todo: PrintableTodo, projectName?: string | null): string {
   const lines: [string, string][] = [
     ['id', String(todo.id ?? '')],
@@ -93,7 +86,7 @@ export function formatTodoDetail(todo: PrintableTodo, projectName?: string | nul
     ['tags', tagsOf(todo) || '-'],
     ['projeto', projectName || (todo.projectId ? String(todo.projectId) : '') || '-'],
     ['ado', formatAdoRef(todo.adoRef) || '-'],
-    ['sessao', formatSession(todo.session) || '-']
+    ['frente', formatSession(todo.session) || '-']
   ]
   const createdAt = todo.createdAt
   if (createdAt && (typeof createdAt === 'number' || typeof createdAt === 'string')) {
@@ -127,25 +120,69 @@ export function todoKindTable(): string {
   }).join('\n')
 }
 
-/** The `arco todo` blocks of Arco 3's USAGE (after "Detalhe de cada um abaixo."), for helpFor. */
-export const TODO_CLI_USAGE = `  arco todo list [--json] [--kind <tipo>] [--status <status>] [--project <nome|id>]
+type Row = Readonly<Record<string, unknown>>
+
+const cell = (value: unknown): string =>
+  value === undefined || value === null ? '' : String(value)
+
+/** Orca's project ids carry a kind prefix (`repo:`); the short id is the part a person can tell apart. */
+export function shortProjectId(id: unknown): string {
+  return cell(id)
+    .replace(/^[a-z]+:/, '')
+    .slice(0, 8)
+}
+
+/** `[*] <id8>  <nome>  <diretorio>[  [arquivado]]`; `*` marks the project of the current folder. */
+export function formatProjectTable(projects: readonly Row[]): string {
+  if (projects.length === 0) {
+    return 'nenhum projeto\n'
+  }
+  const rows = projects.map((project) => ({
+    here: project.current ? '*' : '',
+    id: shortProjectId(project.id),
+    name: cell(project.name),
+    dir: cell(project.defaultCwd) || '-',
+    archived: project.archived ? '[arquivado]' : ''
+  }))
+  const width = (key: 'here' | 'id' | 'name'): number =>
+    Math.max(...rows.map((row) => row[key].length))
+  const here = width('here')
+  const id = width('id')
+  const name = width('name')
+  const lines = rows.map((row) =>
+    `${here ? `${row.here.padEnd(here)} ` : ''}${row.id.padEnd(id)}  ${row.name.padEnd(name)}  ${
+      row.dir
+    }${row.archived ? `  ${row.archived}` : ''}`.trimEnd()
+  )
+  return `${lines.join('\n')}\n`
+}
+
+/** `orca todo --help`: Arco 3's `arco todo` USAGE, with the front verbs and the projects. */
+export const TODO_CLI_USAGE = `  orca todo list [--json] [--kind <tipo>] [--status <status>] [--project <nome|id>]
       lista as tarefas; sem --json sai em tabela com id curto
-      --kind <tipo>           so as tarefas desse tipo (arco todo status --help)
+      --kind <tipo>           so as tarefas desse tipo (tipos e etapas no fim)
       --status <status>       so as tarefas nesse status
       --project <nome|id>     so as tarefas desse projeto; um projeto que nao
-                              existe falha (arco project list)
+                              existe falha (orca todo project list)
 
-  arco todo show <ref> [--json]   mostra uma tarefa inteira: notas, tags, card do ADO
+  orca todo show <ref> [--json]   mostra uma tarefa inteira: notas, tags, card do ADO
 
-  arco todo add <titulo> [--project <nome>] [--tag <tag>]... [--kind <tipo>]
+  orca todo current [--json]      a tarefa desta frente (a worktree deste terminal)
+  orca todo link <ref> [--force] [--json]
+      liga a tarefa a esta frente; o PR do Azure DevOps da tarefa vai para o card
+      da frente. --force tira a tarefa de outra frente aberta
+  orca worktree create --name <nome> --agent claude --prompt <texto> --todo <ref>
+      abre uma frente nova ja ligada a tarefa
+
+  orca todo add <titulo> [--project <nome>] [--tag <tag>]... [--kind <tipo>]
                     [--status <status>] [--priority <nivel>] [--notes <texto>]
-                    [--ado <url|id>] [--session <id|current>]
-  arco todo <titulo> [opcoes]     atalho de "add", so para titulo com mais de uma palavra
+                    [--ado <url|id>] [--session <frente|current>]
+  orca todo <titulo> [opcoes]     atalho de "add", so para titulo com mais de uma palavra
       --project <nome|id>     projeto da tarefa; sem isso, o do diretorio atual.
                               Um projeto que nao existe falha em vez de cair no
-                              projeto do diretorio: confira com arco project list
+                              projeto do diretorio: confira com orca todo project list
 
-  arco todo edit <ref> [opcoes]   edita uma tarefa existente
+  orca todo edit <ref> [opcoes]   edita uma tarefa existente
       --title <texto>         novo titulo
       --tag <tag>...          substitui as tags
       --add-tag <tag>...      acrescenta tags
@@ -159,14 +196,21 @@ export const TODO_CLI_USAGE = `  arco todo list [--json] [--kind <tipo>] [--stat
       --project <nome>        move a tarefa de projeto
       --ado <url|id>          liga a um work item ou PR do Azure DevOps
       --clear-ado             remove a ligacao com o Azure DevOps
-      --session <id|current>  amarra a tarefa a uma sessao do Arco
-      --clear-session         solta a tarefa da sessao
-      --force                 troca a sessao mesmo com outra ja amarrada
+      --session <frente|current>  amarra a tarefa a uma frente (id, nome ou branch
+                              da worktree); current e a deste terminal
+      --clear-session         solta a tarefa da frente
+      --force                 troca a frente mesmo com outra ja amarrada
 
-  arco todo status <ref> <status>   atalho para --status
-  arco todo delete <ref> [--yes]    apaga a tarefa; --yes dispensa a confirmacao
+  orca todo status <ref> <status>   atalho para --status
+  orca todo delete <ref> [--yes]    apaga a tarefa; --yes dispensa a confirmacao
 
-  arco todo status - tipos e etapas
+  orca todo project list [--json]
+      os projetos do quadro: id curto, nome e diretorio. * marca o projeto
+      que recebe o que for criado neste diretorio sem --project
+  orca todo project add [<nome>] --cwd <dir> [--json]
+      cadastra um projeto; sem nome, usa o nome da pasta
+
+  tipos e etapas
       cada tipo (--kind) tem as etapas dele; paused e done valem em todos.
       todo, in-progress e review funcionam em qualquer tipo: primeira etapa,
       inicio e entrega daquele tipo

@@ -30,17 +30,3 @@ export function findTodoByRef(items: readonly TodoItem[], rawRef: string): TodoM
   }
   return { todo: null, ambiguous: byTitle }
 }
-
-const PANE_REF_PREFIX = 'pa-'
-
-/** `pa-3576`, `PA-3576`, ` 3576 ` (4+ digits) -> `pa-3576`; anything else -> null. */
-export function normalizePaneRef(input: string | null | undefined): string | null {
-  if (typeof input !== 'string') {
-    return null
-  }
-  const compact = input.replace(/\s+/g, '').toLowerCase()
-  const digits = compact.startsWith(PANE_REF_PREFIX)
-    ? compact.slice(PANE_REF_PREFIX.length)
-    : compact
-  return /^\d{4,}$/.test(digits) ? `${PANE_REF_PREFIX}${digits}` : null
-}

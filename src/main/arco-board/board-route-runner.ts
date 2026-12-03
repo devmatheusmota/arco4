@@ -1,0 +1,98 @@
+// One board route against the fronts as they are now: reads Orca's worktrees so the route can
+// answer `current` and live holders, runs it, then mirrors the task's Azure DevOps PR onto its
+// front, so the sidebar card shows the PR of the task the front works on.
+import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import type { AdoPullRequest, TodoItem, TodoEventSource } from '../../shared/arco-board/task-types'
+import { isJsonRecord } from '../../shared/arco-board/json-record'
+import { getAzureDevOpsRepoRef } from '../azure-devops/repository-ref'
+import type { ArcoBoard } from './arco-board'
+import { initArcoBoard } from './arco-board-instance'
+import { makeFrontDirectory, readBoardFronts, type BoardFront } from './board-fronts'
+import type { BoardRouteName } from './board-routes'
+import { detachedSessionDirectory } from './board-session-directory'
+import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
+import type { BoardRouteResult } from './todo-request-checks'
+
+export type BoardCaller = { worktreeId?: string | null; paneKey?: string | null }
+
+/** Routes whose answer can carry a task newly tied to a front or with a new PR. */
+const MIRRORED_ROUTES: ReadonlySet<BoardRouteName> = new Set(['todo', 'todo/edit', 'todo/link'])
+
+export function readyArcoBoard(): Promise<ArcoBoard> {
+  return initArcoBoard(getAppEnvironment().getPath('userData'))
+}
+
+export async function runBoardRoute(
+  name: BoardRouteName,
+  params: Record<string, unknown>,
+  caller: BoardCaller,
+  options: { source?: TodoEventSource; call?: OrcaRuntimeCall } = {}
+): Promise<BoardRouteResult> {
+  const call = options.call ?? orcaRuntimeCall
+  const board = await readyArcoBoard()
+  const fronts = await readBoardFronts(call).catch((error: unknown) => {
+    console.warn('[arco-board] could not read the fronts; routes see none', error)
+    return null
+  })
+  board.setSessionDirectory(
+    fronts ? makeFrontDirectory(() => board.store.projects, fronts) : detachedSessionDirectory
+  )
+  const answer = board.routes[name](params, {
+    callerSessionId: caller.worktreeId?.trim() || null,
+    callerPaneKey: caller.paneKey?.trim() || null,
+    ...(options.source ? { source: options.source } : {})
+  })
+  if (answer.ok && fronts && MIRRORED_ROUTES.has(name)) {
+    const answered = isJsonRecord(answer.data) ? answer.data.todo : null
+    const todo = isJsonRecord(answered) ? board.store.getTodo(String(answered.id)) : undefined
+    if (todo) {
+      await mirrorTaskPullRequest(todo, fronts, call).catch((error: unknown) => {
+        console.warn('[arco-board] could not link the task PR to its front', error)
+      })
+    }
+  }
+  return answer
+}
+
+function sameRepository(a: string, b: string): boolean {
+  const key = (value: string): string => decodeURIComponent(value).trim().toLowerCase()
+  return key(a) === key(b)
+}
+
+/** The task's PR in the front's own repository, else the newest one it lists. */
+async function pullRequestForFront(
+  prs: readonly AdoPullRequest[],
+  front: BoardFront
+): Promise<AdoPullRequest> {
+  if (prs.length > 1) {
+    const repo = await getAzureDevOpsRepoRef(front.path).catch(() => null)
+    const own = repo
+      ? prs.find((pr) => pr.repository && sameRepository(pr.repository, repo.repository))
+      : undefined
+    if (own) {
+      return own
+    }
+  }
+  return prs.at(-1)!
+}
+
+/** Fills the front's `linkedAzureDevOpsPR` unless it already names one of the task's PRs. */
+export async function mirrorTaskPullRequest(
+  todo: TodoItem,
+  fronts: readonly BoardFront[],
+  call: OrcaRuntimeCall
+): Promise<void> {
+  const front = todo.session
+    ? fronts.find((item) => item.id === todo.session!.id && !item.isArchived)
+    : undefined
+  const prs = todo.adoRef?.prs ?? []
+  if (!front || prs.length === 0) {
+    return
+  }
+  const linked = front.linkedAzureDevOpsPR ?? null
+  if (linked !== null && prs.some((pr) => pr.id === linked)) {
+    return
+  }
+  const pr = await pullRequestForFront(prs, front)
+  await call('worktree.set', { worktree: `id:${front.id}`, linkedAzureDevOpsPR: pr.id })
+}

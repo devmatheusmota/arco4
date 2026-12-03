@@ -11,6 +11,7 @@ import { WorktreeCardLinkedItemsSection } from '../review/WorktreeCardLinkedItem
 import { WorktreeCardLinkedReviewActions } from '../review/WorktreeCardReviewActions'
 import { WorktreeCardReviewDetailSection } from '../review/WorktreeCardReviewDetailSection'
 import { WorktreeCardTaskDetailSection } from '../review/WorktreeCardTaskDetailSection'
+import { WorktreeCardBoardTaskSection } from '../review/WorktreeCardBoardTaskSection'
 import { getWorktreeCardTaskActions } from '../review/worktree-card-task-actions'
 import { DetailHeader, MetadataActionIcon } from '../metadata/WorktreeCardMetadataControls'
 import { hasComment } from '../metadata/WorktreeCardMetaBadges'
@@ -131,6 +132,10 @@ export function WorktreeCardHoverContent({
             <React.Suspense fallback={null}>
               <LazyWorktreeCardAutoNameFailureSection failure={autoNameFailure} />
             </React.Suspense>
+          ) : null}
+
+          {workspace ? (
+            <WorktreeCardBoardTaskSection frontId={workspace.id} closeHover={closeHover} />
           ) : null}
 
           {!showAttachmentCollection ? (

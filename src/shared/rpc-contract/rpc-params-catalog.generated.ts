@@ -152,6 +152,7 @@ import {
   AutomationRuns,
   AutomationUpdate
 } from './automations/automation-params'
+import { BoardCloseFront, BoardRoute } from './board-route-params'
 import {
   BotAvatarRead,
   BotAvatarUpload,
@@ -1328,6 +1329,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bitbucket.connect': BitbucketConnectParams,
   'bitbucket.disconnect': null,
   'bitbucket.status': null,
+  'board.closeFront': BoardCloseFront,
+  'board.route': BoardRoute,
   'bots.access.decide': BotAccessDecide,
   'bots.access.list': null,
   'bots.access.redeem': BotAccessRedeem,

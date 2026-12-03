@@ -3,16 +3,11 @@ import type { BoardProject, TodoItem } from './task-types'
 
 export const ARCO_BOARD_CHANGED_CHANNEL = 'arcoBoard:changed'
 
-/** A live pane as the arco listener sees it, background panes without a window tab included. */
-export type ArcoBoardLivePane = { worktreeId: string; tabId: string; leafId: string }
-
 export type ArcoBoardSnapshot = {
   /** Grows with every change in main, so a page can drop a reply older than what it shows. */
   revision: number
   todos: TodoItem[]
   projects: BoardProject[]
-  /** By paneKey; empty when the arco listener is down. */
-  livePanes: Record<string, ArcoBoardLivePane>
 }
 
 export type ArcoBoardChange = { revision: number }
@@ -42,5 +37,5 @@ export type ArcoBoardOpenFrontRequest = {
 }
 
 export type ArcoBoardOpenFrontResult =
-  | { ok: true; paneKey: string; todo: TodoItem | null }
+  | { ok: true; paneKey: string; worktreeId: string; todo: TodoItem | null }
   | { ok: false; message: string }

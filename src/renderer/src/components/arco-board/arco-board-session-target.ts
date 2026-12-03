@@ -1,53 +1,43 @@
-import type { ArcoBoardLivePane } from '../../../../shared/arco-board/arco-board-ipc-types'
 import type { TerminalPaneRevealTarget } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-pane-reveal'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { TodoItem } from '../../../../shared/arco-board/task-types'
+import type { Worktree } from '../../../../shared/worktree/types'
 
-/** The window's terminal tab ids as one string: stable while the set of tabs is. */
-export function windowTabIdsKey(
-  tabsByWorktree: Readonly<Record<string, readonly Pick<TerminalTab, 'id'>[]>>
+/** A task's front is an Orca worktree; these are the ones open now, as one stable string. */
+export function openFrontIdsKey(
+  worktreesByRepo: Readonly<Record<string, readonly Pick<Worktree, 'id' | 'isArchived'>[]>>
 ): string {
   const ids: string[] = []
-  for (const tabs of Object.values(tabsByWorktree)) {
-    for (const tab of tabs) {
-      ids.push(tab.id)
+  for (const worktrees of Object.values(worktreesByRepo)) {
+    for (const worktree of worktrees) {
+      if (!worktree.isArchived) {
+        ids.push(worktree.id)
+      }
     }
   }
   return ids.sort().join('\n')
 }
 
-export function isArcoSessionOpen(
-  tabIdsKey: string,
-  livePanes: Readonly<Record<string, ArcoBoardLivePane>>,
-  paneKey: string
-): boolean {
-  if (livePanes[paneKey]) {
-    return true
-  }
-  const tabId = parsePaneKey(paneKey)?.tabId
-  return tabId !== undefined && tabIdsKey.split('\n').includes(tabId)
+export function isFrontOpen(frontIdsKey: string, frontId: string): boolean {
+  return frontIdsKey.split('\n').includes(frontId)
 }
 
 /**
- * Where a task's pane (its paneKey) lives now: a tab of this window, or a live pane the arco
- * listener knows (a background launch has no tab until its workspace is shown); null once gone.
+ * The pane to go back to on a task's front: its newest pane link whose tab is still open there.
+ * Null when none is, and the front itself is what to show.
  */
-export function arcoSessionTarget(
+export function frontPaneTarget(
   tabsByWorktree: Readonly<Record<string, readonly Pick<TerminalTab, 'id'>[]>>,
-  livePanes: Readonly<Record<string, ArcoBoardLivePane>>,
-  paneKey: string
+  frontId: string,
+  links: TodoItem['sessions']
 ): TerminalPaneRevealTarget | null {
-  const live = livePanes[paneKey]
-  if (live) {
-    return { ...live, executionHostId: null }
-  }
-  const parsed = parsePaneKey(paneKey)
-  if (!parsed) {
-    return null
-  }
-  for (const [worktreeId, tabs] of Object.entries(tabsByWorktree)) {
-    if (tabs.some((tab) => tab.id === parsed.tabId)) {
-      return { worktreeId, tabId: parsed.tabId, leafId: parsed.leafId, executionHostId: null }
+  const tabs = tabsByWorktree[frontId] ?? []
+  const newestFirst = [...(links ?? [])].sort((a, b) => b.startedAt - a.startedAt)
+  for (const link of newestFirst) {
+    const pane = parsePaneKey(link.terminalId)
+    if (pane && tabs.some((tab) => tab.id === pane.tabId)) {
+      return { worktreeId: frontId, tabId: pane.tabId, leafId: pane.leafId, executionHostId: null }
     }
   }
   return null

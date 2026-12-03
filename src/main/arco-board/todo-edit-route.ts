@@ -1,4 +1,4 @@
-// `todo/edit` route (todo_edit, todo_status, `arco todo edit|status`): Arco 3 handleTodoEdit.
+// `todo/edit` route (`orca todo edit|status`, the board page): Arco 3 handleTodoEdit.
 // Every field is checked before the first write, so a refusal leaves the task exactly as it was.
 import { mergeAdoRef, normalizeAdoRef } from '../../shared/arco-board/ado-ref'
 import { normalizeTodoKind } from '../../shared/arco-board/task-kinds'
@@ -118,7 +118,7 @@ export function handleTodoEdit(
   ctx: BoardRouteContext,
   { store, sessions }: BoardRouteDeps
 ): BoardRouteResult {
-  const found = resolveTodo(store, sessions, params.ref, 'editar')
+  const found = resolveTodo(store, params.ref, 'editar')
   if ('error' in found) {
     return found.error
   }

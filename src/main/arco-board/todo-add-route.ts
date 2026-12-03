@@ -1,4 +1,4 @@
-// `todo` route (todo_add, `arco todo add`): Arco 3 handleTodo, checked whole before the one write.
+// `todo` route (`orca todo add`, the board page): Arco 3 handleTodo, checked whole before the one write.
 import { normalizeAdoRef } from '../../shared/arco-board/ado-ref'
 import { todoKindInitialStatus } from '../../shared/arco-board/task-kinds'
 import {
@@ -25,8 +25,15 @@ import {
   type BoardRouteResult
 } from './todo-request-checks'
 
-/** `source` stamps the history line; the board page sends `ui`, everything else is `cli`. */
-export type BoardRouteContext = { callerSessionId: string | null; source?: TodoEventSource }
+/**
+ * `callerSessionId` is the calling front (its worktree id), `callerPaneKey` the pane in it.
+ * `source` stamps the history line; the board page sends `ui`, everything else is `cli`.
+ */
+export type BoardRouteContext = {
+  callerSessionId: string | null
+  callerPaneKey?: string | null
+  source?: TodoEventSource
+}
 export type BoardRouteDeps = { store: BoardStore; sessions: BoardSessionDirectory }
 export type RouteParams = Record<string, unknown>
 
@@ -36,7 +43,7 @@ export function text(value: unknown): string {
 
 export type CallerScope = { callerSessionId: string | null; cwd: string; sessionCwd: string }
 
-/** The caller pane and its directory: the MCP sends only the pane, so its cwd comes from P1. */
+/** The caller front and its directory; without a cwd, the front's own folder stands in. */
 export function callerScope(
   params: RouteParams,
   ctx: BoardRouteContext,

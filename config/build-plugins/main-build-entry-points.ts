@@ -101,8 +101,6 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
   'main-thread-hang-watchdog-entry': resolve(
     'src/main/hang-watchdog/main-thread-hang-watchdog-entry.ts'
   ),
-  // Arco 4's `arco` CLI, run by the pane launcher under ELECTRON_RUN_AS_NODE.
-  'arco-cli-entry': resolve('src/main/arco/cli/arco-cli-entry.ts'),
   ...Object.fromEntries(
     CLI_MAIN_ENTRY_NAMES.map((module) => [module, resolve(`src/main/${module}.ts`)])
   )

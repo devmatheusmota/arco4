@@ -1,0 +1,14 @@
+// The board's routes, the Arco 3 `/cli/<route>` names `orca todo` and the board page call.
+export const BOARD_ROUTE_NAMES = [
+  'todo',
+  'todo/list',
+  'todo/show',
+  'todo/edit',
+  'todo/delete',
+  'todo/current',
+  'todo/link',
+  'project/list',
+  'project/add'
+] as const
+
+export type BoardRouteName = (typeof BOARD_ROUTE_NAMES)[number]

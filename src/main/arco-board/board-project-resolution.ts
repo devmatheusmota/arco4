@@ -67,7 +67,7 @@ export function findProject(projects: readonly BoardProject[], wanted: string): 
     }
   }
   return {
-    error: `Nenhum projeto atende por "${wanted}". Veja os projetos com arco project list, ou crie um com arco project add "${wanted}" --cwd <dir>.`
+    error: `Nenhum projeto atende por "${wanted}". Veja os projetos com orca todo project list, ou crie um com orca todo project add "${wanted}" --cwd <dir>.`
   }
 }
 

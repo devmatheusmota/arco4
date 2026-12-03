@@ -18,7 +18,7 @@ import { shouldSeedPreAttachPtySize } from '../delivery/attached-pty-size'
 import { applyTerminalImageEnvironment } from './terminal-image-environment'
 import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/terminal-mcp-launch'
 import { withSpawnTerminalMcpServers } from '../../../mcp-servers/terminal/terminal-mcp-spawn-step'
-import { withArcoTerminalMcp } from '../../../arco/mcp/arco-terminal-mcp'
+import { withArcoBoardContext } from '../../../arco-board/arco-board-agent-context'
 import { planClaudeRootLaunch } from '../../../../shared/agent-launch/permissions/claude-root-bypass-launch'
 
 type TrustInput = Parameters<typeof applyAgentWorkspaceTrustToSpawn>[0]
@@ -123,11 +123,10 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
     shell,
     connectionId
   })
-  const arcoCommand = await withArcoTerminalMcp({
+  const arcoCommand = withArcoBoardContext({
     launchAgent,
     command: mcp.command,
     env,
-    envToDelete: input.envToDelete,
     shell,
     cwd: input.cwd,
     connectionId,

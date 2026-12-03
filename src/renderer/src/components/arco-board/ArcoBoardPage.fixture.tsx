@@ -94,7 +94,7 @@ const todos: TodoItem[] = [
   })
 ]
 
-const snapshot: ArcoBoardSnapshot = { revision: 1, todos, projects, livePanes: {} }
+const snapshot: ArcoBoardSnapshot = { revision: 1, todos, projects }
 
 function installFakeBoard(): void {
   const api: ArcoBoardApi = {

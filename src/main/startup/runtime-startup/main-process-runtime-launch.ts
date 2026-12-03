@@ -198,12 +198,9 @@ export async function initializeMainProcessRuntimeLaunch(
   installCloudSessionShutdownFlush()
   const runtimeRpc = installRuntimeRpc(runtime, serveOptions)
   if (!serveOptions) {
-    // Before any terminal spawns: panes read its endpoint and CLI launcher at spawn.
-    const { startArco } = await import('../../arco/arco-startup')
-    await startArco({
-      composerHold: (ptyId) => runtime.readComposerDraftHold(ptyId),
-      orcaRepos: runtime
-    })
+    // Before any terminal spawns: no pane may inherit an Arco 3 pane's identity from this process.
+    const { startArcoBoardServices } = await import('../../arco-board/arco-board-services')
+    await startArcoBoardServices(runtime)
   }
   installMainProcessConnectorCloud(serveOptions !== null)
   const shellPathReady = shellPathHydration ? shellPathHydration.whenReady() : Promise.resolve()

@@ -81,6 +81,8 @@ export type OpenAgentSendPopoverTargetModeArgs = {
 export type TaskPageData = {
   /** Arco 4: true opens the task board, false Orca's sources; absent picks by the other fields. */
   arcoBoard?: boolean
+  /** Arco 4: the board task to show, as a front's card opens it. */
+  arcoBoardTaskId?: string
   preselectedRepoId?: string
   prefilledName?: string
   taskSource?: TaskProvider

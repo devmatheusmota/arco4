@@ -1,15 +1,18 @@
-// "Open a front" from a task: the same `session` route as the arco CLI and session_open, with the
-// task as `todo`, so the launch, the pane facts and the task tie are the listener's own. On top,
-// as Arco 3's task session did, the task moves to its kind's start stage.
+// "Open a front" from a task: Orca's own agent.launch, the way `orca worktree create --agent` does,
+// in a worktree of its own or a tab of the project's folder; then the task is tied to that front
+// (todo/link) and, as Arco 3's task session did, moves to its kind's start stage.
+import { randomUUID } from 'node:crypto'
 import type {
   ArcoBoardOpenFrontRequest,
   ArcoBoardOpenFrontResult
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { ARCO_BOARD_FRONT_AGENTS } from '../../shared/arco-board/arco-board-ipc-types'
-import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { normalizeTodoKind, resolveTodoStatusForKind } from '../../shared/arco-board/task-kinds'
-import { runArcoRoute } from '../arco/server/arco-routes'
 import type { ArcoBoard } from './arco-board'
+import { boardRepoRuntime } from './arco-board-services'
+import { readBoardFronts } from './board-fronts'
+import { runBoardRoute } from './board-route-runner'
+import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 const FRONT_NAME_MAX = 40
 
@@ -19,50 +22,97 @@ export function frontNameFromTitle(title: string): string {
   return clean.length > FRONT_NAME_MAX ? `${clean.slice(0, FRONT_NAME_MAX - 1)}…` : clean
 }
 
+type Launched = {
+  outcome: { kind: string; handle?: string; paneKey?: string }
+  worktreeId?: string
+}
+
+function refusal(message: string): ArcoBoardOpenFrontResult {
+  return { ok: false, message }
+}
+
 export async function openFrontFromTask(
   board: ArcoBoard,
-  request: ArcoBoardOpenFrontRequest
+  request: ArcoBoardOpenFrontRequest,
+  call: OrcaRuntimeCall = orcaRuntimeCall
 ): Promise<ArcoBoardOpenFrontResult> {
   if (!ARCO_BOARD_FRONT_AGENTS.includes(request.agent)) {
-    return { ok: false, message: `Agente desconhecido: ${String(request.agent)}` }
+    return refusal(`Agente desconhecido: ${String(request.agent)}`)
   }
   const todo = board.store.getTodo(request.todoId)
   if (!todo) {
-    return { ok: false, message: 'A tarefa não está mais no quadro.' }
+    return refusal('A tarefa não está mais no quadro.')
   }
   const project = todo.projectId ?? request.projectId
   if (!project) {
-    return { ok: false, message: 'Escolha o projeto onde a frente abre.' }
+    return refusal('Escolha o projeto onde a frente abre.')
+  }
+  const repos = boardRepoRuntime()
+  if (!repos) {
+    return refusal('O app ainda não terminou de subir; tente de novo em instantes.')
+  }
+  // Before anything opens, so a task another open front holds leaves no orphan front behind.
+  const free = await runBoardRoute('todo/link', { ref: todo.id, check: true }, {}, { call })
+  if (!free.ok) {
+    return refusal(free.message)
+  }
+  const ensured = await board.ensureOrcaProject(project, repos)
+  if (!ensured.ok) {
+    return refusal(ensured.message)
   }
   const name = frontNameFromTitle(todo.title)
+  let target: Record<string, unknown>
+  if (request.worktree === 'new') {
+    target = {
+      kind: 'create-worktree',
+      create: { repo: `id:${ensured.repoId}`, name, activate: false }
+    }
+  } else {
+    const fronts = await readBoardFronts(call)
+    const root = fronts.find((front) => front.repoId === ensured.repoId && front.isMainWorktree)
+    if (!root) {
+      return refusal('O projeto não tem a pasta dele aberta no app.')
+    }
+    target = { kind: 'existing', worktree: `id:${root.id}` }
+  }
   const prompt = request.prompt.trim()
-  const answer = await runArcoRoute(
-    'session',
-    {
-      agent: request.agent,
-      project,
-      worktree: request.worktree,
-      // A worktree of its own makes a front named after the task; the project folder gets a tab.
-      ...(request.worktree === 'new' ? { group: name } : {}),
-      name,
-      todo: todo.id,
-      ...(prompt ? { prompt } : {})
-    },
-    { sessionId: null, cwd: null }
+  const reserved = `${randomUUID()}:${randomUUID()}`
+  let launched: Launched
+  try {
+    launched = await call<Launched>(
+      'agent.launch',
+      {
+        agent: request.agent,
+        target,
+        surface: 'terminal',
+        presentation: 'background',
+        paneKey: reserved,
+        ...(prompt ? { prompt: { text: prompt, delivery: 'submit' } } : {})
+      },
+      180_000
+    )
+  } catch (error) {
+    return refusal(error instanceof Error ? error.message : 'A frente não abriu.')
+  }
+  const handle = launched.outcome.handle
+  const worktreeId = launched.worktreeId
+  if (launched.outcome.kind !== 'terminal' || !handle || !worktreeId) {
+    return refusal(`O app abriu o agente fora de um terminal (${launched.outcome.kind}).`)
+  }
+  const paneKey = launched.outcome.paneKey ?? reserved
+  await call('terminal.rename', { terminal: handle, title: name }).catch(() => undefined)
+  const tied = await runBoardRoute(
+    'todo/link',
+    { ref: todo.id, worktreeId, paneKey, agent: request.agent, force: true },
+    {},
+    { source: 'ui', call }
   )
-  if (!answer) {
-    return { ok: false, message: 'O servidor do arco não subiu neste app; a frente não abre.' }
-  }
-  if (!answer.ok) {
-    return { ok: false, message: answer.message ?? 'A frente não abriu.' }
-  }
-  const sessionId = isJsonRecord(answer.data) ? answer.data.sessionId : null
-  if (typeof sessionId !== 'string') {
-    return { ok: false, message: 'A frente abriu, mas o app não disse qual sessão.' }
+  if (!tied.ok) {
+    return refusal(`A frente abriu, mas a tarefa não ficou ligada a ela: ${tied.message}`)
   }
   const start = resolveTodoStatusForKind('in_progress', normalizeTodoKind(todo.kind))
   if (start) {
     board.store.setStatus(todo.id, start, 'ui')
   }
-  return { ok: true, paneKey: sessionId, todo: board.store.getTodo(todo.id) }
+  return { ok: true, paneKey, worktreeId, todo: board.store.getTodo(todo.id) }
 }

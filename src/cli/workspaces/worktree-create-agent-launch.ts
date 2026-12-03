@@ -46,7 +46,7 @@ export async function createWorktreeWithAgent(args: {
   launch: CliAgentLaunch
   json: boolean
   rawArgs?: readonly string[]
-}): Promise<void> {
+}): Promise<CreatedAgentFront> {
   const { client, flags, create, launch, json, rawArgs } = args
   const capabilities = await getAgentLaunchCapabilities(client)
   if (
@@ -90,7 +90,7 @@ export async function createWorktreeWithAgent(args: {
     printHookWarning(created.result, json)
     printLineageSummary(created.result, json)
     printResult(created, json, formatWorktreeShow)
-    return
+    return { worktreeId: created.result.worktree.id }
   }
   const launched = await withSetupDecisionRecovery(
     callAgentLaunch(
@@ -133,7 +133,13 @@ export async function createWorktreeWithAgent(args: {
       formatAgentLaunch(value.launch)
     ].join('\n')
   )
+  const { outcome } = launched.result
+  const paneKey = outcome.kind === 'terminal' ? outcome.paneKey : undefined
+  return { worktreeId: launched.result.worktreeId, ...(paneKey ? { paneKey } : {}) }
 }
+
+/** The worktree the launch created and, for a terminal agent, the pane it runs in. */
+export type CreatedAgentFront = { worktreeId: string; paneKey?: string }
 
 /** Reporting, never a reason to fail: the agent already runs, and a retry would start a second. */
 async function showLaunchedWorktree(

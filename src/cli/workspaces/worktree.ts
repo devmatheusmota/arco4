@@ -32,6 +32,7 @@ import {
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import { parseCliAgent, readCliAgentLaunch } from '../agents/agent-launch-request'
 import { createWorktreeWithAgent } from './worktree-create-agent-launch'
+import { prepareTodoFrontLink } from '../todo/worktree-todo-link'
 import { printLineageSummary, printSetParentLine } from './worktree-lineage-summary'
 import { resolveCreateParentFields, resolveSetParentFields } from './worktree-parent-fields'
 import { runWorktreePs } from './worktree-ps'
@@ -191,8 +192,10 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
       // Always request CLI provenance, including hand-typed creates without a terminal handle.
       cliProvenanceRequest: callerTerminalHandle ? { callerTerminalHandle } : {}
     }
+    const linkTodo = await prepareTodoFrontLink(client, flags, json)
     if (agentLaunch) {
-      await createWorktreeWithAgent({ client, flags, create, launch: agentLaunch, json, rawArgs })
+      const launch = { client, flags, create, launch: agentLaunch, json, rawArgs }
+      await linkTodo(await createWorktreeWithAgent(launch), startupAgent)
       return
     }
     const result = await createWorktreeIdempotently({
@@ -210,6 +213,7 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
     printHookWarning(created.result, json)
     printLineageSummary(created.result, json)
     printResult(created, json, formatWorktreeShow)
+    await linkTodo({ worktreeId: created.result.worktree.id })
   },
   'worktree set': async ({ flags, client, cwd, json }) => {
     assertWorktreeParentFlagsCompatible(
