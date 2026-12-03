@@ -18,6 +18,7 @@ import {
   type AntigravityUsageEnabledResolver,
   type ClaudeOAuthUsageEnabledResolver,
   type ZcodePlanRateLimitConfig,
+  type ClaudeProjectAccountUsageSource,
   DEFAULT_POLL_MS
 } from './service-types'
 import { ProviderUsageGate } from './provider-usage-gate'
@@ -150,6 +151,7 @@ export abstract class RateLimitServiceState {
   protected inactiveClaudeAccountsResolver: (() => InactiveClaudeAccount[]) | null = null
   protected inactiveCodexAccountsResolver: (() => InactiveCodexAccountInfo[]) | null = null
   protected networkProxySettingsResolver: (() => NetworkProxySettings) | null = null
+  protected claudeProjectAccountUsage: ClaudeProjectAccountUsageSource | null = null
   protected inactiveClaudeCache = new Map<string, ProviderRateLimits>()
   protected inactiveCodexCache = new Map<string, ProviderRateLimits>()
   protected inactiveClaudeFetching = new Set<string>()

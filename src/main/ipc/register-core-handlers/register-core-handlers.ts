@@ -113,7 +113,7 @@ export async function registerCoreHandlers(
     registerLazyClaudeAccountHandlers(claudeAccounts, (change, held) =>
       runtime.moveRunningClaudePanes(change, held)
     )
-    registerClaudeProjectAccounts(store)
+    registerClaudeProjectAccounts(store, rateLimits)
     registerArcoBoardHandlers()
     registerLazyAccountAndDiagnosticIpcHandlers(rateLimits)
     registerLazyRateLimitHandlers(rateLimits, codexAccounts, () => store.getSettings())

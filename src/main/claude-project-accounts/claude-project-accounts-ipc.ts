@@ -5,11 +5,13 @@ import {
   type ClaudeProjectAccountsState
 } from '../../shared/claude-project-accounts/claude-project-account-types'
 import type { Repo } from '../../shared/repository/repo-types'
+import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
 import { defaultArco3ProfileDir } from './arco3-claude-account-import'
 import {
   ClaudeProjectAccountService,
   installClaudeProjectAccounts
 } from './claude-project-account-service'
+import { ClaudeProjectAccountUsageReader } from './claude-project-account-usage'
 
 function broadcastClaudeProjectAccounts(state: ClaudeProjectAccountsState): void {
   for (const window of BrowserWindow.getAllWindows()) {
@@ -20,7 +22,13 @@ function broadcastClaudeProjectAccounts(state: ClaudeProjectAccountsState): void
 }
 
 /** Loads the store (importing Arco 3's accounts once) before any terminal can spawn. */
-export function registerClaudeProjectAccounts(store: { getRepos: () => readonly Repo[] }): void {
+export function registerClaudeProjectAccounts(
+  store: { getRepos: () => readonly Repo[] },
+  rateLimits: Pick<
+    RateLimitService,
+    'setClaudeProjectAccountUsageSource' | 'claudeProjectAccountsChanged'
+  >
+): void {
   const service = new ClaudeProjectAccountService({
     dataDir: getAppEnvironment().getPath('userData'),
     arco3ProfileDir: defaultArco3ProfileDir(),
@@ -28,6 +36,13 @@ export function registerClaudeProjectAccounts(store: { getRepos: () => readonly 
   })
   installClaudeProjectAccounts(service)
   service.onChange(broadcastClaudeProjectAccounts)
+  // Usage rows in the status bar, read on the usage poll's cadence.
+  const usage = new ClaudeProjectAccountUsageReader({
+    listAccounts: () => service.getState().accounts,
+    readToken: (id) => service.accountToken(id)
+  })
+  void service.ready.then(() => rateLimits.setClaudeProjectAccountUsageSource(usage))
+  service.onChange(() => rateLimits.claudeProjectAccountsChanged())
   ipcMain.handle('claudeProjectAccounts:getState', async () => {
     await service.ready
     return service.getState()

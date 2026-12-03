@@ -136,7 +136,8 @@ export function UsageRow({
   state,
   showSignInAction,
   now,
-  mode = 'verbose'
+  mode = 'verbose',
+  accountLabel
 }: {
   p: ProviderRateLimits
   display: UsagePercentageDisplay
@@ -144,13 +145,15 @@ export function UsageRow({
   showSignInAction: boolean
   now: number
   mode?: StatusBarUsageMode
+  /** Arco: a per-project account's name, shown where the plan goes. */
+  accountLabel?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const sections = usedSections(p, t)
   const hasUsage = sections.length > 0
   const name = getProviderDisplayName(p.provider)
-  const plan = formatPlanLabel(p.planType, p.provider)
+  const plan = accountLabel ?? formatPlanLabel(p.planType, p.provider)
   // Why: Detailed lists every window below, so a top-right summary would repeat one of them.
   const showDetails = hasUsage && mode === 'verbose'
   const soonestReset = showDetails ? soonestResetLabel(sections, now, intlLocale, t) : null
@@ -240,7 +243,8 @@ export function UsageRosterPanel({
   actionsAvailable = true,
   showAntigravityNotice = false,
   onEnableAntigravityUsage,
-  renderRow
+  renderRow,
+  renderAfterRow
 }: {
   providers: ProviderRateLimits[]
   display: UsagePercentageDisplay
@@ -259,6 +263,8 @@ export function UsageRosterPanel({
   onEnableAntigravityUsage?: () => void
   // Return null to use the default row instead of a host-supplied detail/account wrapper.
   renderRow?: (p: ProviderRateLimits, row: React.ReactNode) => React.ReactNode
+  /** Rows that belong under a provider's own, such as Arco's per-project Claude accounts. */
+  renderAfterRow?: (p: ProviderRateLimits) => React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
@@ -276,6 +282,44 @@ export function UsageRosterPanel({
   const sorted = [...providers].sort(
     (a, b) => (maxUsedByProvider.get(b) ?? -1) - (maxUsedByProvider.get(a) ?? -1)
   )
+  const renderRosterRow = (p: ProviderRateLimits): React.ReactNode => {
+    const hasAnyWindow = getUsageWindowSections(p).some((section) => Boolean(section.window))
+    const state = getUsageRosterRowState(p, hasAnyWindow, t)
+    const showSignInAction = actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
+    const rowNode = (
+      <UsageRow
+        p={p}
+        display={display}
+        state={state}
+        showSignInAction={showSignInAction}
+        now={now}
+        mode={statusBarUsageMode}
+      />
+    )
+    if (showSignInAction) {
+      return (
+        <DropdownMenuItem
+          onSelect={() => onSignIn(p.provider)}
+          className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
+        >
+          {rowNode}
+        </DropdownMenuItem>
+      )
+    }
+    const custom = actionsAvailable ? renderRow?.(p, rowNode) : null
+    if (custom) {
+      return custom
+    }
+    return (
+      <DropdownMenuItem
+        disabled={!actionsAvailable}
+        onSelect={() => onOpenProvider(p.provider)}
+        className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
+      >
+        {rowNode}
+      </DropdownMenuItem>
+    )
+  }
 
   return (
     <div className="@container w-full text-xs">
@@ -333,47 +377,12 @@ export function UsageRosterPanel({
         />
       </div>
       <div className="border-t border-border/70" />
-      {sorted.map((p) => {
-        const hasAnyWindow = getUsageWindowSections(p).some((section) => Boolean(section.window))
-        const state = getUsageRosterRowState(p, hasAnyWindow, t)
-        const showSignInAction =
-          actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
-        const rowNode = (
-          <UsageRow
-            p={p}
-            display={display}
-            state={state}
-            showSignInAction={showSignInAction}
-            now={now}
-            mode={statusBarUsageMode}
-          />
-        )
-        if (showSignInAction) {
-          return (
-            <DropdownMenuItem
-              key={p.provider}
-              onSelect={() => onSignIn(p.provider)}
-              className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
-            >
-              {rowNode}
-            </DropdownMenuItem>
-          )
-        }
-        const custom = actionsAvailable ? renderRow?.(p, rowNode) : null
-        if (custom) {
-          return <React.Fragment key={p.provider}>{custom}</React.Fragment>
-        }
-        return (
-          <DropdownMenuItem
-            key={p.provider}
-            disabled={!actionsAvailable}
-            onSelect={() => onOpenProvider(p.provider)}
-            className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
-          >
-            {rowNode}
-          </DropdownMenuItem>
-        )
-      })}
+      {sorted.map((p) => (
+        <React.Fragment key={p.provider}>
+          {renderRosterRow(p)}
+          {renderAfterRow?.(p)}
+        </React.Fragment>
+      ))}
       {showAntigravityNotice ? (
         <AntigravityUsageNoticeRow
           mode={statusBarUsageMode}

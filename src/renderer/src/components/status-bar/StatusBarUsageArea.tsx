@@ -9,6 +9,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { UsageRosterPanel } from './usage/UsageRosterPanel'
+import { ClaudeProjectAccountUsageRows } from './usage/ClaudeProjectAccountUsageRows'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
@@ -48,6 +49,7 @@ export function StatusBarUsageArea({
     anyFetching,
     anyVisible,
     canSignInFromUsageRow,
+    claudeProjectAccounts,
     handleDisableAntigravityUsage,
     handleManageAccounts,
     handleOpenProviderAccounts,
@@ -96,6 +98,11 @@ export function StatusBarUsageArea({
     .join('. ')
   // Why the setting, not usageMode: the measured gap and label must not depend on the layout choice.
   const compactBar = statusBarUsageMode === 'compact'
+  // Why: a WSL distro's accounts are managed on this device, so its rows stay actionable.
+  const usageActionsAvailable =
+    remoteOwner === null ||
+    remoteOwner.environmentId !== null ||
+    remoteOwner.wslDistro !== undefined
 
   // Why: usage gives way first, but keeps enough width to stay clickable; its popover holds
   // every provider. Its form is chosen from widths measured off-layout (see useUsageRowWidths).
@@ -174,12 +181,7 @@ export function StatusBarUsageArea({
                 onCloseAutoFocus={usageMenuFocusHandoff.onCloseAutoFocus}
               >
                 <UsageRosterPanel
-                  // Why: a WSL distro's accounts are managed on this device, so its rows stay actionable.
-                  actionsAvailable={
-                    remoteOwner === null ||
-                    remoteOwner.environmentId !== null ||
-                    remoteOwner.wslDistro !== undefined
-                  }
+                  actionsAvailable={usageActionsAvailable}
                   providers={rosterProviders}
                   showAntigravityNotice={showAntigravityUsageNotice}
                   onEnableAntigravityUsage={handleRequestEnableAntigravityUsage}
@@ -193,6 +195,17 @@ export function StatusBarUsageArea({
                   canSignIn={canSignInFromUsageRow}
                   onManageAccounts={handleManageAccounts}
                   onUsageDetails={handleUsageDetails}
+                  renderAfterRow={(p) =>
+                    p.provider === 'claude' ? (
+                      <ClaudeProjectAccountUsageRows
+                        accounts={claudeProjectAccounts}
+                        display={usagePercentageDisplay}
+                        mode={statusBarUsageMode}
+                        actionsAvailable={usageActionsAvailable}
+                        onOpenAccounts={() => handleOpenProviderAccounts('claude')}
+                      />
+                    ) : null
+                  }
                   renderRow={(p, rowNode) => {
                     // Why: a placeholder has nothing to drill into; its row opens the host's accounts.
                     if (isOwnerNotSetUpPlaceholder(p)) {

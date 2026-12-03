@@ -32075,6 +32075,11 @@
       "title": "Conta do Claude",
       "default": "Padrão"
     },
+    "usage": {
+      "noToken": "Sem token salvo",
+      "tokenRefused": "Token recusado",
+      "tokenHelp": "Adicione o token de novo em Configurações > Contas."
+    },
     "settings": {
       "title": "Contas do Claude por projeto",
       "description": "Os terminais de um projeto começam com o token da conta dele em CLAUDE_CODE_OAUTH_TOKEN; configurações, skills e hooks em ~/.claude continuam compartilhados. Escolha a conta no menu do projeto na barra lateral. Projeto sem conta usa o login padrão.",

@@ -31960,6 +31960,11 @@
       "title": "Claude account",
       "default": "Default"
     },
+    "usage": {
+      "noToken": "No saved token",
+      "tokenRefused": "Token refused",
+      "tokenHelp": "Add the token again in Settings > Accounts."
+    },
     "settings": {
       "title": "Claude accounts per project",
       "description": "A project's terminals start with its account's token in CLAUDE_CODE_OAUTH_TOKEN; settings, skills and hooks in ~/.claude stay shared. Choose the account in the project's menu in the sidebar. Projects without one use the default login.",

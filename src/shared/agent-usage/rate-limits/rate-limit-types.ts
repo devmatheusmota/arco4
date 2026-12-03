@@ -164,6 +164,9 @@ export type InactiveAccountUsage = {
   isFetching: boolean
 }
 
+/** Arco: a per-project Claude account, read like an inactive account and shown under its own name. */
+export type ClaudeProjectAccountUsage = InactiveAccountUsage & { label: string }
+
 export type GrokAccountStatus = {
   signedIn: boolean
   email: string | null
@@ -210,6 +213,8 @@ export type RateLimitState = {
   codexTarget: RateLimitRuntimeTarget
   inactiveClaudeAccounts: InactiveAccountUsage[]
   inactiveCodexAccounts: InactiveAccountUsage[]
+  /** Arco: per-project Claude accounts' usage; hosts without the account store omit it. */
+  claudeProjectAccounts?: ClaudeProjectAccountUsage[]
   /** Retired with Antigravity usage and always empty; older clients read it unguarded. */
   antigravityAccounts?: []
 }

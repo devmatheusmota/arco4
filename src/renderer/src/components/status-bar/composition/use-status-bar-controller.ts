@@ -280,6 +280,8 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     anyFetching,
     anyVisible,
     canSignInFromUsageRow,
+    // Arco: per-project Claude accounts sit under the Claude row, so they follow its visibility.
+    claudeProjectAccounts: showClaude ? (rateLimits.claudeProjectAccounts ?? []) : [],
     detectedAgentIds,
     floatingTerminalActionLabel,
     floatingTerminalShortcut,

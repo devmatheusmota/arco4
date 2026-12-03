@@ -76,6 +76,11 @@ export class ClaudeProjectAccountService {
     }
   }
 
+  /** For the usage probe only; the token stays in the main process. */
+  accountToken(id: string): string | null {
+    return this.tokens.get(id) ?? null
+  }
+
   onChange(listener: (state: ClaudeProjectAccountsState) => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)

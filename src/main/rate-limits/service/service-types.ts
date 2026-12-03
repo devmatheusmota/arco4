@@ -1,4 +1,5 @@
 import type {
+  ClaudeProjectAccountUsage,
   ProviderRateLimits,
   UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -28,6 +29,20 @@ export type KimiHomeResolver = () => Promise<KimiHomeResolution>
 export type ClaudeAuthPreparationResolver = (
   target?: ClaudeAccountSelectionTarget
 ) => Promise<ClaudeRuntimeAuthPreparation>
+
+/** Arco's per-project Claude accounts: read on the full-cycle cadence, outside the provider queue. */
+export type ClaudeProjectAccountUsageSource = {
+  /** Reads the accounts whose floor allows it; keepLastReading is the service's stale policy. */
+  refresh(options: {
+    force: boolean
+    keepLastReading: (
+      fresh: ProviderRateLimits,
+      previous: ProviderRateLimits | null
+    ) => ProviderRateLimits
+  }): Promise<void>
+  snapshot(): ClaudeProjectAccountUsage[]
+  onChange(listener: () => void): () => void
+}
 
 export type OpenCodeGoRateLimitConfig = {
   sessionCookie: string

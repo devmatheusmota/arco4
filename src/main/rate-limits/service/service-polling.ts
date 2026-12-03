@@ -228,6 +228,8 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     if (!this.shouldBackgroundPoll()) {
       return
     }
+    // Its own floor decides; a full plan below asks again and finds it already reading.
+    this.refreshClaudeProjectAccountUsage(false)
     const plan = this.getActiveWindowRefreshPlan(Date.now())
     await this.runActiveWindowRefreshPlan(plan)
   }

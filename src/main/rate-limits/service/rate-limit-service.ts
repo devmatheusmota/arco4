@@ -19,7 +19,8 @@ import {
   type MuseUsageEnabledResolver,
   type ProviderUsagePolicyResolver,
   type ZcodePlanRateLimitConfig,
-  type InactiveCodexAccountInfo
+  type InactiveCodexAccountInfo,
+  type ClaudeProjectAccountUsageSource
 } from './service-types'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import {
@@ -188,6 +189,22 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.inactiveClaudeAccountsGeneration += 1
   }
 
+  /** Desktop only (Arco): the per-project Claude accounts; their readings reach every state push. */
+  setClaudeProjectAccountUsageSource(source: ClaudeProjectAccountUsageSource): void {
+    this.claudeProjectAccountUsage = source
+    source.onChange(() => this.pushToRenderer())
+    // A source installed after the startup cycle still gets its first reading while watched.
+    this.claudeProjectAccountsChanged()
+  }
+
+  /** The account list changed: publish it, and read a new account while someone watches. */
+  claudeProjectAccountsChanged(): void {
+    this.pushToRenderer()
+    if (this.shouldBackgroundPoll()) {
+      this.refreshClaudeProjectAccountUsage(false)
+    }
+  }
+
   setInactiveCodexAccountsResolver(resolver: () => InactiveCodexAccountInfo[]): void {
     this.inactiveCodexAccountsResolver = resolver
     this.inactiveCodexAccountsGeneration += 1
@@ -304,6 +321,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
         this.inactiveCodexCache,
         this.inactiveCodexFetching
       ),
+      claudeProjectAccounts: this.claudeProjectAccountUsage?.snapshot() ?? [],
       antigravityAccounts: []
     }
   }

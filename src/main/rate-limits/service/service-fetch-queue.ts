@@ -4,7 +4,22 @@ import { MIN_REFETCH_MS } from './service-types'
 type FetchCycle = (signal: AbortSignal) => Promise<void>
 
 export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplicitProviderCycles {
+  /** Arco's per-project Claude accounts; never awaited, so a slow probe cannot hold the queue. */
+  protected refreshClaudeProjectAccountUsage(force: boolean): void {
+    const source = this.claudeProjectAccountUsage
+    if (!source || !this.isClaudeOAuthUsageEnabled() || !this.isProviderUsageEnabled('claude')) {
+      return
+    }
+    void source
+      .refresh({
+        force,
+        keepLastReading: (fresh, previous) => this.applyStalePolicy(fresh, previous)
+      })
+      .catch(() => {})
+  }
+
   protected async fetchAll(options?: { force?: boolean }): Promise<void> {
+    this.refreshClaudeProjectAccountUsage(options?.force ?? false)
     // Antigravity runs on its own lane so slow `agy` CLI probes never serialize other providers.
     if (options?.force || !this.isFetching || !this.antigravityFetchStartedRecently()) {
       void this.fetchAntigravityOnly({ force: options?.force ?? false }).catch(() => {})
