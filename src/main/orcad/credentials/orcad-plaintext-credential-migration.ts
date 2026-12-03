@@ -26,6 +26,7 @@ import { miniMaxApiKeyEnvelopeFile } from '../../minimax/minimax-api-key-store'
 import { openCodeGoApiKeyEnvelopeFile } from '../../opencode/accounts/opencode-go-api-key-store'
 import { composioKeyEnvelopeFile } from '../../composio/composio-key-store'
 import { openAiCompatibleSpeechProviderEnvelopeFile } from '../../speech/openai-compatible-speech-provider-store'
+import { APP_HOME_DIRECTORY_NAME } from '../../../shared/app-lifecycle/identity/app-home-directory'
 
 type PlaintextCredentialTarget = {
   path: string
@@ -48,7 +49,7 @@ function encFilesIn(dir: string): string[] {
 
 /** Keep credentials outside disposable ORCA_USER_DATA roots. */
 export function orcadCredentialRoot(): string {
-  return join(homedir(), '.orca')
+  return join(homedir(), APP_HOME_DIRECTORY_NAME)
 }
 
 function listPlaintextCredentialTargets(): PlaintextCredentialTarget[] {

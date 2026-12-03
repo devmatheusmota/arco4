@@ -4,8 +4,8 @@
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync, rmSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { appHomePath } from '../app-home/app-home-path'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import { announceBotToolCredentialsEnded } from './bot-tool-credential-ended'
 import {
@@ -50,8 +50,7 @@ export function useBotToolCredentialsRoot(root: string | null): void {
   rootOverride = root
 }
 
-const credentialsRoot = (): string =>
-  rootOverride ?? join(homedir(), '.orca', 'bot-tool-credentials')
+const credentialsRoot = (): string => rootOverride ?? appHomePath('bot-tool-credentials')
 
 export const botToolCredentialsPath = (folder: string): string =>
   join(

@@ -6,7 +6,11 @@ import {
   ORCA_SCRUB_SAFE_PANE_ENV
 } from '../../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 
+/** Codex's frozen hook command runs `$ORCA_AGENT_HOOK_ROOT/agent-hooks/codex-hook.sh` when set, else `~/.orca`'s. */
+export const AGENT_HOOK_ROOT_ENV = 'ORCA_AGENT_HOOK_ROOT'
+
 export const AGENT_HOOK_RUNTIME_ENV_KEYS = [
+  AGENT_HOOK_ROOT_ENV,
   'ORCA_AGENT_HOOK_PORT',
   'ORCA_AGENT_HOOK_TOKEN',
   'ORCA_AGENT_HOOK_ENV',

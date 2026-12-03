@@ -37,5 +37,5 @@ export type ArcoBoardOpenFrontRequest = {
 }
 
 export type ArcoBoardOpenFrontResult =
-  | { ok: true; paneKey: string; worktreeId: string; todo: TodoItem | null }
+  | { ok: true; paneKey: string; todo: TodoItem | null }
   | { ok: false; message: string }

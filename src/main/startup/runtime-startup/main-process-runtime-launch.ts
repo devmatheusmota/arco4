@@ -197,6 +197,14 @@ export async function initializeMainProcessRuntimeLaunch(
   state.serveOptions = serveOptions
   installCloudSessionShutdownFlush()
   const runtimeRpc = installRuntimeRpc(runtime, serveOptions)
+  if (!serveOptions) {
+    // Before any terminal spawns: panes read its endpoint and CLI launcher at spawn.
+    const { startArco } = await import('../../arco/arco-startup')
+    await startArco({
+      composerHold: (ptyId) => runtime.readComposerDraftHold(ptyId),
+      orcaRepos: runtime
+    })
+  }
   installMainProcessConnectorCloud(serveOptions !== null)
   const shellPathReady = shellPathHydration ? shellPathHydration.whenReady() : Promise.resolve()
   // Publish the same shell-PATH generation to renderer Git and terminal startup barriers.

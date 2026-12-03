@@ -25,9 +25,10 @@ import {
   writeJsonDocument,
   type JsonObject
 } from './keybinding-file-parser'
+import { APP_HOME_DIRECTORY_NAME } from '../../shared/app-lifecycle/identity/app-home-directory'
 
 export function getUserKeybindingsPath(homePath: string): string {
-  return join(homePath, '.orca', 'keybindings.json')
+  return join(homePath, APP_HOME_DIRECTORY_NAME, 'keybindings.json')
 }
 
 export type KeybindingReadOptions = {

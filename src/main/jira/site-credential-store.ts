@@ -10,6 +10,7 @@ import { createIntegrationStateFileCache } from '../credentials/integration-stat
 import { isJiraGatewayBaseUrl } from './gateway-base-url'
 import { resolveJiraAuthType } from './site-identity'
 import { createIntegrationTokenFileCache } from '../credentials/integration-token-file-cache'
+import { APP_HOME_DIRECTORY_NAME } from '../../shared/app-lifecycle/identity/app-home-directory'
 
 export type JiraSiteFile = {
   version: 1
@@ -29,7 +30,7 @@ export async function getCredentialError(siteId: string): Promise<string | undef
 }
 
 function getOrcaDir(): string {
-  return join(homedir(), '.orca')
+  return join(homedir(), APP_HOME_DIRECTORY_NAME)
 }
 
 function getSiteFilePath(): string {

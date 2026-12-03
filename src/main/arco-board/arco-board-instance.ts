@@ -1,24 +1,40 @@
-// The one board of this process: started once at startup, read by every consumer.
-import { startArcoBoard, type ArcoBoard } from './arco-board'
+// The one board main holds, shared by the arco listener (P1) and the board UI (P3): init at
+// startup, read anywhere, close on quit.
+import type { ArcoBoard } from './arco-board'
 
 let board: ArcoBoard | null = null
-let starting: Promise<ArcoBoard> | null = null
+let opening: Promise<ArcoBoard> | null = null
 
-/** Idempotent: every caller gets the same start; a failed start is retried by the next call. */
+/** Opens the board under userData once; every later call gets the same board. */
 export function initArcoBoard(userDataDir: string): Promise<ArcoBoard> {
-  starting ??= startArcoBoard({ userDataDir }).then(
-    (started) => {
-      board = started
-      return started
-    },
-    (error: unknown) => {
-      starting = null
+  opening ??= import('./arco-board')
+    .then(({ startArcoBoard }) => startArcoBoard({ userDataDir }))
+    .then((opened) => {
+      board = opened
+      return opened
+    })
+    .catch((error: unknown) => {
+      opening = null
       throw error
-    }
-  )
-  return starting
+    })
+  return opening
 }
 
 export function getArcoBoard(): ArcoBoard | null {
   return board
+}
+
+/** On quit: the board's journal, history and export writes land before the process goes. */
+export async function closeArcoBoard(): Promise<void> {
+  const pending = opening
+  board = null
+  opening = null
+  if (!pending) {
+    return
+  }
+  try {
+    await (await pending).close()
+  } catch (error) {
+    console.error('[arco-board] closing the board failed', error)
+  }
 }

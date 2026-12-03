@@ -7,5 +7,5 @@ export const CLAUDE_HOOK_PLUGIN_NAME = 'orca-status-hooks'
 const ORCA_ENCODED_HOOK_LEAD =
   'JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsA'
 
-/** Matches any Orca-managed hook command in a settings file: script paths with either separator (JSON-escaped), the native .exe, encoded PowerShell. */
-export const CLAUDE_MANAGED_HOOK_COMMAND_PATTERN = String.raw`\.orca.{1,2}agent-hooks|orca-agent-hook\.exe|-EncodedCommand ${ORCA_ENCODED_HOOK_LEAD}`
+/** Matches any Orca-managed hook command in a settings file (ours in `.arco4`, Orca's or Arco 3's in `.orca`): script paths with either separator (JSON-escaped), the native .exe, encoded PowerShell. ERE-safe for grep -E. */
+export const CLAUDE_MANAGED_HOOK_COMMAND_PATTERN = String.raw`\.(orca|arco4).{1,2}agent-hooks|orca-agent-hook\.exe|-EncodedCommand ${ORCA_ENCODED_HOOK_LEAD}`

@@ -2,11 +2,12 @@ import { credentialFileExists } from '../../credentials/credential-file-io'
 import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { APP_HOME_DIRECTORY_NAME } from '../../../shared/app-lifecycle/identity/app-home-directory'
 
 export const LEGACY_WORKSPACE_ID = 'legacy'
 
 function getOrcaDir(): string {
-  return join(homedir(), '.orca')
+  return join(homedir(), APP_HOME_DIRECTORY_NAME)
 }
 
 function getLegacyTokenPath(): string {

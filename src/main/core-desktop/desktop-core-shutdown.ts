@@ -22,7 +22,7 @@ import { ConnectorTurnEvents } from '../connector-cloud/connector-turn-events'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { getWorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
 import { shutdownWatchersOnce } from '../startup/quit/filesystem-watcher-quit-shutdown'
-import { getArcoBoard } from '../arco-board/arco-board-instance'
+import { closeArcoBoard } from '../arco-board/arco-board-instance'
 
 // Config deletion is best effort, not durable state.
 const GROK_HOOK_CLEANUP_DEADLINE_MS = 2_000
@@ -166,8 +166,6 @@ export function beginDesktopCoreShutdown(
         )
       : Promise.resolve()
   const statsFlush = core.stats?.flushAsync() ?? Promise.resolve()
-  // Journal, history and the projects.json export land on close.
-  const arcoBoardClose = getArcoBoard()?.close() ?? Promise.resolve()
   // The connector was fenced at before-quit; its last turn ends and memory history rows land now.
   const connectorTurnEndsFlush = ConnectorTurnEvents.settled()
   const botMemoryHistoryFlush = runtime?.bots.memory.historySettled() ?? Promise.resolve()
@@ -265,10 +263,10 @@ export function beginDesktopCoreShutdown(
     { name: 'usage-cache', promise: usageCacheFlush },
     { name: 'notification-dismissals', promise: notificationDismissalClose },
     { name: 'stats', promise: statsFlush },
-    { name: 'arco-board', promise: arcoBoardClose },
     { name: 'connector-turn-ends', promise: connectorTurnEndsFlush },
     { name: 'bot-memory-history', promise: botMemoryHistoryFlush },
     { name: 'bot-slack-icon-records', promise: botSlackIconRecordsFlush },
+    { name: 'arco-board', promise: closeArcoBoard() },
     { name: 'state', promise: storeFlush }
   ]
 }

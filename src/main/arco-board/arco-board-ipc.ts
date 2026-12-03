@@ -13,7 +13,6 @@ import {
   type ArcoBoardSnapshot
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
-import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { ArcoBoard } from './arco-board'
 import { initArcoBoard } from './arco-board-instance'
 import { openFrontFromTask } from './arco-board-open-front'
@@ -36,7 +35,7 @@ function pingWindows(change: ArcoBoardChange): void {
 }
 
 /** Runs with the core handlers at startup; it also starts the board, without waiting for it. */
-export function registerArcoBoardHandlers(runtime: OrcaRuntimeService): void {
+export function registerArcoBoardHandlers(): void {
   let revision = 0
   let pending: ReturnType<typeof setTimeout> | null = null
   const ready = (): Promise<ArcoBoard> => initArcoBoard(getAppEnvironment().getPath('userData'))
@@ -84,7 +83,7 @@ export function registerArcoBoardHandlers(runtime: OrcaRuntimeService): void {
       if (!parsed) {
         return { ok: false, message: 'Pedido de frente inválido.' }
       }
-      return openFrontFromTask(await ready(), runtime, parsed)
+      return openFrontFromTask(await ready(), parsed)
     }
   )
 }

@@ -12,7 +12,6 @@ import { revealTerminalPane } from '@/lib/workspace/activation/reveal-terminal-p
 import { useAppStore } from '@/store/index'
 import type { ArcoBoardOpenFrontRequest } from '../../../../shared/arco-board/arco-board-ipc-types'
 import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
-import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { TodoKind } from '../../../../shared/arco-board/task-types'
 import {
   buildArcoBoardRows,
@@ -137,23 +136,18 @@ export default function ArcoBoardPage(): React.JSX.Element {
       return result.message
     }
     reload()
-    const pane = parsePaneKey(result.paneKey)
     toast.success(t('arcoBoard.frontOpened', 'Front open'), {
       description: result.todo?.title,
-      ...(pane
-        ? {
-            action: {
-              label: t('arcoBoard.focusSession', 'Go to session'),
-              onClick: () =>
-                revealTerminalPane({
-                  worktreeId: result.worktreeId,
-                  tabId: pane.tabId,
-                  leafId: pane.leafId,
-                  executionHostId: null
-                })
-            }
+      action: {
+        label: t('arcoBoard.focusSession', 'Go to session'),
+        // Read at click time: the new tab reaches the store after the toast.
+        onClick: () => {
+          const target = arcoSessionTarget(useAppStore.getState().tabsByWorktree, result.paneKey)
+          if (target) {
+            revealTerminalPane(target)
           }
-        : {})
+        }
+      }
     })
     return null
   }

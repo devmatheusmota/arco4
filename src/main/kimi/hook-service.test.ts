@@ -44,6 +44,7 @@ describe('Kimi hook install beside an inline hooks array', () => {
     expect((await kimiHookService.installRemote(localDiskSftp(), home)).state).toBe('error')
     expect(readFileSync(configPath, 'utf-8')).toBe(inline)
     expect(existsSync(join(home, '.orca'))).toBe(false)
+    expect(existsSync(join(home, '.arco4'))).toBe(false)
   })
 
   it('drops the block an older install appended, locally and remotely', async () => {

@@ -6,6 +6,7 @@ import {
 import { applyScrubSafeAgentEnvAliases } from '../../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 import { isTerminalLeafId, makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { isValidTerminalTabId } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-id'
+import { stampArcoPaneEnv } from '../../../arco/panes/arco-pane-env'
 
 export type PtySpawnPane = {
   paneKey: string
@@ -44,6 +45,7 @@ export function stampPtySpawnPaneEnv(
     return
   }
   const { pane } = args
+  stampArcoPaneEnv(env, pane?.paneKey ?? null)
   if (!pane) {
     // Shell/hook identity must name this spawn's own pane, never an unproved renderer key.
     delete env.ORCA_PANE_KEY
