@@ -6,6 +6,7 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/i
 import { cn } from '@/lib/class-names'
 import { TabBarQuickCommandsButton } from '../../tab-bar/quick-commands/TabBarQuickCommandsButton'
 import { TabGroupPaneActionsMenu } from './TabGroupPaneActionsMenu'
+import { FrontReferencePill } from '../../arco-board/FrontReferencePill'
 
 const QUICK_COMMANDS_SLOT_CLASS =
   'contents @max-[163px]/tab-strip:invisible @max-[163px]/tab-strip:absolute @max-[163px]/tab-strip:end-0 @max-[163px]/tab-strip:top-0 @max-[163px]/tab-strip:block group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:invisible group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:absolute group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:end-0 group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:top-0 group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:block'
@@ -19,6 +20,8 @@ type TabGroupStripActionsProps = {
   isFocused: boolean
   hasSplitGroups: boolean
   onCloseGroup?: () => void
+  /** The reference of the front this strip shows; none for a strip that names no front. */
+  frontReference?: string | null
 }
 
 export function TabGroupStripActions({
@@ -26,7 +29,8 @@ export function TabGroupStripActions({
   groupId,
   isFocused,
   hasSplitGroups,
-  onCloseGroup
+  onCloseGroup,
+  frontReference
 }: TabGroupStripActionsProps): React.JSX.Element {
   const quickCommandsSlotRef = useRef<HTMLDivElement>(null)
   const [paneActionsOpen, setPaneActionsOpen] = useState(false)
@@ -44,6 +48,12 @@ export function TabGroupStripActions({
       )}
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >
+      {frontReference ? (
+        // Why: the first to drop, before it squeezes the tabs or the actions below their floor.
+        <div className="flex shrink-0 items-center pr-1 @max-[360px]/tab-strip:hidden">
+          <FrontReferencePill key={frontReference} reference={frontReference} />
+        </div>
+      ) : null}
       {/* Why: drop an action whole once it cannot fit beside the tab floor. */}
       <div ref={quickCommandsSlotRef} className={QUICK_COMMANDS_SLOT_CLASS}>
         <TabBarQuickCommandsButton

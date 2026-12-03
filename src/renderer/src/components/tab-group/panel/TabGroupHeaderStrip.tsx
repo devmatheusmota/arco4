@@ -14,6 +14,7 @@ import type { ClientHostedBrowserRow } from '../../../../../shared/browser/clien
 import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { resolveClientHostedBrowserRowStripGroupId } from '../../tab-bar/browser-tabs/client-hosted-browser-row-strip-placement'
 import { holdTabStripPointerGestureUntilRelease } from '../../tab-bar/strip/tab-strip-pointer-gesture'
+import { useFrontReference } from '../../arco-board/use-front-reference'
 
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_CLIENT_HOSTED_ROWS: readonly ClientHostedBrowserRow[] = []
@@ -62,6 +63,12 @@ export function TabGroupHeaderStrip({
   const clientHostedRows = ownsClientHostedRows
     ? worktreeClientHostedRows
     : EMPTY_CLIENT_HOSTED_ROWS
+  // The first strip is the one that also owns a worktree's single reference.
+  const frontRef = useFrontReference(
+    worktreeId,
+    activeTab?.contentType === 'terminal' ? activeTab.entityId : null,
+    ownsClientHostedRows
+  )
 
   const holdTabStripPointerGesture = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const targetWindow = event.currentTarget.ownerDocument.defaultView
@@ -214,6 +221,7 @@ export function TabGroupHeaderStrip({
             isFocused={isFocused}
             hasSplitGroups={hasSplitGroups}
             onCloseGroup={commands.closeGroup}
+            frontReference={frontRef}
           />
         </div>
         {/* Why: this no-drag spacer keeps right-sidebar controls clickable. */}

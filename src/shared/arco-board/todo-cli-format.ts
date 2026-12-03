@@ -197,7 +197,9 @@ export const TODO_CLI_USAGE = `  orca todo list [--json] [--kind <tipo>] [--stat
       --ado <url|id>          liga a um work item ou PR do Azure DevOps
       --clear-ado             remove a ligacao com o Azure DevOps
       --session <frente|current>  amarra a tarefa a uma frente (id, nome ou branch
-                              da worktree); current e a deste terminal
+                              da worktree, ou os 8 primeiros caracteres do id
+                              da aba numa pasta de projeto, como a referencia
+                              da frente no app copia); current e a deste terminal
       --clear-session         solta a tarefa da frente
       --force                 troca a frente mesmo com outra ja amarrada
 

@@ -1,5 +1,6 @@
 // A front is an Orca worktree. The board reads them through the runtime before a route runs, so
 // `--session current`, a live holder and the project a front belongs to answer synchronously.
+import { TAB_REFERENCE_LENGTH, tabMatchesReference } from '../../shared/arco-board/front-reference'
 import type { BoardProject, TodoSessionOwner } from '../../shared/arco-board/task-types'
 import type { RuntimeWorktreeRecord } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 import { projectOwningCwd, sameCwd } from './board-project-resolution'
@@ -12,6 +13,15 @@ export type BoardFront = Pick<
 > &
   Partial<Pick<RuntimeWorktreeRecord, 'linkedAzureDevOpsPR'>>
 
+/** A live terminal as `terminal.list` reports it; a tab with split panes has one per pane. */
+export type FrontTerminal = {
+  handle: string
+  worktreeId: string
+  tabId?: string
+  title: string | null
+  paneTitle?: string
+}
+
 const FRONT_LIST_LIMIT = 2000
 
 export async function readBoardFronts(
@@ -21,6 +31,15 @@ export async function readBoardFronts(
     limit: FRONT_LIST_LIMIT
   })
   return answer.worktrees ?? []
+}
+
+export async function readFrontTerminals(
+  call: OrcaRuntimeCall = orcaRuntimeCall
+): Promise<FrontTerminal[]> {
+  const answer = await call<{ terminals?: FrontTerminal[] }>('terminal.list', {
+    includePreview: false
+  })
+  return answer.terminals ?? []
 }
 
 /** The board project of a front: mapped to its repo, else at its repo's root, else owning its path. */
@@ -89,21 +108,56 @@ export function findFront(
   return { error: `Nenhuma frente "${raw}". Veja as frentes com orca worktree list.` }
 }
 
+/** The front of the tab a reference names (see front-reference.ts); null when no tab matches. */
+export function findFrontByTab(
+  fronts: readonly BoardFront[],
+  terminals: readonly FrontTerminal[],
+  ref: string
+): { front: BoardFront } | { error: string } | null {
+  const ids = new Set(
+    terminals.filter((row) => tabMatchesReference(row.tabId, ref)).map((row) => row.worktreeId)
+  )
+  if (ids.size === 0) {
+    return null
+  }
+  if (ids.size > 1) {
+    return {
+      error: `"${ref}" é o começo do id de abas em ${ids.size} frentes; passe o id inteiro.`
+    }
+  }
+  const [id] = ids
+  const front = fronts.find((item) => item.id === id)
+  return front ? { front } : { error: `A aba "${ref}" não está numa frente aberta.` }
+}
+
 function isCurrentWord(ref: string): boolean {
   const word = ref.trim().toLowerCase()
   return word === '' || word === 'current' || word === 'atual'
 }
 
+/** Whether `--session <ref>` can only be a tab: long enough for its id and no worktree's name. */
+export function sessionRefNeedsTerminals(fronts: readonly BoardFront[], ref: unknown): boolean {
+  return (
+    typeof ref === 'string' &&
+    !isCurrentWord(ref) &&
+    ref.trim().length >= TAB_REFERENCE_LENGTH &&
+    'error' in findFront(fronts, ref)
+  )
+}
+
+/** `terminals` lets `--session` name a tab on a project's own folder; read only when asked for. */
 export function makeFrontDirectory(
   projects: () => readonly BoardProject[],
-  fronts: readonly BoardFront[]
+  fronts: readonly BoardFront[],
+  terminals: readonly FrontTerminal[] = []
 ): BoardSessionDirectory {
   const open = fronts.filter((front) => !front.isArchived)
   const byId = (id: string): BoardFront | undefined => open.find((front) => front.id === id)
   return {
     resolveOwner(ref, scope) {
       if (!isCurrentWord(ref)) {
-        const found = findFront(open, ref)
+        const named = findFront(open, ref)
+        const found = 'front' in named ? named : (findFrontByTab(open, terminals, ref) ?? named)
         return 'error' in found ? found : { owner: frontOwner(projects(), fronts, found.front) }
       }
       const caller = scope.callerSessionId?.trim()

@@ -31,7 +31,7 @@ export const TODO_COMMAND_SPECS: CommandSpec[] = [
       'Without <front>, closes the front this terminal runs in. The app answers first and closes it right after, so the command works from inside the front it closes.',
       'A front with its own worktree: its panes close and the worktree is removed (the branch stays). Uncommitted changes refuse the close unless --force, which discards them.',
       "A front without a worktree is a tab on the project's folder: only that tab closes.",
-      '<front> is a worktree id, display name, branch or folder from `orca worktree list`, or the title or handle of a tab from `orca terminal list`.',
+      '<front> is a worktree id, display name, branch or folder from `orca worktree list`, or the title, handle or tab id of a tab from `orca terminal list`; the first 8 characters of the tab id, which the front reference in the app copies, are enough.',
       '`orca worktree rm` keeps refusing to stop the terminal running it; this command is the way to close a front from inside it.'
     ],
     examples: ['orca front close', 'orca front close refinamento-25458', 'orca front close --force']

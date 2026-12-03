@@ -3,20 +3,20 @@
 // asked (which the close stops) has its answer before it goes. Orca's own `worktree rm` still
 // refuses to stop the terminal running it: this is the one path that may.
 import { frontLabel } from '../../shared/arco-board/front-label'
-import { findFront, readBoardFronts, type BoardFront } from './board-fronts'
+import { tabMatchesReference } from '../../shared/arco-board/front-reference'
+import {
+  findFront,
+  readBoardFronts,
+  readFrontTerminals,
+  type BoardFront,
+  type FrontTerminal
+} from './board-fronts'
 import type { BoardCaller } from './board-route-runner'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 export type FrontCloseResult =
   | { ok: true; message: string; data: { kind: 'worktree' | 'tab'; front: string; path: string } }
   | { ok: false; message: string }
-
-type TerminalRow = {
-  handle: string
-  worktreeId: string
-  title: string | null
-  paneTitle?: string
-}
 
 type Target =
   | { kind: 'worktree'; front: BoardFront }
@@ -32,7 +32,7 @@ async function callerTab(
   paneKey: string,
   call: OrcaRuntimeCall
 ): Promise<Target | string> {
-  const resolved = await call<{ terminal: Partial<TerminalRow> }>('terminal.resolvePane', {
+  const resolved = await call<{ terminal: Partial<FrontTerminal> }>('terminal.resolvePane', {
     paneKey,
     worktreeId: front.id
   }).catch(() => null)
@@ -43,22 +43,23 @@ async function callerTab(
   return { kind: 'tab', front, terminal: handle, label: resolved.terminal.title ?? front.path }
 }
 
-/** A tab on a project's own folder, by its handle or its (unique) title. */
+/** A tab on a project's own folder, by its handle, its tab id (or the start the app copies) or its (unique) title. */
 async function namedTab(
   fronts: readonly BoardFront[],
   ref: string,
   call: OrcaRuntimeCall
 ): Promise<Target | string> {
-  const { terminals } = await call<{ terminals: TerminalRow[] }>('terminal.list', {
-    includePreview: false
-  })
+  const terminals = await readFrontTerminals(call)
   const wanted = ref.trim().toLowerCase()
-  const matches = terminals.filter(
+  const rows = terminals.filter(
     (row) =>
       row.handle === ref.trim() ||
+      tabMatchesReference(row.tabId, ref) ||
       row.title?.trim().toLowerCase() === wanted ||
       row.paneTitle?.trim().toLowerCase() === wanted
   )
+  // The panes of one split tab are one front.
+  const matches = [...new Map(rows.map((row) => [row.tabId ?? row.handle, row])).values()]
   if (matches.length > 1) {
     return `"${ref}" é o nome de ${matches.length} abas; passe o id da frente (orca worktree list) ou o handle da aba (orca terminal list).`
   }

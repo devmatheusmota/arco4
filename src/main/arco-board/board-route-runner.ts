@@ -7,7 +7,13 @@ import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { getAzureDevOpsRepoRef } from '../azure-devops/repository-ref'
 import type { ArcoBoard } from './arco-board'
 import { initArcoBoard } from './arco-board-instance'
-import { makeFrontDirectory, readBoardFronts, type BoardFront } from './board-fronts'
+import {
+  makeFrontDirectory,
+  readBoardFronts,
+  readFrontTerminals,
+  sessionRefNeedsTerminals,
+  type BoardFront
+} from './board-fronts'
 import type { BoardRouteName } from './board-routes'
 import { detachedSessionDirectory } from './board-session-directory'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
@@ -34,8 +40,14 @@ export async function runBoardRoute(
     console.warn('[arco-board] could not read the fronts; routes see none', error)
     return null
   })
+  const terminals =
+    fronts && sessionRefNeedsTerminals(fronts, params.session)
+      ? await readFrontTerminals(call).catch(() => [])
+      : []
   board.setSessionDirectory(
-    fronts ? makeFrontDirectory(() => board.store.projects, fronts) : detachedSessionDirectory
+    fronts
+      ? makeFrontDirectory(() => board.store.projects, fronts, terminals)
+      : detachedSessionDirectory
   )
   const answer = board.routes[name](params, {
     callerSessionId: caller.worktreeId?.trim() || null,

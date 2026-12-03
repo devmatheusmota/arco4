@@ -16,8 +16,10 @@ export type SessionScope = {
 
 export type BoardSessionDirectory = {
   /**
-   * `--session <ref>`: a worktree id, display name, branch or folder; `current`/`atual` is the
-   * caller. A caller id with no open front resolves to an orphan owner `{id, cwd?, linkedAt}`.
+   * `--session <ref>`: a worktree id, display name, branch or folder, or the tab id (or its first
+   * 8 characters) of a tab on a project's own folder, which names that folder's front;
+   * `current`/`atual` is the caller. A caller id with no open front resolves to an orphan owner
+   * `{id, cwd?, linkedAt}`.
    */
   resolveOwner(ref: string, scope: SessionScope): SessionOwnerMatch
   /** Whether a front with this id is open now: only a live holder blocks a takeover. */

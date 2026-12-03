@@ -41,6 +41,9 @@ const badgeVariants = cva(
         /** A skill, file or bot sitting inline in the chat message box, ringed while selected. */
         promptPill:
           'max-w-full border-border bg-secondary px-1.5 py-0 align-baseline text-muted-foreground data-[selected=true]:ring-1 data-[selected=true]:ring-ring data-[muted=true]:border-dashed data-[muted=true]:opacity-70',
+        /** A front's literal reference beside its tabs, a button that copies it. */
+        frontReference:
+          'h-5 max-w-48 border-border px-1.5 py-0 font-mono text-2xs font-normal text-muted-foreground data-[copied=true]:text-foreground [button&]:cursor-pointer [button&]:hover:bg-accent [button&]:hover:text-accent-foreground',
         /** Something listed but not offered yet, such as a coming-soon connector. */
         comingSoon: 'border-border font-normal text-muted-foreground',
         /** Who sent a chat message from another app, over its bubble; a button when it opens. */

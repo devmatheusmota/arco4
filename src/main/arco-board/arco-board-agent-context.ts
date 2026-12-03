@@ -1,6 +1,7 @@
 // What a claude started here is told about Arco 4: nothing in a repository hints at the board or
-// at `orca todo`, and without it the agent works on a task it cannot move. One line, appended to
-// claude's own system prompt, since it costs context in every session.
+// at `orca todo`, and without it the agent works on a task it cannot move, or cannot find a front
+// the user names. A few lines, appended to claude's own system prompt, since it costs context in
+// every session.
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type { AgentStartupShell } from '../../shared/agent-launch/startup/tui-agent-startup-shell'
 import { SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV } from '../../shared/agent-launch/startup/setup-agent-sequencing'
@@ -10,7 +11,8 @@ export const ARCO_BOARD_AGENT_CONTEXT = [
   'This session runs inside Arco 4. Its one command line is `orca`; there is no `arco` command and no arco MCP server here.',
   'A front is an Orca worktree: open one for a task with `orca worktree create --name <name> --agent claude --prompt <text> --todo <ref>`, reach another agent with `orca agent send|read|wait`, and close a front, this one included, with `orca front close`.',
   "Keep the task board honest. Every task has a kind (review, pr, task, refinement, release, investigation, general) with stages of its own, listed by `orca todo show <ref>`: move it to the stage the work is in with `orca todo status <ref> <status>`. in-progress and review mean that kind's start and hand-back.",
-  '`orca todo current` is the task of this front and `orca todo link <ref>` ties one to it; `orca todo --help` lists the rest (list, add, edit, delete, project list|add). Do not edit the task board any other way.'
+  '`orca todo current` is the task of this front and `orca todo link <ref>` ties one to it; `orca todo --help` lists the rest (list, add, edit, delete, project list|add). Do not edit the task board any other way.',
+  'When the user names another front (a worktree name such as refinamento-25862, or 8 hex characters: the start of the tabId of a tab on a project folder), find its terminal handle with `orca terminal list --worktree name:<front> --json` or, for a tab, in `orca terminal list --json`; read it with `orca terminal read --terminal <handle> --screen` and message it with `orca orchestration send --to <handle> --subject <text> --body <text>`, never by typing into its input.'
 ].join(' ')
 
 // Set once the board's services start: only the Arco 4 app has a board to point agents at.
