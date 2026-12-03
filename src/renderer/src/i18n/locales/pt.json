@@ -32067,5 +32067,28 @@
       "turnOff": "Desativar uso",
       "turnOnAction": "Ativar…"
     }
+  },
+  "claudeProjectAccounts": {
+    "menu": {
+      "switched": "Novos terminais em {{project}} usam a conta do Claude {{account}}.",
+      "switchedDefault": "Novos terminais em {{project}} usam o login padrão do Claude.",
+      "title": "Conta do Claude",
+      "default": "Padrão"
+    },
+    "settings": {
+      "title": "Contas do Claude por projeto",
+      "description": "Os terminais de um projeto começam com o token da conta dele em CLAUDE_CODE_OAUTH_TOKEN; configurações, skills e hooks em ~/.claude continuam compartilhados. Escolha a conta no menu do projeto na barra lateral. Projeto sem conta usa o login padrão.",
+      "removeConfirm": "Remover {{name}}?",
+      "removeConfirmDetail": "O token salvo é apagado, e os novos terminais dos projetos dela usam o login padrão.",
+      "cancel": "Cancelar",
+      "remove": "Remover",
+      "projectCount": "Projetos que usam: {{count}}",
+      "addTitle": "Adicionar conta",
+      "nameLabel": "Nome da conta",
+      "namePlaceholder": "Nome, ex.: Trabalho",
+      "tokenPlaceholder": "Token OAuth",
+      "add": "Adicionar",
+      "tokenHelp": "Rode claude setup-token logado na outra assinatura e cole o token que ele imprime. Ele fica na pasta de dados do Arco 4 neste computador."
+    }
   }
 }

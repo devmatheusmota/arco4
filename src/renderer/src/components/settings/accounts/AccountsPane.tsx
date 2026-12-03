@@ -60,6 +60,7 @@ import { createAccountsPaneRunners } from './accounts-pane-account-actions'
 import { renderAccountsLocationSection } from './scope/accounts-pane-location-section'
 import { isSystemDefaultActive } from './scope/system-default-lanes'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
+import { ClaudeProjectAccountsSection } from '@/components/claude-project-accounts/ClaudeProjectAccountsSection'
 import { renderCodexAccountsSection } from './codex/accounts-pane-codex-section'
 import { renderOpenCodeAccountsSection } from './providers/accounts-pane-opencode-section'
 import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
@@ -365,6 +366,7 @@ export function AccountsPane({
       ? renderAccountsLocationSection(model, t)
       : null,
     claudeSectionShown ? renderClaudeAccountsSection(model, t, intlLocale) : null,
+    <ClaudeProjectAccountsSection key="claude-project-accounts" remote={isRemoteAccountScope} />,
     codexSectionShown ? renderCodexAccountsSection(model, t, intlLocale) : null,
     matchesSettingsSearch(searchQuery, getAccountsAntigravitySearchEntries()) ? (
       <AntigravityAccountsSection

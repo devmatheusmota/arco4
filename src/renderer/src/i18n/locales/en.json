@@ -31952,5 +31952,28 @@
       "turnOff": "Turn off usage",
       "turnOnAction": "Turn on…"
     }
+  },
+  "claudeProjectAccounts": {
+    "menu": {
+      "switched": "New terminals in {{project}} use the {{account}} Claude account.",
+      "switchedDefault": "New terminals in {{project}} use the default Claude login.",
+      "title": "Claude account",
+      "default": "Default"
+    },
+    "settings": {
+      "title": "Claude accounts per project",
+      "description": "A project's terminals start with its account's token in CLAUDE_CODE_OAUTH_TOKEN; settings, skills and hooks in ~/.claude stay shared. Choose the account in the project's menu in the sidebar. Projects without one use the default login.",
+      "removeConfirm": "Remove {{name}}?",
+      "removeConfirmDetail": "Its saved token is deleted, and new terminals in its projects use the default login.",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "projectCount": "Projects using it: {{count}}",
+      "addTitle": "Add account",
+      "nameLabel": "Account name",
+      "namePlaceholder": "Name, e.g. Work",
+      "tokenPlaceholder": "OAuth token",
+      "add": "Add",
+      "tokenHelp": "Run claude setup-token signed in to the other subscription and paste the token it prints. It stays in this computer's Arco 4 data folder."
+    }
   }
 }
