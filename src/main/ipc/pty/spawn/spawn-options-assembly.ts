@@ -18,6 +18,7 @@ import { shouldSeedPreAttachPtySize } from '../delivery/attached-pty-size'
 import { applyTerminalImageEnvironment } from './terminal-image-environment'
 import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/terminal-mcp-launch'
 import { withSpawnTerminalMcpServers } from '../../../mcp-servers/terminal/terminal-mcp-spawn-step'
+import { withArcoTerminalMcp } from '../../../arco/mcp/arco-terminal-mcp'
 import { planClaudeRootLaunch } from '../../../../shared/agent-launch/permissions/claude-root-bypass-launch'
 
 type TrustInput = Parameters<typeof applyAgentWorkspaceTrustToSpawn>[0]
@@ -122,11 +123,21 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
     shell,
     connectionId
   })
+  const arcoCommand = withArcoTerminalMcp({
+    launchAgent,
+    command: mcp.command,
+    env,
+    envToDelete: input.envToDelete,
+    shell,
+    cwd: input.cwd,
+    connectionId,
+    isFreshLaunch: !input.preAdoptedStablePane && input.launchCommand !== undefined
+  })
   const pluginDir = !connectionId ? env.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR : undefined
   const viewedCommand =
-    pluginDir && mcp.command
-      ? withClaudeAgentViewPlugin(mcp.command, pluginDir, shell)
-      : mcp.command
+    pluginDir && arcoCommand
+      ? withClaudeAgentViewPlugin(arcoCommand, pluginDir, shell)
+      : arcoCommand
   // Claude exits as root on its bypass switch; only a shell on this host shares main's uid.
   const rootLaunch = planClaudeRootLaunch({
     command: viewedCommand,

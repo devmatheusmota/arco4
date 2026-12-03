@@ -1,0 +1,45 @@
+// Brings Arco 4's `arco` up in main: its state under userData, the routes and tools, the listener,
+// and the CLI launcher panes get first on PATH. Runs before any terminal spawns.
+import { app } from 'electron'
+import { join } from 'node:path'
+import { arcoCliBinDir, arcoCliVersion, arcoEndpointFile, configureArcoState } from './arco-state'
+import { ARCO_PANE_ENV_KEYS } from './panes/arco-pane-env'
+import { registerArcoTools } from './mcp/arco-mcp-tool'
+import { registerArcoRoutes } from './server/arco-routes'
+import { startArcoListener } from './server/arco-listener'
+import { ARCO_SESSION_TOOLS } from './sessions/arco-session-tools'
+import { ARCO_SESSION_ROUTES } from './sessions/arco-session-routes'
+import {
+  arcoCliEntryPath,
+  arcoCliLauncherScript,
+  writeArcoCliLauncher
+} from './cli/arco-cli-launcher'
+
+export async function startArco(): Promise<void> {
+  // Launched from an Arco 3 pane, this process carries that pane's identity; no child may inherit it.
+  for (const key of ARCO_PANE_ENV_KEYS) {
+    delete process.env[key]
+  }
+  const version = arcoCliVersion(app.getVersion())
+  configureArcoState({ dir: join(app.getPath('userData'), 'arco'), version })
+  registerArcoRoutes(ARCO_SESSION_ROUTES)
+  registerArcoTools(ARCO_SESSION_TOOLS)
+  try {
+    await startArcoListener()
+  } catch (error) {
+    console.error('[arco] the arco listener did not start; panes get no arco MCP server', error)
+  }
+  const binDir = arcoCliBinDir()
+  const endpointFile = arcoEndpointFile()
+  if (binDir && endpointFile) {
+    writeArcoCliLauncher(
+      binDir,
+      arcoCliLauncherScript({
+        executable: process.execPath,
+        entry: arcoCliEntryPath(join(app.getAppPath(), 'out', 'main')),
+        endpointFile,
+        version
+      })
+    )
+  }
+}
