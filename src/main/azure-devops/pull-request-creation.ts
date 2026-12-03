@@ -14,7 +14,10 @@ import {
   requestHostedReviewJson
 } from '../source-control/hosted-review-api-request'
 import { readHostedPullRequestTemplate } from '../source-control/pull-request-template'
-import { secretsFileAzureDevOpsPat } from './azure-devops-secrets-file-pat'
+import {
+  loadSecretsFileAzureDevOpsPat,
+  secretsFileAzureDevOpsPat
+} from './azure-devops-secrets-file-pat'
 import {
   AZURE_DEVOPS_MAX_REQUEST_ATTEMPTS,
   azureDevOpsApiVersionForOrigin,
@@ -189,6 +192,7 @@ export async function createAzureDevOpsPullRequest(
     }
   }
 
+  await loadSecretsFileAzureDevOpsPat()
   // The Azure DevOps REST calls run on this client; only the git reads under them are routed.
   const connectionId = hostedReviewSshConnectionId(executionHostId)
 

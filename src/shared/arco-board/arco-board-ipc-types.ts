@@ -36,6 +36,12 @@ export type ArcoBoardOpenFrontRequest = {
   projectId?: string
 }
 
+/** A task's Azure DevOps work item, as the board stores it (`adoRef`). */
+export type ArcoAdoWorkItemRef = { org: string; project: string; id: number }
+
+/** What Azure DevOps answers for a work item, read with the token Orca uses for PRs. */
+export type ArcoAdoWorkItem = { id: number; type: string; title: string; state: string }
+
 export type ArcoBoardOpenFrontResult =
   | { ok: true; paneKey: string; worktreeId: string; todo: TodoItem | null }
   | { ok: false; message: string }

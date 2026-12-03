@@ -4,6 +4,7 @@ import type { HostedReviewInfo } from '../../../../../shared/source-control/host
 import { frontPullRequestLabel, selectFrontContext } from './front-context-selection'
 
 const PR_URL = 'https://dev.azure.com/emr/Plataforma/_git/emr-gestao/pullrequest/4521'
+const WORK_ITEM_URL = 'https://dev.azure.com/emr/Plataforma/_workitems/edit/24521'
 
 function task(overrides: Partial<TodoItem> = {}): TodoItem {
   return {
@@ -51,6 +52,7 @@ describe('selectFrontContext', () => {
     }
     expect(selectFrontContext(taskWithPr, linkedWithoutToken)).toEqual({
       task: taskWithPr,
+      workItem: { id: 24521, url: WORK_ITEM_URL, type: null, title: null, state: null },
       pullRequest: {
         provider: 'azure-devops',
         number: 4521,
@@ -72,9 +74,40 @@ describe('selectFrontContext', () => {
     })
   })
 
-  it('shows only the task when the front has no PR', () => {
+  it('shows only the task when the front has no work item and no PR', () => {
     const plain = task()
-    expect(selectFrontContext(plain, null)).toEqual({ task: plain, pullRequest: null })
+    expect(selectFrontContext(plain, null)).toEqual({
+      task: plain,
+      workItem: null,
+      pullRequest: null
+    })
+  })
+
+  it("takes the work item's type, title and state once Azure DevOps answered", () => {
+    const read = { id: 24521, type: 'Task', title: 'Filtro por turma', state: 'Active' }
+    expect(selectFrontContext(taskWithPr, null, read)?.workItem).toEqual({
+      id: 24521,
+      url: WORK_ITEM_URL,
+      type: 'Task',
+      title: 'Filtro por turma',
+      state: 'Active'
+    })
+  })
+
+  it('keeps only the number when the answer is for another work item', () => {
+    const stale = { id: 999, type: 'Bug', title: 'Outro', state: 'New' }
+    expect(selectFrontContext(taskWithPr, null, stale)?.workItem).toMatchObject({
+      id: 24521,
+      type: null,
+      title: null
+    })
+  })
+
+  it('has no work item row for a task whose Azure DevOps link is only a PR', () => {
+    const prOnly = task({
+      adoRef: { org: 'emr', project: 'Plataforma', workItemId: 0, prs: [{ id: 4521 }] }
+    })
+    expect(selectFrontContext(prOnly, null)?.workItem).toBeNull()
   })
 
   it('shows only the PR when no task is tied to the front, its repository read from the URL', () => {

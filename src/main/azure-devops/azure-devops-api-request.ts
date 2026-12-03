@@ -1,6 +1,9 @@
 import { Buffer } from 'node:buffer'
 import type { AzureDevOpsRepoRef } from './repository-ref'
-import { secretsFileAzureDevOpsPat } from './azure-devops-secrets-file-pat'
+import {
+  loadSecretsFileAzureDevOpsPat,
+  secretsFileAzureDevOpsPat
+} from './azure-devops-secrets-file-pat'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
 
 const REQUEST_TIMEOUT_MS = 5000
@@ -162,6 +165,7 @@ export async function requestAzureDevOpsJsonAtBase<T>(
   // Creation preflight must distinguish lookup failure from an absent PR.
   throwOnFailure = false
 ): Promise<T | null> {
+  await loadSecretsFileAzureDevOpsPat()
   const config = getAzureDevOpsAuthConfig()
   const doFetch = (url: URL): Promise<Response> =>
     fetch(url, {

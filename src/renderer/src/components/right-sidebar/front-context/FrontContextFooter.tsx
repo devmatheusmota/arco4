@@ -1,5 +1,5 @@
 import React from 'react'
-import { ListTodo } from 'lucide-react'
+import { ListTodo, SquareKanban } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
@@ -16,12 +16,21 @@ import type { Worktree } from '../../../../../shared/worktree/types'
 import {
   frontPullRequestLabel,
   type FrontContext,
-  type FrontPullRequest
+  type FrontPullRequest,
+  type FrontWorkItem
 } from './front-context-selection'
 import { useFrontContext } from './use-front-context'
 
 const LINK_CLASS =
   'rounded-sm text-left text-xs font-medium leading-snug text-foreground underline decoration-muted-foreground/50 underline-offset-2 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
+
+function MetaSeparator(): React.JSX.Element {
+  return (
+    <span aria-hidden className="shrink-0">
+      ·
+    </span>
+  )
+}
 
 function FrontTaskRow({
   task,
@@ -33,7 +42,7 @@ function FrontTaskRow({
   const kind = normalizeTodoKind(task.kind)
   const status = todoStatusOf(task)
   return (
-    <div className="flex min-w-0 items-start gap-2" data-front-context-task="">
+    <div className="flex min-w-0 items-start gap-2" data-front-context-row="task">
       <ListTodo className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-0 flex-1">
         <button
@@ -54,32 +63,109 @@ function FrontTaskRow({
   )
 }
 
+/** A row that opens an Azure DevOps (or other host) page in the system browser. */
+function FrontLinkRow({
+  row,
+  icon,
+  label,
+  name,
+  url,
+  meta,
+  onOpenUrl
+}: {
+  row: 'work-item' | 'pr'
+  icon: React.ReactNode
+  label: string
+  name: React.ReactNode
+  url: string | null
+  meta: React.ReactNode
+  onOpenUrl: (url: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="flex min-w-0 items-start gap-2" data-front-context-row={row}>
+      <span className="mt-0.5 flex w-3.5 shrink-0 items-center">{icon}</span>
+      <div className="min-w-0 flex-1">
+        {url ? (
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className={cn('flex min-w-0 items-center gap-1', LINK_CLASS)}
+            aria-label={t('arcoBoard.frontOpenInBrowser', 'Open {{label}} in the browser', {
+              label
+            })}
+            onClick={(event) => {
+              event.preventDefault()
+              onOpenUrl(url)
+            }}
+          >
+            {name}
+          </a>
+        ) : (
+          <div className="flex min-w-0 items-center gap-1 text-xs font-medium leading-snug">
+            {name}
+          </div>
+        )}
+        {meta ? (
+          <div className="mt-0.5 flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
+            {meta}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function FrontWorkItemRow({
+  workItem,
+  onOpenUrl
+}: {
+  workItem: FrontWorkItem
+  onOpenUrl: (url: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  // The board stores only the id; the type is known once Azure DevOps answers.
+  const label = `${workItem.type ?? t('arcoBoard.frontWorkItem', 'Work item')} #${workItem.id}`
+  return (
+    <FrontLinkRow
+      row="work-item"
+      icon={<SquareKanban className="size-3.5 text-muted-foreground" aria-hidden />}
+      label={label}
+      name={<span className="min-w-0 truncate">{label}</span>}
+      url={workItem.url}
+      meta={
+        workItem.title ? (
+          <>
+            {workItem.state ? (
+              <>
+                <span className="shrink-0">{workItem.state}</span>
+                <MetaSeparator />
+              </>
+            ) : null}
+            <span className="min-w-0 truncate">{workItem.title}</span>
+          </>
+        ) : null
+      }
+      onOpenUrl={onOpenUrl}
+    />
+  )
+}
+
 function FrontPullRequestRow({
   pullRequest,
-  onOpenPullRequest
+  onOpenUrl
 }: {
   pullRequest: FrontPullRequest
-  onOpenPullRequest: (url: string) => void
+  onOpenUrl: (url: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const label = frontPullRequestLabel(pullRequest)
   const { url, repository, state, title } = pullRequest
-  const name = (
-    <>
-      <span className="shrink-0">{label}</span>
-      {repository ? (
-        <>
-          <span aria-hidden className="shrink-0 text-muted-foreground">
-            ·
-          </span>
-          <span className="min-w-0 truncate">{repository}</span>
-        </>
-      ) : null}
-    </>
-  )
   return (
-    <div className="flex min-w-0 items-start gap-2" data-front-context-pr="">
-      <span className="mt-0.5 flex w-3.5 shrink-0 items-center">
+    <FrontLinkRow
+      row="pr"
+      icon={
         <ReviewIcon
           review={{
             provider: pullRequest.provider,
@@ -90,29 +176,25 @@ function FrontPullRequestRow({
           className="size-3.5"
           showChecks={false}
         />
-      </span>
-      <div className="min-w-0 flex-1">
-        {url ? (
-          <a
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className={cn('flex min-w-0 items-center gap-1', LINK_CLASS)}
-            aria-label={t('arcoBoard.frontPrOpen', 'Open {{label}} in the browser', { label })}
-            onClick={(event) => {
-              event.preventDefault()
-              onOpenPullRequest(url)
-            }}
-          >
-            {name}
-          </a>
-        ) : (
-          <div className="flex min-w-0 items-center gap-1 text-xs font-medium leading-snug">
-            {name}
-          </div>
-        )}
-        {state ? (
-          <div className="mt-0.5 flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
+      }
+      label={label}
+      name={
+        <>
+          <span className="shrink-0">{label}</span>
+          {repository ? (
+            <>
+              <span aria-hidden className="shrink-0 text-muted-foreground">
+                ·
+              </span>
+              <span className="min-w-0 truncate">{repository}</span>
+            </>
+          ) : null}
+        </>
+      }
+      url={url}
+      meta={
+        state ? (
+          <>
             <span className="shrink-0">
               {getTaskPageGitHubWorkItemStateLabel({ type: 'pr', state }, t)}
             </span>
@@ -124,28 +206,27 @@ function FrontPullRequestRow({
             ) : null}
             {title ? (
               <>
-                <span aria-hidden className="shrink-0">
-                  ·
-                </span>
+                <MetaSeparator />
                 <span className="min-w-0 truncate">{title}</span>
               </>
             ) : null}
-          </div>
-        ) : null}
-      </div>
-    </div>
+          </>
+        ) : null
+      }
+      onOpenUrl={onOpenUrl}
+    />
   )
 }
 
-/** The front's board task and PR, pinned under the file tree; nothing when it has neither. */
+/** The front's board task, work item and PR, pinned under the file tree; each only with data. */
 export function FrontContextSection({
   context,
   onOpenTask,
-  onOpenPullRequest
+  onOpenUrl
 }: {
   context: FrontContext | null
   onOpenTask: (taskId: string) => void
-  onOpenPullRequest: (url: string) => void
+  onOpenUrl: (url: string) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
   if (!context) {
@@ -154,15 +235,15 @@ export function FrontContextSection({
   return (
     <section
       data-front-context=""
-      aria-label={t('arcoBoard.frontContext', 'Task and PR of this front')}
+      aria-label={t('arcoBoard.frontContext', 'Task, work item and PR of this front')}
       className="flex shrink-0 flex-col gap-2 border-t border-border px-3 py-2"
     >
       {context.task ? <FrontTaskRow task={context.task} onOpenTask={onOpenTask} /> : null}
+      {context.workItem ? (
+        <FrontWorkItemRow workItem={context.workItem} onOpenUrl={onOpenUrl} />
+      ) : null}
       {context.pullRequest ? (
-        <FrontPullRequestRow
-          pullRequest={context.pullRequest}
-          onOpenPullRequest={onOpenPullRequest}
-        />
+        <FrontPullRequestRow pullRequest={context.pullRequest} onOpenUrl={onOpenUrl} />
       ) : null}
     </section>
   )
@@ -179,18 +260,12 @@ export function FrontContextFooter({
   repo: Repo | undefined
 }): React.JSX.Element | null {
   const context = useFrontContext(worktree, repo)
-  const openPullRequest = React.useCallback(
+  const openUrl = React.useCallback(
     // The system browser holds the Azure DevOps sign-in; the workspace browser has none.
     (url: string) => {
       openAppHttpLink(url, { worktreeId: worktree.id, destination: 'system' })
     },
     [worktree.id]
   )
-  return (
-    <FrontContextSection
-      context={context}
-      onOpenTask={openTask}
-      onOpenPullRequest={openPullRequest}
-    />
-  )
+  return <FrontContextSection context={context} onOpenTask={openTask} onOpenUrl={openUrl} />
 }

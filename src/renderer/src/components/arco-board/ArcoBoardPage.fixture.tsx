@@ -101,6 +101,7 @@ function installFakeBoard(): void {
     getSnapshot: async () => snapshot,
     runRoute: async () => ({ ok: true }),
     openFront: async (): Promise<ArcoBoardOpenFrontResult> => ({ ok: false, message: 'fixture' }),
+    getAdoWorkItem: async () => null,
     onChanged: () => () => undefined
   }
   window.api.arcoBoard = api

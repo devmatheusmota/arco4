@@ -2,6 +2,10 @@ import { arcoAdoLinks } from '@/components/arco-board/arco-board-ado-links'
 import { withBoardTaskReviewUrl } from '@/components/sidebar/workspace-card/review/board-task-review-url'
 import type { WorktreeCardPrDisplay } from '@/components/sidebar/workspace-card/review/worktree-card-pr-display'
 import { parseAdoRef } from '../../../../../shared/arco-board/ado-ref'
+import type {
+  ArcoAdoWorkItem,
+  ArcoAdoWorkItemRef
+} from '../../../../../shared/arco-board/arco-board-ipc-types'
 import type { TodoItem } from '../../../../../shared/arco-board/task-types'
 import type {
   HostedReviewProvider,
@@ -24,9 +28,43 @@ export type FrontPullRequest = {
   checksSummary?: ProviderCheckSummary
 }
 
+export type FrontWorkItem = {
+  id: number
+  url: string | null
+  /** The board stores only the id; these come from Azure DevOps, null until read. */
+  type: string | null
+  title: string | null
+  state: string | null
+}
+
 export type FrontContext = {
   task: TodoItem | null
+  workItem: FrontWorkItem | null
   pullRequest: FrontPullRequest | null
+}
+
+/** The work item the task's `--ado` names; the board keeps one per task, a newer one replaces it. */
+export function frontWorkItemRef(task: TodoItem | null): ArcoAdoWorkItemRef | null {
+  const ref = task?.adoRef
+  return ref && ref.workItemId > 0
+    ? { org: ref.org, project: ref.project, id: ref.workItemId }
+    : null
+}
+
+function fromWorkItem(task: TodoItem | null, read: ArcoAdoWorkItem | null): FrontWorkItem | null {
+  const ref = frontWorkItemRef(task)
+  if (!ref) {
+    return null
+  }
+  const link = arcoAdoLinks(task?.adoRef).find((entry) => entry.key === `wi:${ref.id}`)
+  const known = read?.id === ref.id ? read : null
+  return {
+    id: ref.id,
+    url: link?.url ?? null,
+    type: known?.type ?? null,
+    title: known?.title ?? null,
+    state: known?.state ?? null
+  }
 }
 
 function adoRepository(task: TodoItem | null, number: number, url: string | null): string | null {
@@ -69,14 +107,17 @@ function fromTask(task: TodoItem | null): FrontPullRequest | null {
   }
 }
 
-/** The task and PR the active front shows in the right sidebar; null when it has neither. */
+/** The task, work item and PR the active front shows in the right sidebar; null when it has none. */
 export function selectFrontContext(
   task: TodoItem | null,
-  review: WorktreeCardPrDisplay | null
+  review: WorktreeCardPrDisplay | null,
+  workItemRead: ArcoAdoWorkItem | null = null
 ): FrontContext | null {
   const display = withBoardTaskReviewUrl(review, task)
   const pullRequest = (display ? fromReview(display, task) : null) ?? fromTask(task)
-  return task || pullRequest ? { task, pullRequest } : null
+  return task || pullRequest
+    ? { task, workItem: fromWorkItem(task, workItemRead), pullRequest }
+    : null
 }
 
 /** `PR !4521` on Azure DevOps and GitLab (MR), `PR #12` elsewhere. */

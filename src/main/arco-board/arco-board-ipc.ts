@@ -12,6 +12,7 @@ import {
   type ArcoBoardSnapshot
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
+import { parseAdoWorkItemRef, readAdoWorkItem } from './ado-work-item-read'
 import { openFrontFromTask } from './arco-board-open-front'
 import { readyArcoBoard, runBoardRoute } from './board-route-runner'
 
@@ -64,6 +65,11 @@ export function registerArcoBoardHandlers(): void {
       return runBoardRoute(route, isJsonRecord(params) ? params : {}, {}, { source: 'ui' })
     }
   )
+
+  ipcMain.handle('arcoBoard:getAdoWorkItem', async (_event, request: unknown) => {
+    const ref = parseAdoWorkItemRef(request)
+    return ref ? readAdoWorkItem(ref) : null
+  })
 
   ipcMain.handle(
     'arcoBoard:openFront',
