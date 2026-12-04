@@ -24,7 +24,7 @@ import { AgentLaunchSurfaceUnavailableError } from '../../../../agent-launch/age
 import {
   WorktreeCreateReuseBranchRefusedError,
   WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE
-} from '../../../workspaces/creation/worktree-create-reuse-branch-refusal'
+} from '../../../../../shared/new-workspace/worktree-create-reuse-branch-refusal'
 
 /** Long enough for every code this path raises, with room for one a later guard adds. */
 const LAUNCH_FAILURE_CODE_MAX_LENGTH = 128

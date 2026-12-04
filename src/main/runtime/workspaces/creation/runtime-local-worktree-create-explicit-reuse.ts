@@ -1,10 +1,10 @@
 import { WorktreeCreateCollisionError } from '../../../../shared/new-workspace/worktree-create-collision'
+import { WorktreeCreateReuseBranchRefusedError } from '../../../../shared/new-workspace/worktree-create-reuse-branch-refusal'
 import { gitExecFileAsync } from '../../../git/command-runner/git-exec-file'
 import { getBranchConflictKind } from '../../../git/refs/resolution/repo-branch-conflict'
 import { getSelectedReviewBranch } from '../../integrations/reviews/selected-review-branch'
 import type { RemoteTrackingBase } from '../../repositories/runtime-remote-fetch-controller'
 import type { RuntimeManagedWorktreeCreateArgs } from './runtime-managed-worktree-create-types'
-import { WorktreeCreateReuseBranchRefusedError } from './worktree-create-reuse-branch-refusal'
 import {
   BranchCheckedOutElsewhereError,
   canCheckoutExistingLocalBranch,

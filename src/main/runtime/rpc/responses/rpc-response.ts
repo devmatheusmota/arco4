@@ -58,6 +58,7 @@ import {
   WORKTREE_CREATE_COLLISION_CODE,
   WORKTREE_CREATE_EXACT_NAME_TAKEN_CODE
 } from '../../../../shared/new-workspace/worktree-create-collision'
+import { WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE } from '../../../../shared/new-workspace/worktree-create-reuse-branch-refusal'
 import {
   parseTerminalSpawnDeferral,
   TERMINAL_SPAWN_DEFERRED_CODE
@@ -89,6 +90,7 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
   ...RECIPE_VM_REFUSAL_CODES,
   WORKTREE_CREATE_COLLISION_CODE,
   WORKTREE_CREATE_EXACT_NAME_TAKEN_CODE,
+  WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE,
   AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE,
   'worktree_id_requires_full_path',
   // A workspace selector's choices ride in data; a plain Error('selector_ambiguous') keeps the bare code.
