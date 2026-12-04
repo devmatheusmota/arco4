@@ -17,6 +17,7 @@ import {
   type WithAnnotatedHostScope
 } from '../hosts/omitted-host-scope-selectors'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { readReuseBranchIntent } from './worktree-create-reuse-branch'
 import {
   getOptionalPositiveIntegerFlag,
   getOptionalStringFlag,
@@ -112,6 +113,7 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
     assertWorktreeParentFlagsCompatible(flags)
     assertWorkspaceTargetFlagsCompatible(flags)
     const branchNameOverride = getPresentStringFlag(flags, 'branch')
+    const reuseBranch = readReuseBranchIntent(flags, branchNameOverride)
     const reviewLinks = getReviewTargetLinkFlags(flags)
     const callerTerminalHandle = process.env.ORCA_TERMINAL_HANDLE || undefined
     const explicitParent = await resolveCreateParentSelector(flags, cwd, client)
@@ -170,6 +172,7 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
       displayNameKind: 'user',
       baseBranch: getOptionalStringFlag(flags, 'base-branch'),
       branchNameOverride,
+      ...reuseBranch,
       ...reviewLinks,
       ...linearIssueLink,
       ...(linkedItems ? { linkedItems } : {}),

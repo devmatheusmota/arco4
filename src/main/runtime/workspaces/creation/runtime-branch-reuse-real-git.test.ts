@@ -20,6 +20,7 @@ import { WorktreeCreate } from '../../../../shared/rpc-contract/workspaces/workt
 import { buildManagedWorktreeCreateArgs } from '../../rpc/methods/workspaces/worktree-create-args'
 import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-fetch-controller'
 import { resolveRuntimeLocalWorktreeCreateCandidate } from './runtime-local-worktree-create-candidate'
+import { resolveExplicitReuseBaseBranch } from './runtime-local-worktree-create-explicit-reuse'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -287,6 +288,94 @@ describe('explicit branch reuse with real Git', () => {
     const picked = await f.candidate()
     expect(picked.worktreePath).toBe(join(f.workspaceRoot, 'My-workspace-2'))
     expect(picked.branchName).toBe(f.branch)
+  })
+})
+
+describe('CLI --reuse-branch with only the branch name', () => {
+  // The CLI sends open-existing-v2 with --branch and no --base-branch; main is the default base.
+  async function reuseByName(f: Awaited<ReturnType<typeof fixture>>, branch: string) {
+    const request = {
+      repoSelector: 'repo',
+      name: 'pr review',
+      branchNameOverride: branch,
+      branchIntent: 'open-existing-v2' as const
+    }
+    const base =
+      (await resolveExplicitReuseBaseBranch({ request, repoPath: f.repoPath, gitOptions: {} })) ??
+      'main'
+    const remoteTrackingBase = await new RuntimeRemoteFetchController().resolveRemoteTrackingBase(
+      f.repoPath,
+      base
+    )
+    const settings = { workspaceDir: f.workspaceRoot, nestWorkspaces: false, branchPrefix: '' }
+    const pathClaim = openWorktreeCreatePathClaim()
+    const picked = await resolveRuntimeLocalWorktreeCreateCandidate({
+      request,
+      repo: { id: 'repo', path: f.repoPath, displayName: 'Repo', badgeColor: '', addedAt: 0 },
+      settings,
+      worktreePathSettings: settings,
+      workspaceRoot: f.workspaceRoot,
+      username: '',
+      baseBranch: base,
+      remoteTrackingBase,
+      localWorktreeGitOptions: {},
+      pathClaim
+    }).finally(() => pathClaim.release())
+    await addWorktree(f.repoPath, picked.worktreePath, picked.branchName, base, true, false, {
+      checkoutExistingBranch: picked.checkoutExistingBranch,
+      trackRemoteBranch: !picked.checkoutExistingBranch,
+      ...(remoteTrackingBase ? { remoteTrackingBase } : {})
+    })
+    return picked
+  }
+
+  it('checks out a local branch that is ahead of the base instead of suffixing it', async () => {
+    const f = await fixture()
+    const branch = 'fix/26068-folded-sheet'
+    await git(f.repoPath, 'branch', branch)
+    await git(f.repoPath, 'commit', '--quiet', '--allow-empty', '-m', 'base moves on')
+    const reviewTip = await git(
+      f.repoPath,
+      'commit-tree',
+      '-p',
+      branch,
+      '-m',
+      'pr work',
+      `${branch}^{tree}`
+    )
+    await git(f.repoPath, 'update-ref', `refs/heads/${branch}`, reviewTip)
+    await git(f.repoPath, 'update-ref', `refs/remotes/origin/${branch}`, reviewTip)
+
+    const picked = await reuseByName(f, branch)
+
+    expect(picked.branchName).toBe(branch)
+    expect(picked.worktreePath).toBe(join(f.workspaceRoot, 'pr-review'))
+    expect(await git(picked.worktreePath, 'symbolic-ref', '--short', 'HEAD')).toBe(branch)
+    expect(await git(picked.worktreePath, 'rev-parse', 'HEAD')).toBe(reviewTip)
+    expect(await git(f.repoPath, 'branch', '--list', `${branch}-2`)).toBe('')
+  })
+
+  it('creates a local branch tracking origin when the branch exists only there', async () => {
+    const f = await fixture()
+    const branch = 'fix/26078-pen-mark'
+    const reviewTip = await git(
+      f.repoPath,
+      'commit-tree',
+      '-p',
+      'main',
+      '-m',
+      'pr work',
+      'main^{tree}'
+    )
+    await git(f.repoPath, 'update-ref', `refs/remotes/origin/${branch}`, reviewTip)
+
+    const picked = await reuseByName(f, branch)
+
+    expect(picked.branchName).toBe(branch)
+    expect(await git(picked.worktreePath, 'symbolic-ref', '--short', 'HEAD')).toBe(branch)
+    expect(await git(picked.worktreePath, 'rev-parse', 'HEAD')).toBe(reviewTip)
+    expect(await git(f.repoPath, 'config', `branch.${branch}.remote`)).toBe('origin')
+    expect(await git(f.repoPath, 'config', `branch.${branch}.merge`)).toBe(`refs/heads/${branch}`)
   })
 })
 

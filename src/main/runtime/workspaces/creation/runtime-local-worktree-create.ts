@@ -28,6 +28,7 @@ import type {
 import type { HostedReviewExecutionOptions } from '../../../source-control/hosted-review-git-options'
 import { hasLocalWorktreeBaseRef } from '../../../git/worktrees/creation/worktree-base-ref-probe'
 import { resolveRuntimeLocalWorktreeCreateCandidate } from './runtime-local-worktree-create-candidate'
+import { resolveExplicitReuseBaseBranch } from './runtime-local-worktree-create-explicit-reuse'
 import {
   createRuntimeLocalGitWorktree,
   startRuntimeLocalBaseRefRefresh
@@ -121,8 +122,13 @@ async function performRuntimeLocalWorktreeCreate<T>(
     !request.branchNameOverride && settings.branchPrefix === 'git-username'
       ? resolveLocalGitUsername(repo.path)
       : Promise.resolve('')
+  const requestedBaseBranch = await resolveExplicitReuseBaseBranch({
+    request,
+    repoPath: repo.path,
+    gitOptions: worktreeGitOptions
+  })
   const baseBranchPromise = resolveWorktreeCreateBase({
-    requestedBaseBranch: request.baseBranch,
+    requestedBaseBranch,
     repoWorktreeBaseRef: repo.worktreeBaseRef,
     resolveDefaultBaseRef: () => readDefaultBaseRefWithLocalGit(gitExecOptions),
     explicitBaseHint: 'pass an explicit --base-branch',

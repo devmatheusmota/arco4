@@ -82,6 +82,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   },
   'worktree create': {
     branch: '--branch <name>        Git branch name to use instead of the prefixed default',
+    'reuse-branch':
+      '--reuse-branch         Open the existing --branch (local, or only on a remote) instead of a new one',
     reference:
       '--reference <url-or-jira-key> Attach an issue/review URL or Jira key; repeat for several',
     'reference-site': '--reference-site <id> Jira site for bare keys; see orca jira connection',

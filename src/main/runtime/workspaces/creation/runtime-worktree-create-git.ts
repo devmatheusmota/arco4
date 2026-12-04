@@ -41,6 +41,18 @@ export async function resolveCreateBranchName(
   return branchNameOverride
 }
 
+/** Explicit reuse found the branch checked out in another worktree; path names that worktree. */
+export class BranchCheckedOutElsewhereError extends Error {
+  constructor(
+    readonly branchName: string,
+    readonly path: string
+  ) {
+    super(
+      `Branch "${branchName}" is already checked out at "${path}". Open that workspace, or turn off Reuse branch to create a separate branch.`
+    )
+  }
+}
+
 export async function canCheckoutExistingLocalBranch(
   repoPath: string,
   branchName: string,
@@ -112,9 +124,7 @@ export async function canCheckoutExistingLocalBranch(
     }
   }
   if (explicitReuse && busy) {
-    throw new Error(
-      `Branch "${branchName}" is already checked out at "${busy.path}". Open that workspace, or turn off Reuse branch to create a separate branch.`
-    )
+    throw new BranchCheckedOutElsewhereError(branchName, busy.path)
   }
   return !busy
 }
