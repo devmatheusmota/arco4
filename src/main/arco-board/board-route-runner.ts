@@ -1,9 +1,12 @@
 // One board route against the fronts as they are now: reads Orca's worktrees so the route can
 // answer `current` and live holders, runs it, then mirrors the task's Azure DevOps PR onto its
-// front, so the sidebar card shows the PR of the task the front works on.
+// front, so the sidebar card shows the PR of the task the front works on, and takes it off the
+// front the task left.
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { AdoPullRequest, TodoItem, TodoEventSource } from '../../shared/arco-board/task-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
+import { findTodoByRef } from '../../shared/arco-board/todo-ref-match'
+import type { WorkspaceAttachment } from '../../shared/worktree/types'
 import { getAzureDevOpsRepoRef } from '../azure-devops/repository-ref'
 import type { ArcoBoard } from './arco-board'
 import { initArcoBoard } from './arco-board-instance'
@@ -49,6 +52,10 @@ export async function runBoardRoute(
       ? makeFrontDirectory(() => board.store.projects, fronts, terminals)
       : detachedSessionDirectory
   )
+  const previousFrontId =
+    fronts && MIRRORED_ROUTES.has(name) && typeof params.ref === 'string'
+      ? (findTodoByRef(board.store.todos, params.ref).todo?.session?.id ?? null)
+      : null
   const answer = board.routes[name](params, {
     callerSessionId: caller.worktreeId?.trim() || null,
     callerPaneKey: caller.paneKey?.trim() || null,
@@ -58,6 +65,11 @@ export async function runBoardRoute(
     const answered = isJsonRecord(answer.data) ? answer.data.todo : null
     const todo = isJsonRecord(answered) ? board.store.getTodo(String(answered.id)) : undefined
     if (todo) {
+      await releaseTaskPullRequests(todo, previousFrontId, board.store.todos, fronts, call).catch(
+        (error: unknown) => {
+          console.warn('[arco-board] could not unlink the task PR from its old front', error)
+        }
+      )
       await mirrorTaskPullRequest(todo, fronts, call).catch((error: unknown) => {
         console.warn('[arco-board] could not link the task PR to its front', error)
       })
@@ -86,6 +98,50 @@ async function pullRequestForFront(
     }
   }
   return prs.at(-1)!
+}
+
+/** Takes the task's PRs off the front it left, unless another task on that front lists them. */
+export async function releaseTaskPullRequests(
+  todo: TodoItem,
+  previousFrontId: string | null,
+  todos: readonly TodoItem[],
+  fronts: readonly BoardFront[],
+  call: OrcaRuntimeCall
+): Promise<void> {
+  if (!previousFrontId || todo.session?.id === previousFrontId) {
+    return
+  }
+  const front = fronts.find((item) => item.id === previousFrontId && !item.isArchived)
+  const stillHeld = new Set(
+    todos
+      .filter((other) => other.id !== todo.id && other.session?.id === previousFrontId)
+      .flatMap((other) => other.adoRef?.prs?.map((pr) => pr.id) ?? [])
+  )
+  const released = new Set(
+    (todo.adoRef?.prs ?? []).map((pr) => pr.id).filter((id) => !stillHeld.has(id))
+  )
+  if (!front || released.size === 0) {
+    return
+  }
+  const slot = front.linkedAzureDevOpsPR
+  // The slot alone is a link saved before linkedItems existed.
+  const items: WorkspaceAttachment[] = front.linkedItems?.length
+    ? front.linkedItems
+    : slot != null
+      ? [{ provider: 'azure-devops', type: 'pr', number: slot }]
+      : []
+  const kept = items.filter(
+    (item) => !(item.provider === 'azure-devops' && item.type === 'pr' && released.has(item.number))
+  )
+  if (kept.length === items.length) {
+    return
+  }
+  await call('worktree.set', {
+    worktree: `id:${front.id}`,
+    linkedItemsBase: items,
+    linkedItems: kept,
+    linkedItemsSelectionChanged: false
+  })
 }
 
 /** Fills the front's `linkedAzureDevOpsPR` unless it already names one of the task's PRs. */

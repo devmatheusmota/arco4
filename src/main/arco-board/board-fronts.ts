@@ -11,7 +11,7 @@ export type BoardFront = Pick<
   RuntimeWorktreeRecord,
   'id' | 'repoId' | 'path' | 'displayName' | 'branch' | 'isMainWorktree' | 'isArchived'
 > &
-  Partial<Pick<RuntimeWorktreeRecord, 'linkedAzureDevOpsPR'>>
+  Partial<Pick<RuntimeWorktreeRecord, 'linkedAzureDevOpsPR' | 'linkedItems'>>
 
 /** A live terminal as `terminal.list` reports it; a tab with split panes has one per pane. */
 export type FrontTerminal = {
