@@ -21,6 +21,10 @@ import type { TerminalSpawnDispatch } from '../../../../agent-launch/agent-launc
 import { FolderWorkspaceCreateRefusedError } from '../../../../project-groups/folder-workspace-create-refusal'
 import { WorktreeCreateSetupChoiceRefusedError } from '../../../workspaces/creation/worktree-create-setup-choice-refusal'
 import { AgentLaunchSurfaceUnavailableError } from '../../../../agent-launch/agent-launch-surface-refusal'
+import {
+  WorktreeCreateReuseBranchRefusedError,
+  WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE
+} from '../../../workspaces/creation/worktree-create-reuse-branch-refusal'
 
 /** Long enough for every code this path raises, with room for one a later guard adds. */
 const LAUNCH_FAILURE_CODE_MAX_LENGTH = 128
@@ -43,6 +47,7 @@ export function agentLaunchFailureMessage(
   return (
     formatTerminalStartFailure(error) ??
     (error instanceof OrchestrationError ||
+    (error instanceof WorktreeCreateReuseBranchRefusedError && targetKind === 'create-worktree') ||
     (error instanceof RuntimeLineageError &&
       error.code === LINEAGE_PARENT_AMBIGUOUS &&
       targetKind === 'create-worktree')
@@ -76,6 +81,9 @@ export function launchFailureWithoutEffectsCode(
   // Raised only before launch effects, including definitive existing-workspace refusals.
   if (error instanceof AgentLaunchSurfaceUnavailableError) {
     return agentLaunchFailureCode(error)
+  }
+  if (error instanceof WorktreeCreateReuseBranchRefusedError && targetKind === 'create-worktree') {
+    return WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE
   }
   if (error instanceof WorktreeCreateSetupChoiceRefusedError && targetKind === 'create-worktree') {
     return agentLaunchFailureCode(error)

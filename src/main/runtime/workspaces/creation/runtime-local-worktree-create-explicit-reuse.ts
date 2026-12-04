@@ -4,6 +4,7 @@ import { getBranchConflictKind } from '../../../git/refs/resolution/repo-branch-
 import { getSelectedReviewBranch } from '../../integrations/reviews/selected-review-branch'
 import type { RemoteTrackingBase } from '../../repositories/runtime-remote-fetch-controller'
 import type { RuntimeManagedWorktreeCreateArgs } from './runtime-managed-worktree-create-types'
+import { WorktreeCreateReuseBranchRefusedError } from './worktree-create-reuse-branch-refusal'
 import {
   BranchCheckedOutElsewhereError,
   canCheckoutExistingLocalBranch,
@@ -47,11 +48,11 @@ export async function resolveExplicitReuseBaseBranch(args: {
     return `refs/remotes/${remote}/${branch}`
   }
   if (holders.length > 1) {
-    throw new Error(
+    throw new WorktreeCreateReuseBranchRefusedError(
       `Branch "${branch}" exists on several remotes (${holders.join(', ')}). Pass --base-branch <remote>/${branch} to pick one.`
     )
   }
-  throw new Error(
+  throw new WorktreeCreateReuseBranchRefusedError(
     `Branch "${branch}" was not found locally or on a remote. Fetch it first, or turn off Reuse branch to create a new one.`
   )
 }
@@ -94,18 +95,17 @@ export async function resolveExplicitReuseBranch(args: {
     args.localWorktreeGitOptions,
     true
   ).catch((error: unknown) => {
-    if (
-      error instanceof BranchCheckedOutElsewhereError &&
-      args.request.cliProvenance?.kind === 'created-by-cli'
-    ) {
-      // Git allows one worktree per branch; the CLI caller decides whether to join that one.
-      const agent = args.request.createdWithAgent ?? '<id>'
-      throw new Error(
-        `Branch "${branchName}" is already checked out at "${error.path}". To start an agent there: orca agent launch --worktree "path:${error.path}" --agent ${agent}`,
-        { cause: error }
-      )
+    if (!(error instanceof BranchCheckedOutElsewhereError)) {
+      throw error
     }
-    throw error
+    // Git allows one worktree per branch; a CLI caller decides whether to join that one.
+    const agent = args.request.createdWithAgent ?? '<id>'
+    throw new WorktreeCreateReuseBranchRefusedError(
+      args.request.cliProvenance?.kind === 'created-by-cli'
+        ? `Branch "${branchName}" is already checked out at "${error.path}". To start an agent there: orca agent launch --worktree "path:${error.path}" --agent ${agent}`
+        : error.message,
+      { cause: error }
+    )
   })
   if (!checkoutExistingBranch) {
     if (args.remoteTrackingBase?.branch !== branchName) {
