@@ -63,12 +63,12 @@ function workspaceTarget({ flags, client, cwd }: HandlerContext, required = true
   return { worktree: 'current', cwd }
 }
 
+function numberedLabel(item: WorkspaceAttachment): string {
+  return `${item.provider}:${item.type}:${item.number}`
+}
+
 function label(item: WorkspaceAttachment): string {
-  return (
-    item.url ??
-    getWorkspaceReferenceIdentifier(item) ??
-    `${item.provider}:${item.type}:${item.number}`
-  )
+  return item.url ?? getWorkspaceReferenceIdentifier(item) ?? numberedLabel(item)
 }
 
 function formatList(result: RuntimeReferenceListResult): string {
@@ -116,14 +116,30 @@ async function mutateReferences(context: HandlerContext, operation: 'add' | 'rem
     : `id:${workspace.id}`
   const stored = before.result.references.map(({ key, selected: _selected, ...item }) => ({
     item,
-    // Reference keys come from the host, which may run a different build.
-    keys: new Set([key, getWorkspaceReferenceIdentity(item)])
+    // Reference keys come from the host, which may run a different build; remove also takes the
+    // label `reference list` prints beside the key.
+    keys: new Set([
+      key,
+      getWorkspaceReferenceIdentity(item),
+      ...(operation === 'remove' ? [label(item)] : [])
+    ])
   }))
   const base = stored.map(({ item }) => item)
-  const isLinked = (key: string) => stored.some(({ keys }) => keys.has(key))
-  const requestedKeys = new Set([...input.map(getWorkspaceReferenceIdentity), ...keys])
-  const changes = [...requestedKeys].map((key) => {
-    const changed = operation === 'add' ? !isLinked(key) : isLinked(key)
+  // On remove, a URL also names the number-only link of the same review (saved before links had URLs).
+  const requested = new Map<string, string[]>([
+    ...input.map((item): [string, string[]] => {
+      const identity = getWorkspaceReferenceIdentity(item)
+      const numbered =
+        operation === 'remove' && item.number > 0 && !getWorkspaceReferenceIdentifier(item)
+      return [identity, numbered ? [identity, numberedLabel(item)] : [identity]]
+    }),
+    ...keys.map((key): [string, string[]] => [key, [key]])
+  ])
+  const names = (keys: Set<string>, aliases: readonly string[]) =>
+    aliases.some((alias) => keys.has(alias))
+  const isLinked = (aliases: readonly string[]) => stored.some(({ keys }) => names(keys, aliases))
+  const changes = [...requested].map(([key, aliases]) => {
+    const changed = operation === 'add' ? !isLinked(aliases) : isLinked(aliases)
     return {
       key,
       operation,
@@ -135,9 +151,9 @@ async function mutateReferences(context: HandlerContext, operation: 'add' | 'rem
     // Preserve same-URL twins with distinct source contexts when preparing the host's delta merge.
     const linkedItems =
       operation === 'add'
-        ? [...base, ...input.filter((item) => !isLinked(getWorkspaceReferenceIdentity(item)))]
+        ? [...base, ...input.filter((item) => !isLinked([getWorkspaceReferenceIdentity(item)]))]
         : stored
-            .filter(({ keys }) => ![...keys].some((key) => requestedKeys.has(key)))
+            .filter(({ keys }) => ![...requested.values()].some((aliases) => names(keys, aliases)))
             .map(({ item }) => item)
     const updates = {
       linkedItemsBase: base,

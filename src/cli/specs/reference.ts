@@ -36,7 +36,7 @@ export const REFERENCE_COMMAND_SPECS: CommandSpec[] = [
     variadicPositional: true,
     repeatableFlags: ['url', 'key'],
     notes: [
-      'Use full URLs, or opaque --key values from reference list for older links without URLs.',
+      'Use full URLs, or --key with either column of reference list (the label or the opaque key). A URL also removes an older link of the same review saved without a URL.',
       'Removing an absent link succeeds without changing the workspace.'
     ]
   },
