@@ -1,3 +1,4 @@
+import { normalizeHostedReviewHeadRef } from '../../shared/source-control/hosted-review/hosted-review-refs'
 import { summarizeProviderChecks } from '../../shared/source-control/checks/provider-check-summary'
 import type {
   CheckStatus,
@@ -41,6 +42,8 @@ export type AzureDevOpsPullRequestInfo = {
   updatedAt: string
   mergeable: PRMergeableState
   headSha?: string
+  /** Source branch without `refs/heads/`. */
+  headRefName?: string
 }
 
 export function mapAzureDevOpsPullRequestState(
@@ -137,6 +140,7 @@ export function mapAzureDevOpsPullRequest(
     return null
   }
   const headSha = raw.lastMergeSourceCommit?.commitId?.trim()
+  const headRefName = raw.sourceRefName ? normalizeHostedReviewHeadRef(raw.sourceRefName) : ''
   return {
     number: raw.pullRequestId,
     title: raw.title,
@@ -147,6 +151,7 @@ export function mapAzureDevOpsPullRequest(
     ...(checksSummary ? { checksSummary } : {}),
     updatedAt: raw.closedDate ?? raw.creationDate ?? '',
     mergeable: mapAzureDevOpsMergeable(raw.mergeStatus),
-    ...(headSha ? { headSha } : {})
+    ...(headSha ? { headSha } : {}),
+    ...(headRefName ? { headRefName } : {})
   }
 }

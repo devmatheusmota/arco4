@@ -44,6 +44,8 @@ export type HostedReviewInfo = {
   mergeQueueRequired?: boolean | null
   mergeStateStatus?: string | null
   headSha?: string
+  /** Source branch name; Azure DevOps only for now, so a link to another branch's review can go stale. */
+  headRefName?: string
   /** GitHub repository that owns the PR; absent on older runtimes and other providers. */
   githubRepository?: GitHubRepositoryIdentity
   // Mirror PRInfo containment proof so merged-review cache checks retain confirmed worktree heads.

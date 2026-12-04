@@ -30,6 +30,7 @@ import {
 } from '../../../workspaces/catalog/workspace-record-fields'
 import { isWslHostOffForForge } from '../../../github/repositories/wsl-host-off-forge'
 import type { PRSnapshotReply } from '../../../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
+import { armStaleAzureDevOpsLinkClear } from './stale-azure-devops-review-link'
 
 export function* getVisibleHostedReviewWorkspaces(
   state: AppState,
@@ -213,7 +214,11 @@ export function getVisibleHostedReviewRefreshTargets(
         const beforeFetchedAt = knownGitHub
           ? before.prCache[candidate.cacheKey]?.fetchedAt
           : before.hostedReviewCache[key]?.fetchedAt
-        await (runtime
+        const checkStaleLink =
+          runtime || exactRequest
+            ? null
+            : armStaleAzureDevOpsLinkClear(before, getState, { worktree, repo, candidate })
+        const fetched = await (runtime
           ? before.fetchPRForBranch(candidate.repoPath, candidate.branch, {
               force: true,
               signal,
@@ -242,6 +247,7 @@ export function getVisibleHostedReviewRefreshTargets(
               admissionTier: selected ? 'interactive' : 'background',
               background
             }))
+        checkStaleLink?.(fetched)
         const after = getState()
         if (runtime && outcome) {
           const failed = 'kind' in outcome && outcome.kind === 'upstream-error' ? outcome : null

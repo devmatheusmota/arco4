@@ -77,7 +77,12 @@ function sameWorkspace(original: Worktree, current: Worktree): boolean {
 export function clearLinkedReview(
   get: () => AppState,
   scope: LinkedReviewClearScope | undefined,
-  args: { linkedPRNumber: number; branch: string; requestHeadOid: string | null },
+  args: {
+    linkedPRNumber: number
+    branch: string
+    requestHeadOid: string | null
+    linkKey?: 'linkedPR' | 'linkedAzureDevOpsPR'
+  },
   kind: 'diverged' | 'branch-mismatch',
   suppressHostedReviewRefresh = false
 ): void {

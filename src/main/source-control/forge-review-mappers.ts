@@ -59,7 +59,8 @@ export function mapAzureDevOpsReview(pr: AzureDevOpsPullRequestInfo): HostedRevi
     ...(pr.checksSummary ? { checksSummary: pr.checksSummary } : {}),
     updatedAt: pr.updatedAt,
     mergeable: pr.mergeable,
-    ...(pr.headSha ? { headSha: pr.headSha } : {})
+    ...(pr.headSha ? { headSha: pr.headSha } : {}),
+    ...(pr.headRefName ? { headRefName: pr.headRefName } : {})
   }
 }
 
