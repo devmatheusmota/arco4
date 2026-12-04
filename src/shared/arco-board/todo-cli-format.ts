@@ -167,10 +167,12 @@ export const TODO_CLI_USAGE = `  orca todo list [--json] [--kind <tipo>] [--stat
 
   orca todo show <ref> [--json]   mostra uma tarefa inteira: notas, tags, card do ADO
 
-  orca todo current [--json]      a tarefa desta frente (a worktree deste terminal)
+  orca todo current [--json]      a tarefa desta frente (a worktree deste terminal;
+                                  na pasta do projeto, a aba)
   orca todo link <ref> [--force] [--json]
       liga a tarefa a esta frente; o PR do Azure DevOps da tarefa vai para o card
-      da frente. --force tira a tarefa de outra frente aberta
+      da frente. Na pasta do projeto a frente e a aba, e o card da pasta fica sem
+      a tarefa. --force tira a tarefa de outra frente aberta
   orca worktree create --name <nome> --agent claude --prompt <texto> --todo <ref>
       abre uma frente nova ja ligada a tarefa
 

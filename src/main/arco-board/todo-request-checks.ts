@@ -1,5 +1,6 @@
 // Checks shared by the todo routes; every message is the Arco 3 cliBridge wording.
 import { parseAdoRef } from '../../shared/arco-board/ado-ref'
+import { sameFront } from '../../shared/arco-board/front-identity'
 import { frontLabel } from '../../shared/arco-board/front-label'
 import {
   parseTodoKind,
@@ -139,8 +140,8 @@ export function sessionConflict(
   force: boolean,
   sessions: BoardSessionDirectory
 ): (BoardRouteResult & { ok: false }) | null {
-  const current = todo.session && sessions.isOpen(todo.session.id) ? todo.session : null
-  if (!current || current.id === next.id || force) {
+  const current = todo.session && sessions.isOpen(todo.session) ? todo.session : null
+  if (!current || sameFront(current, next) || force) {
     return null
   }
   return failure(

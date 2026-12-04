@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { ArcoBoardRow, ArcoBoardTaskRow } from './arco-board-list-model'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { ArcoBoardStageDot } from './ArcoBoardStageDot'
+import type { FrontTie } from '../../../../shared/arco-board/front-identity'
 
 const SECTION_HEIGHT = 32
 const TASK_HEIGHT = 36
@@ -100,7 +101,7 @@ export function ArcoBoardTaskList({
   onToggleSection: (sectionKey: string) => void
   /** Stage grouping names the project on each row; project grouping already heads it. */
   showProject: boolean
-  isSessionOpen: (paneKey: string) => boolean
+  isSessionOpen: (front: FrontTie) => boolean
   emptyLabel: string
 }): React.JSX.Element {
   const scrollRef = React.useRef<HTMLDivElement>(null)
@@ -160,7 +161,7 @@ export function ArcoBoardTaskList({
               </button>
             )
           }
-          const owner = row.todo.session?.id
+          const owner = row.todo.session
           return (
             <button
               key={item.key}

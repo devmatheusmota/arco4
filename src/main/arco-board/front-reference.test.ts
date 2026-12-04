@@ -93,7 +93,7 @@ describe('the front reference the app copies', () => {
     const ref = frontReference(PROJECT, PROJECT_TAB)
     expect(ref).toBe('6bf2fdce')
     expect(sessionRefNeedsTerminals(FRONTS, ref)).toBe(true)
-    expect(sessionOwner(ref!)).toMatchObject({ owner: { id: PROJECT.id } })
+    expect(sessionOwner(ref!)).toMatchObject({ owner: { id: PROJECT.id, tabId: PROJECT_TAB } })
     expect(sessionOwner('6bf2fdc')).toMatchObject({ error: expect.any(String) })
 
     const runtime = fakeRuntime()

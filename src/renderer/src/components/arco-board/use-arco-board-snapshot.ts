@@ -60,14 +60,25 @@ const outranks = (a: TodoItem, b: TodoItem): boolean =>
     ? isOpenTask(a)
     : (a.session?.linkedAt ?? 0) > (b.session?.linkedAt ?? 0)
 
-/** The board task a front works on: an open one before a done one, the newest tie first. */
+export type BoardTaskFront = { id: string; isMainWorktree: boolean }
+
+/**
+ * The board task a front works on: an open one before a done one, the newest tie first. A project's
+ * own folder is no front; on it, `tabId` names the terminal tab whose task is wanted.
+ */
 export function frontBoardTask(
   snapshot: ArcoBoardSnapshot | null,
-  frontId: string
+  front: BoardTaskFront,
+  tabId: string | null = null
 ): TodoItem | null {
+  if (front.isMainWorktree && !tabId) {
+    return null
+  }
   let found: TodoItem | null = null
   for (const todo of snapshot?.todos ?? []) {
-    if (todo.session?.id === frontId && (!found || outranks(todo, found))) {
+    const tied =
+      todo.session?.id === front.id && (!front.isMainWorktree || todo.session.tabId === tabId)
+    if (tied && (!found || outranks(todo, found))) {
       found = todo
     }
   }
@@ -75,8 +86,12 @@ export function frontBoardTask(
 }
 
 /** For a front's card; null outside the desktop app and for a front no task is tied to. */
-export function useFrontBoardTask(frontId: string): TodoItem | null {
+export function useFrontBoardTask(
+  front: BoardTaskFront,
+  tabId: string | null = null
+): TodoItem | null {
+  const { id, isMainWorktree } = front
   return React.useSyncExternalStore(subscribe, () =>
-    frontBoardTask(readArcoBoardSnapshot().snapshot, frontId)
+    frontBoardTask(readArcoBoardSnapshot().snapshot, { id, isMainWorktree }, tabId)
   )
 }

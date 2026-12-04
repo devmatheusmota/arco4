@@ -1,6 +1,7 @@
 // `todo/edit` route (`orca todo edit|status`, the board page): Arco 3 handleTodoEdit.
 // Every field is checked before the first write, so a refusal leaves the task exactly as it was.
 import { mergeAdoRef, normalizeAdoRef } from '../../shared/arco-board/ado-ref'
+import { sameFront } from '../../shared/arco-board/front-identity'
 import { normalizeTodoKind } from '../../shared/arco-board/task-kinds'
 import {
   normalizeTodoNotes,
@@ -103,7 +104,7 @@ function applyContent(
   }
   if (params.clearSession === true) {
     delete next.session
-  } else if (owner && todo.session?.id !== owner.id) {
+  } else if (owner && !sameFront(todo.session, owner)) {
     next.session = owner
   }
   const tags = nextTags(todo.tags, params)

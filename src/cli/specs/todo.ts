@@ -11,7 +11,7 @@ export const TODO_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Arguments go to the board as typed; `orca todo --help` lists every verb and flag.',
-      '`orca todo current` is the task of the front (worktree) this terminal runs in; `orca todo link <ref>` ties a task to it.'
+      "`orca todo current` is the task of the front this terminal runs in (its worktree; on a project's own folder, its tab); `orca todo link <ref>` ties a task to it."
     ],
     examples: [
       'orca todo list --json',

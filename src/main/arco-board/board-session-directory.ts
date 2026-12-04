@@ -1,5 +1,6 @@
 // What the board needs to know about fronts (Orca worktrees). board-fronts.ts builds it from the
 // worktrees before a route runs; the detached directory knows none, as with every front closed.
+import type { FrontTie } from '../../shared/arco-board/front-identity'
 import type { TodoSessionOwner } from '../../shared/arco-board/task-types'
 
 export const NO_SESSION_HERE =
@@ -12,18 +13,20 @@ export type SessionScope = {
   callerSessionId: string | null
   /** Directory the CLI ran in; the fallback for `current` without an id. */
   sessionCwd?: string
+  /** Tab of the calling pane, on the caller front: on a project's own folder, the front itself. */
+  callerTabId?: string | null
 }
 
 export type BoardSessionDirectory = {
   /**
    * `--session <ref>`: a worktree id, display name, branch or folder, or the tab id (or its first
-   * 8 characters) of a tab on a project's own folder, which names that folder's front;
-   * `current`/`atual` is the caller. A caller id with no open front resolves to an orphan owner
-   * `{id, cwd?, linkedAt}`.
+   * 8 characters) of a tab on a project's own folder; `current`/`atual` is the caller. A project's
+   * own folder is not a front: its owner names the tab (`tabId`), and the folder without one is an
+   * error. A caller id with no open front resolves to an orphan owner `{id, cwd?, linkedAt}`.
    */
   resolveOwner(ref: string, scope: SessionScope): SessionOwnerMatch
-  /** Whether a front with this id is open now: only a live holder blocks a takeover. */
-  isOpen(sessionId: string): boolean
+  /** Whether the front is open now: only a live holder blocks a takeover. */
+  isOpen(front: FrontTie): boolean
   /** Folder of the front, to file a task the way its caller's directory would. */
   cwdOf(sessionId: string): string | null
 }

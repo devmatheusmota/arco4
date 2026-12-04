@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TodoItem } from '../../shared/arco-board/task-types'
+import { makeFrontDirectory } from './board-fronts'
 import { createBoardRoutes, type BoardRoute, type BoardRouteName } from './board-routes'
 import {
   detachedSessionDirectory,
@@ -32,7 +33,7 @@ const openFronts = (open: (id: string) => boolean): BoardSessionDirectory => ({
     const id = ref.trim() && ref !== 'current' ? ref.trim() : scope.callerSessionId?.trim()
     return id ? { owner: orphanOwner(id, scope.sessionCwd) } : { error: 'sem frente' }
   },
-  isOpen: open,
+  isOpen: (front) => open(front.id),
   cwdOf: () => null
 })
 
@@ -185,6 +186,46 @@ describe('board routes (Arco 3 contract)', () => {
     expect(routes['todo/link']({ ref: 'aorOz', check: true }, other)).toMatchObject({ ok: false })
     expect(routes['todo/link']({ ref: 'aorOz', force: true }, other)).toMatchObject({ ok: true })
     expect(store.getTodo('aorOzGxfwrTzc17cf9hp_')?.session?.id).toBe('repo::/abs/soa-b')
+  })
+
+  it("ties a task to a tab on a project's own folder, never to the folder", () => {
+    const folder = {
+      id: 'r1::/abs/soa',
+      repoId: 'r1',
+      path: '/abs/soa',
+      displayName: 'main',
+      branch: 'refs/heads/main',
+      isMainWorktree: true,
+      isArchived: false
+    }
+    const tabA = '6bf2fdce-87ff-420c-954d-10f3f23dfb7d'
+    const tabB = 'e70cece8-2436-4f5d-bb72-219eb7c25b11'
+    const terminals = [tabA, tabB].map((tabId) => ({
+      handle: tabId,
+      worktreeId: folder.id,
+      tabId,
+      title: null
+    }))
+    deps.sessions = makeFrontDirectory(() => store.projects, [folder], terminals)
+    const inTab = (tabId: string) => ({
+      callerSessionId: folder.id,
+      callerPaneKey: `${tabId}:11111111-1111-4111-8111-111111111111`
+    })
+
+    routes['todo/link']({ ref: 'aorOz' }, inTab(tabA))
+    expect(store.getTodo('aorOzGxfwrTzc17cf9hp_')?.session).toMatchObject({
+      id: folder.id,
+      tabId: tabA
+    })
+    expect(routes['todo/current']({}, inTab(tabB))).toMatchObject({ ok: false })
+    expect(routes['todo/link']({ ref: 'aorOz' }, inTab(tabB))).toEqual({
+      ok: false,
+      message:
+        'A tarefa já é da frente main (6bf2fdce). Use --force para transferir, ou --clear-session antes.'
+    })
+    expect(routes['todo/edit']({ ref: 'aorQ1', session: 'main' }, ctx)).toMatchObject({
+      ok: false
+    })
   })
 
   it('current: the pane link before the front, an open task before a done one', () => {

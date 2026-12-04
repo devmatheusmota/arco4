@@ -135,7 +135,7 @@ export function WorktreeCardHoverContent({
           ) : null}
 
           {workspace ? (
-            <WorktreeCardBoardTaskSection frontId={workspace.id} closeHover={closeHover} />
+            <WorktreeCardBoardTaskSection front={workspace} closeHover={closeHover} />
           ) : null}
 
           {!showAttachmentCollection ? (

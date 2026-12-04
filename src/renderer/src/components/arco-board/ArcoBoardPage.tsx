@@ -14,6 +14,7 @@ import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { ArcoBoardOpenFrontRequest } from '../../../../shared/arco-board/arco-board-ipc-types'
 import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
+import type { FrontTie } from '../../../../shared/arco-board/front-identity'
 import type { TodoItem, TodoKind } from '../../../../shared/arco-board/task-types'
 import {
   buildArcoBoardRows,
@@ -52,19 +53,21 @@ let remembered: { filters: ArcoBoardFilters; selectedId: string | null; collapse
 }
 
 /** A task's front, and the pane on it the task was last worked from when that tab is still open. */
-function goToFront(frontId: string, links: TodoItem['sessions']): void {
-  const pane = frontPaneTarget(useAppStore.getState().tabsByWorktree, frontId, links)
+function goToFront(front: FrontTie, links: TodoItem['sessions']): void {
+  const pane = frontPaneTarget(useAppStore.getState().tabsByWorktree, front, links)
   if (pane) {
     revealTerminalPane(pane)
   } else {
-    activateAndRevealWorktree(frontId)
+    activateAndRevealWorktree(front.id)
   }
 }
 
 export default function ArcoBoardPage(): React.JSX.Element {
   const t = useTranslate()
   const closeTaskPage = useAppStore((s) => s.closeTaskPage)
-  const frontIdsKey = useAppStore((s) => openFrontIdsKey(selectWorktreesByRepo(s)))
+  const frontIdsKey = useAppStore((s) =>
+    openFrontIdsKey(selectWorktreesByRepo(s), s.tabsByWorktree)
+  )
   const pageData = useAppStore((s) => s.taskPageData)
   const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
   const [filters, setFilters] = React.useState(remembered.filters)
@@ -98,7 +101,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
   )
   const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
   const isSessionOpen = React.useCallback(
-    (frontId: string) => isFrontOpen(frontIdsKey, frontId),
+    (front: FrontTie) => isFrontOpen(frontIdsKey, front),
     [frontIdsKey]
   )
   const setFilter = <K extends keyof ArcoBoardFilters>(key: K, value: ArcoBoardFilters[K]): void =>
@@ -156,7 +159,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
       action: {
         label: t('arcoBoard.focusSession', 'Go to session'),
         onClick: () =>
-          goToFront(result.worktreeId, [
+          goToFront({ id: result.worktreeId }, [
             { projectId: '', terminalId: result.paneKey, agent: '', startedAt: Date.now() }
           ])
       }
@@ -322,9 +325,9 @@ export default function ArcoBoardPage(): React.JSX.Element {
             key={selected.id}
             todo={selected}
             projects={projects}
-            sessionOpen={selected.session ? isSessionOpen(selected.session.id) : false}
+            sessionOpen={selected.session ? isSessionOpen(selected.session) : false}
             onFocusSession={() =>
-              selected.session && goToFront(selected.session.id, selected.sessions)
+              selected.session && goToFront(selected.session, selected.sessions)
             }
             onClose={() => setSelectedId(null)}
             onEdit={(edit) => editTask(selected.id, edit)}

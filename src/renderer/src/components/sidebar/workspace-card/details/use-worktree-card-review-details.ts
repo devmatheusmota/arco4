@@ -116,7 +116,7 @@ export function useWorktreeCardReviewDetails({
     cachedBranchFallbackGitHubPRNumber,
     prDisplay: resolvedPrDisplay
   } = resolveWorktreeCardReview(worktree, hostedReviewEntry, prCacheEntry, t)
-  const boardTask = useFrontBoardTask(worktree.id)
+  const boardTask = useFrontBoardTask(worktree)
   const prDisplay = withBoardTaskReviewUrl(resolvedPrDisplay, boardTask)
 
   return {

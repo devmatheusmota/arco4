@@ -12,6 +12,7 @@ import type {
   TodoItem,
   TodoSessionOwner
 } from '../../shared/arco-board/task-types'
+import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import { findProject, projectOwningCwd } from './board-project-resolution'
 import type { BoardSessionDirectory } from './board-session-directory'
 import type { BoardStore } from './board-store'
@@ -41,9 +42,20 @@ export function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-export type CallerScope = { callerSessionId: string | null; cwd: string; sessionCwd: string }
+export type CallerScope = {
+  callerSessionId: string | null
+  callerTabId: string | null
+  cwd: string
+  sessionCwd: string
+}
 
-/** The caller front and its directory; without a cwd, the front's own folder stands in. */
+/** The tab a pane key names; null for a key that is not one. */
+export function tabOfPane(paneKey: unknown): string | null {
+  const key = text(paneKey)
+  return key ? (parsePaneKey(key)?.tabId ?? null) : null
+}
+
+/** The caller front, its pane's tab and its directory; without a cwd, the front's folder stands in. */
 export function callerScope(
   params: RouteParams,
   ctx: BoardRouteContext,
@@ -57,7 +69,7 @@ export function callerScope(
     cwd = derived
     sessionCwd = derived
   }
-  return { callerSessionId, cwd, sessionCwd }
+  return { callerSessionId, callerTabId: tabOfPane(ctx.callerPaneKey), cwd, sessionCwd }
 }
 
 export function resolveSessionOwner(
@@ -67,7 +79,8 @@ export function resolveSessionOwner(
 ): { owner: TodoSessionOwner } | { error: BoardRouteResult } {
   const match = sessions.resolveOwner(ref, {
     callerSessionId: scope.callerSessionId,
-    sessionCwd: scope.sessionCwd
+    sessionCwd: scope.sessionCwd,
+    callerTabId: scope.callerTabId
   })
   return 'error' in match ? { error: failure(match.error) } : match
 }

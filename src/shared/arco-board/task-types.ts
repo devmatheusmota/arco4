@@ -46,9 +46,12 @@ export type TodoStatus =
 
 export type TodoPriority = 'low' | 'normal' | 'high'
 
-/** The pane that claimed a task; outlives the pane so the task stays traceable. */
+/** The front that claimed a task; outlives it so the task stays traceable. */
 export type TodoSessionOwner = {
+  /** The Orca worktree. */
   id: string
+  /** On a project's own folder the front is a terminal tab, not the folder. */
+  tabId?: string
   projectId?: string
   agent?: string
   name?: string

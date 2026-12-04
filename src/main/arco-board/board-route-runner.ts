@@ -3,6 +3,7 @@
 // front, so the sidebar card shows the PR of the task the front works on, and takes it off the
 // front the task left.
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { sameFront, type FrontTie } from '../../shared/arco-board/front-identity'
 import type { AdoPullRequest, TodoItem, TodoEventSource } from '../../shared/arco-board/task-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { findTodoByRef } from '../../shared/arco-board/todo-ref-match'
@@ -43,8 +44,11 @@ export async function runBoardRoute(
     console.warn('[arco-board] could not read the fronts; routes see none', error)
     return null
   })
+  const target =
+    typeof params.ref === 'string' ? findTodoByRef(board.store.todos, params.ref).todo : undefined
+  // A tab holder is open only while its tab is, which only the terminals tell.
   const terminals =
-    fronts && sessionRefNeedsTerminals(fronts, params.session)
+    fronts && (sessionRefNeedsTerminals(fronts, params.session) || target?.session?.tabId)
       ? await readFrontTerminals(call).catch(() => [])
       : []
   board.setSessionDirectory(
@@ -52,10 +56,7 @@ export async function runBoardRoute(
       ? makeFrontDirectory(() => board.store.projects, fronts, terminals)
       : detachedSessionDirectory
   )
-  const previousFrontId =
-    fronts && MIRRORED_ROUTES.has(name) && typeof params.ref === 'string'
-      ? (findTodoByRef(board.store.todos, params.ref).todo?.session?.id ?? null)
-      : null
+  const previousFront = fronts && MIRRORED_ROUTES.has(name) ? (target?.session ?? null) : null
   const answer = board.routes[name](params, {
     callerSessionId: caller.worktreeId?.trim() || null,
     callerPaneKey: caller.paneKey?.trim() || null,
@@ -65,7 +66,7 @@ export async function runBoardRoute(
     const answered = isJsonRecord(answer.data) ? answer.data.todo : null
     const todo = isJsonRecord(answered) ? board.store.getTodo(String(answered.id)) : undefined
     if (todo) {
-      await releaseTaskPullRequests(todo, previousFrontId, board.store.todos, fronts, call).catch(
+      await releaseTaskPullRequests(todo, previousFront, board.store.todos, fronts, call).catch(
         (error: unknown) => {
           console.warn('[arco-board] could not unlink the task PR from its old front', error)
         }
@@ -100,21 +101,24 @@ async function pullRequestForFront(
   return prs.at(-1)!
 }
 
-/** Takes the task's PRs off the front it left, unless another task on that front lists them. */
+/**
+ * Takes the task's PRs off the front it left, unless another task on that front lists them. A tab
+ * front never got them: its card is the project folder's.
+ */
 export async function releaseTaskPullRequests(
   todo: TodoItem,
-  previousFrontId: string | null,
+  previousFront: FrontTie | null,
   todos: readonly TodoItem[],
   fronts: readonly BoardFront[],
   call: OrcaRuntimeCall
 ): Promise<void> {
-  if (!previousFrontId || todo.session?.id === previousFrontId) {
+  if (!previousFront || previousFront.tabId || sameFront(todo.session, previousFront)) {
     return
   }
-  const front = fronts.find((item) => item.id === previousFrontId && !item.isArchived)
+  const front = fronts.find((item) => item.id === previousFront.id && !item.isArchived)
   const stillHeld = new Set(
     todos
-      .filter((other) => other.id !== todo.id && other.session?.id === previousFrontId)
+      .filter((other) => other.id !== todo.id && sameFront(other.session, previousFront))
       .flatMap((other) => other.adoRef?.prs?.map((pr) => pr.id) ?? [])
   )
   const released = new Set(
@@ -144,14 +148,19 @@ export async function releaseTaskPullRequests(
   })
 }
 
-/** Fills the front's `linkedAzureDevOpsPR` unless it already names one of the task's PRs. */
+/**
+ * Fills the front's `linkedAzureDevOpsPR` unless it already names one of the task's PRs. A project
+ * folder's card is no front's, so a task tied there leaves it alone.
+ */
 export async function mirrorTaskPullRequest(
   todo: TodoItem,
   fronts: readonly BoardFront[],
   call: OrcaRuntimeCall
 ): Promise<void> {
   const front = todo.session
-    ? fronts.find((item) => item.id === todo.session!.id && !item.isArchived)
+    ? fronts.find(
+        (item) => item.id === todo.session!.id && !item.isArchived && !item.isMainWorktree
+      )
     : undefined
   const prs = todo.adoRef?.prs ?? []
   if (!front || prs.length === 0) {

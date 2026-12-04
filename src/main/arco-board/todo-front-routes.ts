@@ -1,5 +1,7 @@
 // `todo/current` and `todo/link`: the task of the calling front, and tying one to a front. A front
-// is an Orca worktree (`session`); the pane that works on it is a jump-back link (`sessions[]`).
+// is an Orca worktree, or a tab on a project's own folder (`session`); the pane that works on it is
+// a jump-back link (`sessions[]`).
+import { sameFront } from '../../shared/arco-board/front-identity'
 import { frontLabel } from '../../shared/arco-board/front-label'
 import { TODO_SESSIONS_MAX } from '../../shared/arco-board/task-normalization'
 import type { TodoItem, TodoSessionLink } from '../../shared/arco-board/task-types'
@@ -7,6 +9,7 @@ import { NO_SESSION_HERE } from './board-session-directory'
 import {
   callerScope,
   resolveSessionOwner,
+  tabOfPane,
   text,
   type BoardRouteContext,
   type BoardRouteDeps,
@@ -31,10 +34,14 @@ export function handleTodoCurrent(ctx: BoardRouteContext, deps: BoardRouteDeps):
   if (!front && !pane) {
     return failure(NO_SESSION_HERE)
   }
+  const caller = front
+    ? resolveSessionOwner('current', callerScope({}, ctx, deps.sessions), deps.sessions)
+    : null
+  const callerFront = caller && 'owner' in caller ? caller.owner : null
   const ranked = deps.store.todos
     .map((todo) => {
       const link = pane ? todo.sessions?.find((entry) => entry.terminalId === pane) : undefined
-      const held = front !== '' && todo.session?.id === front
+      const held = sameFront(todo.session, callerFront)
       return { todo, link, held }
     })
     .filter(({ link, held }) => link || held)
@@ -55,7 +62,8 @@ export function handleTodoCurrent(ctx: BoardRouteContext, deps: BoardRouteDeps):
 }
 
 /**
- * Ties a task to a front: `worktreeId` (else the caller's), plus the pane as a jump-back link.
+ * Ties a task to a front: `worktreeId` (else the caller's; on a project's own folder, the pane's
+ * tab), plus the pane as a jump-back link.
  * `check` only answers whether the tie would be taken, so a new front can refuse before it opens.
  */
 export function handleTodoLink(
@@ -70,7 +78,7 @@ export function handleTodoLink(
   }
   const todo = found.todo
   if (params.check === true) {
-    const held = todo.session && sessions.isOpen(todo.session.id) ? todo.session : null
+    const held = todo.session && sessions.isOpen(todo.session) ? todo.session : null
     if (held && params.force !== true) {
       return failure(
         `A tarefa já é da frente ${frontLabel(held)}. Feche aquela frente, ou ligue esta depois com orca todo link ${todo.id.slice(0, 8)} --force.`
@@ -79,9 +87,13 @@ export function handleTodoLink(
     return shown(todo, deps)
   }
   const worktreeId = text(params.worktreeId)
+  const scope = callerScope(params, ctx, sessions)
+  // A named front comes with the pane started on it, whose tab is the front on a project folder.
   const resolved = resolveSessionOwner(
     worktreeId || 'current',
-    callerScope(params, ctx, sessions),
+    worktreeId
+      ? { ...scope, callerSessionId: worktreeId, callerTabId: tabOfPane(params.paneKey) }
+      : scope,
     sessions
   )
   if ('error' in resolved) {

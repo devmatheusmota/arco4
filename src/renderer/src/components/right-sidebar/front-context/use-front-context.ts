@@ -13,7 +13,7 @@ import { frontWorkItemRef, selectFrontContext, type FrontContext } from './front
 import { useAdoWorkItem } from './use-ado-work-item'
 
 /** The same task and PR the front's card shows, read from the same cache entries, plus the
- *  task's Azure DevOps work item. */
+ *  task's Azure DevOps work item. On a project's own folder, the task of the tab in view. */
 export function useFrontContext(worktree: Worktree, repo: Repo | undefined): FrontContext | null {
   const t = useTranslate()
   // The keys read module state too, so they are taken inside the subscription, not memoized.
@@ -26,7 +26,11 @@ export function useFrontContext(worktree: Worktree, repo: Repo | undefined): Fro
       ] as const
     })
   )
-  const task = useFrontBoardTask(worktree.id)
+  // On a project's own folder the front is the terminal tab in view.
+  const tabId = useAppStore((s) =>
+    worktree.isMainWorktree ? (s.activeTabIdByWorktree[worktree.id] ?? null) : null
+  )
+  const task = useFrontBoardTask(worktree, tabId)
   const workItemRef = frontWorkItemRef(task)
   const workItemRead = useAdoWorkItem(
     workItemRef?.org ?? null,

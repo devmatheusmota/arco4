@@ -1,10 +1,17 @@
-// A front is an Orca worktree. The board reads them through the runtime before a route runs, so
-// `--session current`, a live holder and the project a front belongs to answer synchronously.
+// A front is an Orca worktree, or a terminal tab on a project's own folder. The board reads them
+// through the runtime before a route runs, so `--session current`, a live holder and the project a
+// front belongs to answer synchronously.
 import { TAB_REFERENCE_LENGTH, tabMatchesReference } from '../../shared/arco-board/front-reference'
 import type { BoardProject, TodoSessionOwner } from '../../shared/arco-board/task-types'
 import type { RuntimeWorktreeRecord } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 import { projectOwningCwd, sameCwd } from './board-project-resolution'
-import { NO_SESSION_HERE, orphanOwner, type BoardSessionDirectory } from './board-session-directory'
+import {
+  NO_SESSION_HERE,
+  orphanOwner,
+  type BoardSessionDirectory,
+  type SessionOwnerMatch,
+  type SessionScope
+} from './board-session-directory'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 export type BoardFront = Pick<
@@ -23,6 +30,11 @@ export type FrontTerminal = {
 }
 
 const FRONT_LIST_LIMIT = 2000
+
+const FOLDER_IS_NO_FRONT: SessionOwnerMatch = {
+  error:
+    'A pasta do projeto não é uma frente: nela, a frente é a aba. Rode o comando numa aba do app, ou passe a referência da aba (os 8 caracteres da pílula ao lado das abas).'
+}
 
 export async function readBoardFronts(
   call: OrcaRuntimeCall = orcaRuntimeCall
@@ -58,15 +70,18 @@ export function boardProjectForFront(
   )
 }
 
+/** `tabId` names the tab when the front is a project's own folder; elsewhere it is dropped. */
 export function frontOwner(
   projects: readonly BoardProject[],
   fronts: readonly BoardFront[],
   front: BoardFront,
-  agent?: string
+  agent?: string,
+  tabId?: string | null
 ): TodoSessionOwner {
   const project = boardProjectForFront(projects, fronts, front)
   return {
     id: front.id,
+    ...(front.isMainWorktree && tabId ? { tabId } : {}),
     ...(project ? { projectId: project.id } : {}),
     ...(agent ? { agent } : {}),
     ...(front.displayName ? { name: front.displayName } : {}),
@@ -108,26 +123,29 @@ export function findFront(
   return { error: `Nenhuma frente "${raw}". Veja as frentes com orca worktree list.` }
 }
 
-/** The front of the tab a reference names (see front-reference.ts); null when no tab matches. */
+/** The tab a reference names (see front-reference.ts) and its worktree; null when none matches. */
 export function findFrontByTab(
   fronts: readonly BoardFront[],
   terminals: readonly FrontTerminal[],
   ref: string
-): { front: BoardFront } | { error: string } | null {
-  const ids = new Set(
-    terminals.filter((row) => tabMatchesReference(row.tabId, ref)).map((row) => row.worktreeId)
+): { front: BoardFront; tabId: string } | { error: string } | null {
+  // The panes of one split tab share its id.
+  const tabs = new Map(
+    terminals
+      .filter((row) => row.tabId && tabMatchesReference(row.tabId, ref))
+      .map((row) => [row.tabId!, row.worktreeId])
   )
-  if (ids.size === 0) {
+  if (tabs.size === 0) {
     return null
   }
-  if (ids.size > 1) {
+  if (tabs.size > 1) {
     return {
-      error: `"${ref}" é o começo do id de abas em ${ids.size} frentes; passe o id inteiro.`
+      error: `"${ref}" é o começo do id de ${tabs.size} abas; passe o id inteiro.`
     }
   }
-  const [id] = ids
-  const front = fronts.find((item) => item.id === id)
-  return front ? { front } : { error: `A aba "${ref}" não está numa frente aberta.` }
+  const [[tabId, worktreeId]] = tabs
+  const front = fronts.find((item) => item.id === worktreeId)
+  return front ? { front, tabId } : { error: `A aba "${ref}" não está numa frente aberta.` }
 }
 
 function isCurrentWord(ref: string): boolean {
@@ -145,7 +163,10 @@ export function sessionRefNeedsTerminals(fronts: readonly BoardFront[], ref: unk
   )
 }
 
-/** `terminals` lets `--session` name a tab on a project's own folder; read only when asked for. */
+/**
+ * `terminals` lets `--session` name a tab on a project's own folder and tells whether a tab front
+ * is still open; read only when a route needs either.
+ */
 export function makeFrontDirectory(
   projects: () => readonly BoardProject[],
   fronts: readonly BoardFront[],
@@ -153,23 +174,42 @@ export function makeFrontDirectory(
 ): BoardSessionDirectory {
   const open = fronts.filter((front) => !front.isArchived)
   const byId = (id: string): BoardFront | undefined => open.find((front) => front.id === id)
+  // On a project's own folder the caller's tab is the front; another front's caller has none there.
+  const owned = (front: BoardFront, scope: SessionScope, tabId?: string): SessionOwnerMatch => {
+    if (!front.isMainWorktree) {
+      return { owner: frontOwner(projects(), fronts, front) }
+    }
+    const tab = tabId || (scope.callerSessionId === front.id ? scope.callerTabId?.trim() : '')
+    return tab
+      ? { owner: frontOwner(projects(), fronts, front, undefined, tab) }
+      : FOLDER_IS_NO_FRONT
+  }
   return {
     resolveOwner(ref, scope) {
       if (!isCurrentWord(ref)) {
         const named = findFront(open, ref)
-        const found = 'front' in named ? named : (findFrontByTab(open, terminals, ref) ?? named)
-        return 'error' in found ? found : { owner: frontOwner(projects(), fronts, found.front) }
+        if ('front' in named) {
+          return owned(named.front, scope)
+        }
+        const tab = findFrontByTab(open, terminals, ref) ?? named
+        return 'error' in tab ? tab : owned(tab.front, scope, tab.tabId)
       }
       const caller = scope.callerSessionId?.trim()
       if (!caller) {
         return { error: NO_SESSION_HERE }
       }
       const front = byId(caller)
-      return front
-        ? { owner: frontOwner(projects(), fronts, front) }
-        : { owner: orphanOwner(caller, scope.sessionCwd) }
+      return front ? owned(front, scope) : { owner: orphanOwner(caller, scope.sessionCwd) }
     },
-    isOpen: (id) => byId(id) !== undefined,
+    isOpen: (tie) => {
+      const front = byId(tie.id)
+      if (!front?.isMainWorktree) {
+        return front !== undefined
+      }
+      return Boolean(
+        tie.tabId && terminals.some((row) => row.worktreeId === front.id && row.tabId === tie.tabId)
+      )
+    },
     cwdOf: (id) => byId(id)?.path ?? null
   }
 }

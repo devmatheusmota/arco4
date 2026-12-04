@@ -4,7 +4,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { arcoKindLabel, arcoStageLabel } from '@/components/arco-board/arco-board-labels'
 import { ArcoBoardStageDot } from '@/components/arco-board/ArcoBoardStageDot'
-import { useFrontBoardTask } from '@/components/arco-board/use-arco-board-snapshot'
+import {
+  useFrontBoardTask,
+  type BoardTaskFront
+} from '@/components/arco-board/use-arco-board-snapshot'
 import { normalizeTodoKind, todoStatusOf } from '../../../../../../shared/arco-board/task-kinds'
 import { DetailHeader } from '../metadata/WorktreeCardMetadataControls'
 import {
@@ -12,16 +15,19 @@ import {
   WorktreeCardDetailSectionContent
 } from '../details/WorktreeCardDetailSection'
 
-/** The Arco board task this front (worktree) works on; its title opens it on the Tasks page. */
+/**
+ * The Arco board task this front (worktree) works on; its title opens it on the Tasks page. A
+ * project's own folder shows none: there each terminal tab is a front of its own.
+ */
 export function WorktreeCardBoardTaskSection({
-  frontId,
+  front,
   closeHover
 }: {
-  frontId: string
+  front: BoardTaskFront
   closeHover: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const todo = useFrontBoardTask(frontId)
+  const todo = useFrontBoardTask(front)
   if (!todo) {
     return null
   }
