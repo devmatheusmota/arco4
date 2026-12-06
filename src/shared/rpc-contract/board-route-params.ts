@@ -54,3 +54,18 @@ export const BoardOpenChildFront = lazyZodSchema(() =>
 
 /** `orca front presets`: the saved child-front presets. */
 export const BoardFrontPresets = lazyZodSchema(() => z.object({}))
+
+/** `orca automations watch-pr <Azure DevOps PR link>`: a one-shot wait for the calling pane. */
+export const BoardWatchAdoPr = lazyZodSchema(() =>
+  z.object({
+    url: OptionalString,
+    until: OptionalString,
+    prompt: OptionalString,
+    caller: z
+      .object({
+        worktreeId: OptionalString,
+        paneKey: OptionalString
+      })
+      .optional()
+  })
+)

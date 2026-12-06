@@ -11,7 +11,8 @@ export const BOARD_ROUTE_NAMES = [
   'project/add',
   'approval/ask',
   'approval/list',
-  'approval/withdraw'
+  'approval/withdraw',
+  'notify'
 ] as const
 
 export type BoardRouteName = (typeof BOARD_ROUTE_NAMES)[number]

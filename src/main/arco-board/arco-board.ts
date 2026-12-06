@@ -10,6 +10,7 @@
 //   await board.close() on quit: journal and history writes are async and land there.
 import { join } from 'node:path'
 import { ApprovalQueue } from './approval-queue'
+import { AdoPrPaneWatches } from './ado-pr-pane-watches'
 import { importArco3Profile, type Arco3ImportOptions } from './arco3-profile-import'
 import type { Arco3ImportRecord } from './board-snapshot-codec'
 import { createBoardRoutes, type BoardRoute, type BoardRouteName } from './board-routes'
@@ -34,6 +35,7 @@ export type ArcoBoardOptions = {
 export type ArcoBoard = {
   store: BoardStore
   approvals: ApprovalQueue
+  prWatches: AdoPrPaneWatches
   routes: Record<BoardRouteName, BoardRoute>
   dir: string
   setSessionDirectory(directory: BoardSessionDirectory): void
@@ -47,7 +49,13 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
   const dir = join(options.userDataDir, ARCO_BOARD_DIR)
   const store = await BoardStore.open(dir)
   const approvals = await ApprovalQueue.open(dir)
-  const deps: BoardRouteDeps = { store, sessions: detachedSessionDirectory, approvals }
+  const prWatches = await AdoPrPaneWatches.open(dir)
+  const deps: BoardRouteDeps = {
+    store,
+    sessions: detachedSessionDirectory,
+    approvals,
+    prWatches
+  }
   const runImport = (importOptions: Arco3ImportOptions = {}) =>
     importArco3Profile(store, { sourceFile: options.arco3ProfileFile, ...importOptions })
   if (options.importArco3OnFirstRun !== false && !store.meta.lastArco3Import) {
@@ -60,6 +68,7 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
   return {
     store,
     approvals,
+    prWatches,
     routes: createBoardRoutes(deps),
     dir,
     setSessionDirectory: (directory) => {
@@ -69,6 +78,7 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
     ensureOrcaProject: (ref, runtime) => ensureOrcaProject(store, ref, runtime),
     close: async () => {
       await approvals.flush()
+      await prWatches.flush()
       await store.close()
     }
   }

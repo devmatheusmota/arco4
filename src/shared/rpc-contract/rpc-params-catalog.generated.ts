@@ -169,7 +169,8 @@ import {
   BoardCloseFront,
   BoardFrontPresets,
   BoardOpenChildFront,
-  BoardRoute
+  BoardRoute,
+  BoardWatchAdoPr
 } from './board-route-params'
 import {
   BotAvatarRead,
@@ -1396,6 +1397,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'board.frontPresets': BoardFrontPresets,
   'board.openChildFront': BoardOpenChildFront,
   'board.route': BoardRoute,
+  'board.watchAdoPr': BoardWatchAdoPr,
   'botShare.provisionPhone': BotShareProvisionPhoneParams,
   'botShare.revokePhone': BotShareRevokePhoneParams,
   'bots.access.decide': BotAccessDecide,

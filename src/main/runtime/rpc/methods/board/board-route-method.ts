@@ -2,7 +2,8 @@ import {
   BoardCloseFront,
   BoardFrontPresets,
   BoardOpenChildFront,
-  BoardRoute
+  BoardRoute,
+  BoardWatchAdoPr
 } from '../../../../../shared/rpc-contract/board-route-params'
 import { defineMethod } from '../../core'
 
@@ -55,6 +56,16 @@ export const BOARD_METHODS = [
         presets: await readFrontPresets(board.dir),
         file: `${board.dir}/${FRONT_PRESETS_FILE}`
       }
+    }
+  }),
+  defineMethod({
+    name: 'board.watchAdoPr',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BoardWatchAdoPr,
+    handler: async ({ caller, ...params }) => {
+      const { openAdoPrPaneWatch } = await import('../../../../arco-board/ado-pr-pane-watch-open')
+      return openAdoPrPaneWatch(params, caller ?? {})
     }
   })
 ]

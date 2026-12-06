@@ -3,7 +3,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  adoVote,
   taskPullRequestRefs,
   type ArcoAdoPullRequestRef,
   type ArcoAdoPullRequestReview
@@ -12,6 +11,7 @@ import {
   adoPullRequestNews,
   adoPullRequestNewsMessage,
   adoPullRequestSnapshot,
+  parseAdoPullRequestSnapshot,
   type AdoPullRequestSnapshot
 } from '../../shared/arco-board/ado-pull-request-news'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
@@ -19,6 +19,7 @@ import type { TodoItem, TodoSessionOwner } from '../../shared/arco-board/task-ty
 import type { ArcoBoard } from './arco-board'
 import { readAdoPullRequestReview, readAdoSelfId } from './ado-pull-request-review-read'
 import { frontAgentTerminal, readBoardFronts, readFrontTerminals } from './board-fronts'
+import { pollPaneWatches } from './ado-pr-pane-watch-poll'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 const POLL_MS = 3 * 60_000
@@ -49,30 +50,12 @@ function watchedPullRequests(todos: readonly TodoItem[]): Watched[] {
   })
 }
 
-function parseSnapshot(raw: unknown): AdoPullRequestSnapshot | null {
-  if (!isJsonRecord(raw) || !isJsonRecord(raw.threads) || !isJsonRecord(raw.votes)) {
-    return null
-  }
-  const state = raw.state === 'completed' || raw.state === 'abandoned' ? raw.state : 'active'
-  const threads: Record<string, number> = {}
-  for (const [id, last] of Object.entries(raw.threads)) {
-    if (typeof last === 'number') {
-      threads[id] = last
-    }
-  }
-  return {
-    state,
-    threads,
-    votes: Object.fromEntries(Object.entries(raw.votes).map(([id, vote]) => [id, adoVote(vote)]))
-  }
-}
-
 async function readSnapshots(file: string): Promise<Record<string, AdoPullRequestSnapshot>> {
   try {
     const parsed: unknown = JSON.parse(await readFile(file, 'utf8'))
     return Object.fromEntries(
       Object.entries(isJsonRecord(parsed) ? parsed : {}).flatMap(([key, raw]) => {
-        const snapshot = parseSnapshot(raw)
+        const snapshot = parseAdoPullRequestSnapshot(raw)
         return snapshot ? [[key, snapshot]] : []
       })
     )
@@ -120,10 +103,18 @@ export function startAdoPullRequestWatch(deps: {
     known[key] = adoPullRequestSnapshot(review)
   }
 
-  /** One round over the watched PRs; false when every read failed. */
+  /** One round over the watched PRs and the panes' waits; false when every read failed. */
   const poll = async (watched: readonly Watched[]): Promise<boolean> => {
+    let answered = await pollPaneWatches(deps.board.prWatches.list(), {
+      read,
+      selfId: readAdoSelfId,
+      remove: (id) => deps.board.prWatches.remove(id),
+      call
+    })
+    if (watched.length === 0) {
+      return answered
+    }
     const [fronts, terminals] = await Promise.all([readBoardFronts(call), readFrontTerminals(call)])
-    let answered = false
     for (const item of watched) {
       const front = fronts.find((entry) => entry.id === item.owner.id && !entry.isArchived)
       const review = front ? await read(item.ref) : null
@@ -154,7 +145,7 @@ export function startAdoPullRequestWatch(deps: {
   async function round(): Promise<void> {
     timer = null
     const watched = watchedPullRequests(deps.board.store.todos)
-    if (watched.length === 0 || running) {
+    if ((watched.length === 0 && deps.board.prWatches.list().length === 0) || running) {
       return
     }
     running = true
@@ -167,11 +158,13 @@ export function startAdoPullRequestWatch(deps: {
     schedule(Math.min(POLL_MS * 2 ** failedRounds, MAX_BACKOFF_MS))
   }
 
-  const unsubscribe = deps.board.store.subscribe(() => {
+  const arm = () => {
     if (!timer && !running) {
       schedule(FIRST_POLL_MS)
     }
-  })
+  }
+  const unsubscribe = deps.board.store.subscribe(arm)
+  const unsubscribeWaits = deps.board.prWatches.subscribe(arm)
   schedule(FIRST_POLL_MS)
 
   return {
@@ -183,6 +176,7 @@ export function startAdoPullRequestWatch(deps: {
     },
     stop: () => {
       unsubscribe()
+      unsubscribeWaits()
       if (timer) {
         clearTimeout(timer)
       }

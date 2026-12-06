@@ -734,6 +734,7 @@
     "board.frontPresets",
     "board.openChildFront",
     "board.route",
+    "board.watchAdoPr",
     "bots.access.decide",
     "bots.access.list",
     "bots.access.redeem",

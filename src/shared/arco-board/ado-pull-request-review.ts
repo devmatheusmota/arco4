@@ -1,5 +1,6 @@
 // A front's Azure DevOps pull request past status and CI: who reviews it, how each one voted, and
 // which threads are still open. Pure: main reads Azure DevOps, the sidebar and the watcher read this.
+import { parseAdoRef } from './ado-ref'
 import { isJsonRecord } from './json-record'
 import type { TodoItem } from './task-types'
 
@@ -196,4 +197,13 @@ export function mapAdoPullRequestReview(
     openThreads: records(threadList).flatMap((raw) => mapThread(raw, url) ?? []),
     missingRequiredReviewer: !reviewers.some((reviewer) => reviewer.required && !reviewer.group)
   }
+}
+
+/** A PR's https://dev.azure.com/<org>/<project>/_git/<repo>/pullrequest/<id> link; null otherwise. */
+export function parseAdoPullRequestUrl(url: string): ArcoAdoPullRequestRef | null {
+  const ref = /^https?:\/\/dev\.azure\.com\//i.test(url.trim()) ? parseAdoRef(url) : null
+  const pr = ref?.prs?.[0]
+  return ref && pr?.repository
+    ? { org: ref.org, project: pr.project ?? ref.project, repository: pr.repository, id: pr.id }
+    : null
 }

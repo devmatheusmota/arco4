@@ -13,6 +13,7 @@ export type TodoUsageTopic =
   | 'delete'
   | 'project'
   | 'ask'
+  | 'notify'
 
 const SECTIONS: Record<TodoUsageTopic, string> = {
   list: `  orca todo list [--json] [--kind <tipo>] [--status <status>] [--project <nome|id>]
@@ -67,6 +68,10 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
       caixa de mensagens do Orca: leia com orca orchestration check
   orca todo ask list [--json]      os pedidos desta frente que esperam resposta
   orca todo ask cancel <id>        retira um pedido que nao vale mais`,
+  notify: `  orca todo notify <texto> [--title <titulo>] [--json]
+      avisa ele no desktop, mesmo com as notificacoes desta frente silenciadas:
+      para automacao que so fala quando entra algo (o sync agendado). O titulo
+      padrao e a tarefa desta frente; clicar no aviso traz o app`,
   project: `  orca todo project list [--json]
       os projetos do quadro: id curto, nome e diretorio. * marca o projeto
       que recebe o que for criado neste diretorio sem --project
@@ -103,7 +108,8 @@ const TOPIC_OF: Record<string, TodoUsageTopic> = {
   remove: 'delete',
   project: 'project',
   projects: 'project',
-  ask: 'ask'
+  ask: 'ask',
+  notify: 'notify'
 }
 
 export function todoUsageTopic(word: string | undefined): TodoUsageTopic | null {

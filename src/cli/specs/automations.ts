@@ -96,7 +96,7 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
     path: ['automations', 'watch-pr'],
     summary: 'Wait on a pull request until its next step is due',
     usage:
-      'orca automations watch-pr <owner/repo#n> --bot <name> [--by <time> | --for <length>] [--prompt <text>] [--name <name>] [--agent <agent> [--model <id>] [--effort <level>]] [--runs-in new|chat|chat:<id>] [--results-to chat|thread|none|channel:<channel>] [--json]',
+      'orca automations watch-pr (<owner/repo#n> --bot <name> | <Azure DevOps PR link>) [--by <time> | --for <length>] [--prompt <text>] [--name <name>] [--agent <agent> [--model <id>] [--effort <level>]] [--runs-in new|chat|chat:<id>] [--results-to chat|thread|none|channel:<channel>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'pr',
@@ -116,11 +116,13 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       "One --once wait (see `orca automations create --help`) on github.ci_finished (ci_passed and ci_failed where the bot's Orca Cloud doesn't send it yet), pr_conflicted, pr_merged, pr_closed, review, review_comment and comment for that pull request. It runs once, on the first of them, and is then deleted; to keep watching, run watch-pr again.",
       'It also runs at its deadline if nothing came first: 2 hours after it is made, unless --by <ISO time> or --for <length> (45m, 2h, 1h30m, up to a year) says otherwise. That run is told the deadline came, and to read the pull request fresh before acting.',
       "With --runs-in chat or no run target, the wait stays in the bot chat that made it and falls back to the bot's Home Chat if needed.",
-      'The name defaults to "PR <owner/repo#n>". Without --prompt, the run reads the pull request and says what it needs next.'
+      'The name defaults to "PR <owner/repo#n>". Without --prompt, the run reads the pull request and says what it needs next.',
+      'Arco: an Azure DevOps PR link (https://dev.azure.com/<org>/<project>/_git/<repo>/pullrequest/<id>) needs no bot. Run it from an Orca pane: the PR is read now, and the first news after that (a new or answered thread, a vote, the PR completed or abandoned) or the deadline reaches this pane once through its mailbox (orca orchestration check), with --prompt after it. Its own comments are not news. Polled every 3 minutes.'
     ],
     examples: [
       'orca automations watch-pr stablyai/orca#482 --bot ranger --prompt "Fix what fails, then say when it is ready to merge"',
-      'orca automations watch-pr https://github.com/stablyai/orca/pull/482 --bot ranger --for 45m'
+      'orca automations watch-pr https://github.com/stablyai/orca/pull/482 --bot ranger --for 45m',
+      'orca automations watch-pr https://dev.azure.com/org/Project/_git/repo/pullrequest/9174 --for 4h --prompt "Rode /pr-adjust 9174"'
     ]
   },
   {

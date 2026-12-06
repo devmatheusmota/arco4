@@ -1,10 +1,12 @@
 // What changed on a watched Azure DevOps PR since the last read, in words the front's agent reads.
 // The first read of a PR only records it: a front hears what came after, never the backlog.
-import type {
-  ArcoAdoPullRequestReview,
-  ArcoAdoThread,
-  ArcoAdoVote
+import {
+  adoVote,
+  type ArcoAdoPullRequestReview,
+  type ArcoAdoThread,
+  type ArcoAdoVote
 } from './ado-pull-request-review'
+import { isJsonRecord } from './json-record'
 
 export type AdoPullRequestSnapshot = {
   state: ArcoAdoPullRequestReview['state']
@@ -91,5 +93,24 @@ export function adoPullRequestNewsMessage(
   return {
     subject: `${label}: ${news.length === 1 ? '1 novidade' : `${news.length} novidades`} no Azure DevOps`,
     body: [...lines, '', tail, ...warning, review.url].join('\n')
+  }
+}
+
+/** A snapshot as `adoPullRequestSnapshot` wrote it to disk; null when it does not read as one. */
+export function parseAdoPullRequestSnapshot(raw: unknown): AdoPullRequestSnapshot | null {
+  if (!isJsonRecord(raw) || !isJsonRecord(raw.threads) || !isJsonRecord(raw.votes)) {
+    return null
+  }
+  const state = raw.state === 'completed' || raw.state === 'abandoned' ? raw.state : 'active'
+  const threads: Record<string, number> = {}
+  for (const [id, last] of Object.entries(raw.threads)) {
+    if (typeof last === 'number') {
+      threads[id] = last
+    }
+  }
+  return {
+    state,
+    threads,
+    votes: Object.fromEntries(Object.entries(raw.votes).map(([id, vote]) => [id, adoVote(vote)]))
   }
 }

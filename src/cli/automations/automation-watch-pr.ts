@@ -56,7 +56,7 @@ export function parseWatchDuration(raw: string): number {
 }
 
 /** The ISO deadline: --by as given, now plus --for, or now plus the default. */
-function watchDeadline(flags: Flags, now: number): string {
+export function watchDeadline(flags: Flags, now: number): string {
   const by = getPresentStringFlag(flags, 'by')
   const length = getPresentStringFlag(flags, 'for')
   if (by !== undefined && length !== undefined) {

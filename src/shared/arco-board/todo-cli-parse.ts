@@ -36,6 +36,7 @@ export const TODO_SUBCOMMANDS = new Set([
   'project',
   'projects',
   'ask',
+  'notify',
   'help'
 ])
 
