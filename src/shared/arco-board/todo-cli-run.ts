@@ -17,6 +17,7 @@ import {
   parseTodoList,
   parseTodoTarget
 } from './todo-cli-parse'
+import { isHelpFlag, todoHelpFor, todoUsageError } from './todo-cli-usage'
 
 export type TodoCliAnswer = { ok?: boolean; message?: string; data?: unknown }
 
@@ -72,7 +73,7 @@ async function runShow(args: string[], io: TodoCliIo): Promise<void> {
   const target = parseTodoTarget('show', args, { flags: ['--json'] })
   const [ref] = target.words
   if (!ref) {
-    throw new Error('orca todo show: informe a tarefa (id ou trecho do titulo)')
+    throw todoUsageError('show', 'orca todo show: informe a tarefa (id ou trecho do titulo)')
   }
   const answer = await io.post('todo/show', { ref })
   printTodo(answer, target.has('--json'), io, `nenhuma tarefa encontrada para "${ref}"`)
@@ -88,7 +89,7 @@ async function runLink(args: string[], io: TodoCliIo): Promise<void> {
   const target = parseTodoTarget('link', args, { flags: ['--force', '--json'] })
   const [ref] = target.words
   if (!ref) {
-    throw new Error('orca todo link: informe a tarefa (id ou trecho do titulo)')
+    throw todoUsageError('link', 'orca todo link: informe a tarefa (id ou trecho do titulo)')
   }
   const answer = await io.post('todo/link', {
     ref,
@@ -106,7 +107,7 @@ async function runDelete(args: string[], io: TodoCliIo): Promise<void> {
   const target = parseTodoTarget('delete', args, { flags: ['--yes', '-y'] })
   const [ref] = target.words
   if (!ref) {
-    throw new Error('orca todo delete: informe a tarefa (id ou trecho do titulo)')
+    throw todoUsageError('delete', 'orca todo delete: informe a tarefa (id ou trecho do titulo)')
   }
   const found = await io.post('todo/show', { ref })
   const todo = todoOf(found)
@@ -130,7 +131,7 @@ async function runDelete(args: string[], io: TodoCliIo): Promise<void> {
 async function runAdd(rest: string[], explicit: boolean, io: TodoCliIo): Promise<void> {
   const parsed = explicit ? parseTodo(rest.slice(1)) : parseTodoImplicit(rest)
   if (!parsed.title) {
-    throw new Error('orca todo: informe um titulo')
+    throw todoUsageError('add', 'orca todo: informe um titulo')
   }
   const answer = await io.post('todo', {
     title: parsed.title,
@@ -158,16 +159,16 @@ async function runProjectAdd(args: readonly string[], io: TodoCliIo): Promise<vo
     } else if (arg === '--json') {
       json = true
     } else if (arg.startsWith('--')) {
-      throw new Error(`orca todo project add: opcao desconhecida: ${arg}`)
+      throw todoUsageError('project', `orca todo project add: opcao desconhecida: ${arg}`)
     } else {
       words.push(arg)
     }
   }
   if (cwd === null) {
-    throw new Error('orca todo project add: informe o diretorio com --cwd <dir>')
+    throw todoUsageError('project', 'orca todo project add: informe o diretorio com --cwd <dir>')
   }
   if (!cwd.trim()) {
-    throw new Error('orca todo project add: --cwd sem diretorio')
+    throw todoUsageError('project', 'orca todo project add: --cwd sem diretorio')
   }
   const dir = io.resolveProjectDir(cwd)
   const name = words.join(' ').trim()
@@ -199,12 +200,20 @@ async function runProject(args: readonly string[], io: TodoCliIo): Promise<void>
   if (verb === 'add' || verb === 'new' || verb === 'create') {
     return runProjectAdd(rest, io)
   }
-  throw new Error(`orca todo project: subcomando desconhecido: ${verb ?? ''} (use: list, add)`)
+  throw todoUsageError('project', `orca todo project: subcomando desconhecido: ${verb ?? ''}`)
 }
 
 /** `rest` is everything after `todo`: `['list', '--json']`, `['edit', 'abc', '--status', 'done']`. */
 export async function runTodoCli(rest: readonly string[], io: TodoCliIo): Promise<void> {
   const [subcommand, ...args] = rest
+  if (subcommand === undefined || subcommand === 'help' || isHelpFlag(subcommand)) {
+    io.writeOut(todoHelpFor(args[0]))
+    return
+  }
+  if (args.some(isHelpFlag)) {
+    io.writeOut(todoHelpFor(subcommand))
+    return
+  }
   switch (subcommand) {
     case 'list':
     case 'ls':
@@ -233,7 +242,7 @@ export async function runTodoCli(rest: readonly string[], io: TodoCliIo): Promis
     case 'status': {
       const [ref, status] = parseTodoTarget('status', args, { words: 2 }).words
       if (!ref || !status) {
-        throw new Error('orca todo status: informe a tarefa e o status')
+        throw todoUsageError('status', 'orca todo status: informe a tarefa e o status')
       }
       const answer = await io.post('todo/edit', { ref, status })
       io.writeOut(formatTodoReceipt(status, todoOf(answer)))

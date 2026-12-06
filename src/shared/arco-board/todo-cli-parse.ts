@@ -1,5 +1,6 @@
 // argv parsing of `orca todo ...` (Arco 3 electron/cli.cjs); messages are pt-BR without accents.
 import { ALL_STATUSES_HYPHEN, KIND_STATUSES_HYPHEN, TODO_KINDS } from './task-kinds'
+import { todoUsageError, todoUsageTopic } from './todo-cli-usage'
 
 /** Words that read as a subcommand: `orca todo show abc` must not become a task named "show abc". */
 export const TODO_SUBCOMMANDS = new Set([
@@ -96,7 +97,7 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     } else if (arg === '--force') {
       parsed.force = true
     } else if (arg.startsWith('--')) {
-      throw new Error(`orca todo: opcao desconhecida: ${arg}`)
+      throw todoUsageError('add', `orca todo: opcao desconhecida: ${arg}`)
     } else {
       words.push(arg)
     }
@@ -111,7 +112,7 @@ export function parseTodoImplicit(args: readonly string[]): TodoAddArgs {
   const first = args[0] ?? ''
   if (TODO_SUBCOMMANDS.has(first.toLowerCase())) {
     throw new Error(
-      `orca todo: subcomando desconhecido: ${first}. Use: list | show | current | link | add | edit | status | delete | project`
+      `orca todo: subcomando desconhecido: ${first}. Use: list | show | current | link | add | edit | status | delete | project (orca todo <subcomando> --help mostra o uso de cada um)`
     )
   }
   const parsed = parseTodo(args)
@@ -165,14 +166,14 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
     } else if (Object.hasOwn(switches, flag)) {
       payload[switches[flag]] = true
     } else {
-      throw new Error(`orca todo edit: opcao desconhecida: ${flag}`)
+      throw todoUsageError('edit', `orca todo edit: opcao desconhecida: ${flag}`)
     }
   }
   if (!payload.ref) {
-    throw new Error('orca todo edit: informe a tarefa (id ou trecho do titulo)')
+    throw todoUsageError('edit', 'orca todo edit: informe a tarefa (id ou trecho do titulo)')
   }
   if (Object.keys(payload).length === 1) {
-    throw new Error('orca todo edit: informe o que mudar')
+    throw todoUsageError('edit', 'orca todo edit: informe o que mudar')
   }
   return payload
 }
@@ -194,7 +195,7 @@ export function parseTodoList(args: readonly string[]): TodoListArgs {
     } else if (arg === '--kind' || arg === '--status' || arg === '--project') {
       const value = (args[++index] ?? '').trim()
       if (!value || value.startsWith('--')) {
-        throw new Error(`orca todo list: ${arg} sem valor`)
+        throw todoUsageError('list', `orca todo list: ${arg} sem valor`)
       }
       if (arg === '--kind') {
         request.kind = value
@@ -204,14 +205,15 @@ export function parseTodoList(args: readonly string[]): TodoListArgs {
         request.project = value
       }
     } else if (arg.startsWith('-')) {
-      throw new Error(`orca todo list: opcao desconhecida: ${arg}`)
+      throw todoUsageError('list', `orca todo list: opcao desconhecida: ${arg}`)
     } else {
-      throw new Error(`orca todo list: argumento a mais: ${arg}`)
+      throw todoUsageError('list', `orca todo list: argumento a mais: ${arg}`)
     }
   }
   const kind = TODO_KINDS.find((entry) => entry === request.kind)
   if (request.kind && !kind) {
-    throw new Error(
+    throw todoUsageError(
+      'list',
       `orca todo list: tipo desconhecido: ${request.kind} (use: ${TODO_KINDS.join(' | ')})`
     )
   }
@@ -219,7 +221,8 @@ export function parseTodoList(args: readonly string[]): TodoListArgs {
     const status = request.status.replace(/_/g, '-')
     const known = kind ? [...KIND_STATUSES_HYPHEN[kind], 'paused', 'done'] : ALL_STATUSES_HYPHEN
     if (!known.includes(status)) {
-      throw new Error(
+      throw todoUsageError(
+        'list',
         `orca todo list: status desconhecido: ${request.status} (use: ${known.join(' | ')})`
       )
     }
@@ -234,17 +237,19 @@ export function parseTodoTarget(
   args: readonly string[],
   { flags = [], words: wanted = 1 }: { flags?: string[]; words?: number } = {}
 ): { words: string[]; has: (flag: string) => boolean } {
+  const topic = todoUsageTopic(verb.split(' ')[0])
+  const refuse = (message: string) => (topic ? todoUsageError(topic, message) : new Error(message))
   const words: string[] = []
   const seen = new Set<string>()
   for (const arg of args) {
     if (flags.includes(arg)) {
       seen.add(arg)
     } else if (arg.startsWith('--')) {
-      throw new Error(`orca todo ${verb}: opcao desconhecida: ${arg}`)
+      throw refuse(`orca todo ${verb}: opcao desconhecida: ${arg}`)
     } else if (words.length < wanted) {
       words.push(arg)
     } else {
-      throw new Error(
+      throw refuse(
         `orca todo ${verb}: argumento a mais: ${arg} (trecho do titulo com espaco vai entre aspas)`
       )
     }

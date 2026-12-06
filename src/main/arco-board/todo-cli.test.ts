@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runTodoCli } from '../../shared/arco-board/todo-cli-run'
+import { todoUsage } from '../../shared/arco-board/todo-cli-usage'
 import { BOARD_ROUTE_NAMES, createBoardRoutes } from './board-routes'
 import { detachedSessionDirectory } from './board-session-directory'
 import { BoardStore } from './board-store'
@@ -185,5 +186,16 @@ describe('orca todo (CLI output contract)', () => {
     const ref = store.todos[0].id.slice(0, 8)
     expect(await run('todo', 'delete', 'shwo', '--yes')).toBe(`apagada  ${ref}  todo  shwo abc\n`)
     expect(await run('todo', 'list')).toBe('nenhuma tarefa\n')
+  })
+
+  it('answers --help per subcommand, and a mistyped argument with that usage, without touching the board', async () => {
+    expect(await run('todo', 'add', '--help')).toBe(`${todoUsage('add')}\n`)
+    expect(await run('todo', 'help', 'rm')).toBe(`${todoUsage('delete')}\n`)
+    expect(await run('todo', 'project', 'add', '-h')).toBe(`${todoUsage('project')}\n`)
+    expect(await run('todo', '--help')).toContain(todoUsage('edit').split('\n')[0])
+    await expect(run('todo', 'edit', 'x', '--hep')).rejects.toThrow(
+      `orca todo edit: opcao desconhecida: --hep\n\nuso:\n${todoUsage('edit')}`
+    )
+    expect(store.todos).toEqual([])
   })
 })
