@@ -33324,6 +33324,15 @@
       "todo": "To do"
     },
     "titlePlaceholder": "[TASK] What needs doing",
-    "unavailable": "The task board is only available in the desktop app."
+    "unavailable": "The task board is only available in the desktop app.",
+    "adoVoteApproved": "Approved",
+    "adoVoteApprovedWithSuggestions": "Approved with suggestions",
+    "adoVoteNone": "No vote",
+    "adoVoteWaiting": "Waiting for author",
+    "adoVoteRejected": "Rejected",
+    "adoReviewerRequired": "required",
+    "adoNoRequiredReviewer": "No required person reviewer",
+    "adoOpenThreads": "Open threads: {{count}}",
+    "adoMoreThreads": "More in the PR: {{count}}"
   }
 }

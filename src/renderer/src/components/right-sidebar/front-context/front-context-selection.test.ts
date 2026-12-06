@@ -57,6 +57,7 @@ describe('selectFrontContext', () => {
         provider: 'azure-devops',
         number: 4521,
         repository: 'emr-gestao',
+        adoRef: { org: 'emr', project: 'Plataforma', repository: 'emr-gestao', id: 4521 },
         url: PR_URL,
         state: null,
         title: null
@@ -131,6 +132,7 @@ describe('selectFrontContext', () => {
       provider: 'azure-devops',
       number: 4521,
       repository: 'emr-gestao',
+      adoRef: { org: 'emr', project: 'Plataforma', repository: 'emr-gestao', id: 4521 },
       url: PR_URL,
       state: null,
       title: null

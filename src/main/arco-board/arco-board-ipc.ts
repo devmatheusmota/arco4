@@ -1,7 +1,9 @@
 // The board page's channel to the board: a snapshot to read, and the same routes `orca todo`
 // calls, so every edit from the page goes through the board's own checks.
 import { BrowserWindow, ipcMain } from 'electron'
+import type { ArcoAdoPullRequestReview } from '../../shared/arco-board/ado-pull-request-review'
 import {
+  ARCO_BOARD_ADO_REVIEW_CHANNEL,
   ARCO_BOARD_CHANGED_CHANNEL,
   ARCO_BOARD_FRONT_AGENTS,
   type ArcoBoardChange,
@@ -13,6 +15,8 @@ import {
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { parseAdoWorkItemRef, readAdoWorkItem } from './ado-work-item-read'
+import { parseAdoPullRequestRef } from './ado-pull-request-review-read'
+import { startAdoPullRequestWatch, type AdoPullRequestWatch } from './ado-pull-request-watch'
 import { openFrontFromTask } from './arco-board-open-front'
 import { readyArcoBoard, runBoardRoute } from './board-route-runner'
 
@@ -25,10 +29,10 @@ function isPageRoute(value: unknown): value is ArcoBoardRouteName {
 // A burst of edits (an import, an agent's run of `orca todo edit`) reaches the page as one ping.
 const CHANGE_PING_DELAY_MS = 50
 
-function pingWindows(change: ArcoBoardChange): void {
+function sendToWindows(channel: string, payload: ArcoBoardChange | ArcoAdoPullRequestReview): void {
   for (const target of BrowserWindow.getAllWindows()) {
     if (!target.isDestroyed() && !target.webContents.isDestroyed()) {
-      target.webContents.send(ARCO_BOARD_CHANGED_CHANNEL, change)
+      target.webContents.send(channel, payload)
     }
   }
 }
@@ -37,14 +41,19 @@ function pingWindows(change: ArcoBoardChange): void {
 export function registerArcoBoardHandlers(): void {
   let revision = 0
   let pending: ReturnType<typeof setTimeout> | null = null
+  let prWatch: AdoPullRequestWatch | null = null
   void readyArcoBoard().then(
     (board) => {
+      prWatch = startAdoPullRequestWatch({
+        board,
+        onReview: (review) => sendToWindows(ARCO_BOARD_ADO_REVIEW_CHANNEL, review)
+      })
       // Every writer (this page, `orca todo` from any pane) goes through the store.
       board.store.subscribe(() => {
         revision += 1
         pending ??= setTimeout(() => {
           pending = null
-          pingWindows({ revision })
+          sendToWindows(ARCO_BOARD_CHANGED_CHANNEL, { revision })
         }, CHANGE_PING_DELAY_MS)
       })
     },
@@ -69,6 +78,11 @@ export function registerArcoBoardHandlers(): void {
   ipcMain.handle('arcoBoard:getAdoWorkItem', async (_event, request: unknown) => {
     const ref = parseAdoWorkItemRef(request)
     return ref ? readAdoWorkItem(ref) : null
+  })
+
+  ipcMain.handle('arcoBoard:getAdoPullRequestReview', async (_event, request: unknown) => {
+    const ref = parseAdoPullRequestRef(request)
+    return ref && prWatch ? prWatch.read(ref) : null
   })
 
   ipcMain.handle(

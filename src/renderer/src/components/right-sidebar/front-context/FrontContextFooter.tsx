@@ -10,6 +10,7 @@ import { ReviewIcon } from '@/components/sidebar/workspace-card/review/worktree-
 import { ReviewChecksIndicator } from '@/components/sidebar/workspace-card/metadata/WorktreeCardMetadataStatusBadges'
 import { getTaskPageGitHubWorkItemStateLabel } from '@/components/task-page/github/listing/task-page-github-work-item-status'
 import { normalizeTodoKind, todoStatusOf } from '../../../../../shared/arco-board/task-kinds'
+import type { ArcoAdoPullRequestReview } from '../../../../../shared/arco-board/ado-pull-request-review'
 import type { TodoItem } from '../../../../../shared/arco-board/task-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
@@ -20,6 +21,8 @@ import {
   type FrontWorkItem
 } from './front-context-selection'
 import { useFrontContext } from './use-front-context'
+import { useAdoPullRequestReview } from './use-ado-pull-request-review'
+import { FrontPullRequestReview } from './FrontPullRequestReview'
 
 const LINK_CLASS =
   'rounded-sm text-left text-xs font-medium leading-snug text-foreground underline decoration-muted-foreground/50 underline-offset-2 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
@@ -221,10 +224,13 @@ function FrontPullRequestRow({
 /** The front's board task, work item and PR, pinned under the file tree; each only with data. */
 export function FrontContextSection({
   context,
+  review,
   onOpenTask,
   onOpenUrl
 }: {
   context: FrontContext | null
+  /** The Azure DevOps PR's reviewers and open threads, once main has read them. */
+  review?: ArcoAdoPullRequestReview | null
   onOpenTask: (taskId: string) => void
   onOpenUrl: (url: string) => void
 }): React.JSX.Element | null {
@@ -245,6 +251,9 @@ export function FrontContextSection({
       {context.pullRequest ? (
         <FrontPullRequestRow pullRequest={context.pullRequest} onOpenUrl={onOpenUrl} />
       ) : null}
+      {context.pullRequest && review ? (
+        <FrontPullRequestReview review={review} onOpenUrl={onOpenUrl} />
+      ) : null}
     </section>
   )
 }
@@ -260,6 +269,7 @@ export function FrontContextFooter({
   repo: Repo | undefined
 }): React.JSX.Element | null {
   const context = useFrontContext(worktree, repo)
+  const review = useAdoPullRequestReview(context?.pullRequest?.adoRef ?? null)
   const openUrl = React.useCallback(
     // The system browser holds the Azure DevOps sign-in; the workspace browser has none.
     (url: string) => {
@@ -267,5 +277,12 @@ export function FrontContextFooter({
     },
     [worktree.id]
   )
-  return <FrontContextSection context={context} onOpenTask={openTask} onOpenUrl={openUrl} />
+  return (
+    <FrontContextSection
+      context={context}
+      review={review}
+      onOpenTask={openTask}
+      onOpenUrl={openUrl}
+    />
+  )
 }

@@ -1,6 +1,8 @@
 import { ipcRenderer } from 'electron'
 import type { PreloadApi } from '../../api-types'
+import type { ArcoAdoPullRequestReview } from '../../../shared/arco-board/ado-pull-request-review'
 import {
+  ARCO_BOARD_ADO_REVIEW_CHANNEL,
   ARCO_BOARD_CHANGED_CHANNEL,
   type ArcoBoardChange
 } from '../../../shared/arco-board/arco-board-ipc-types'
@@ -10,6 +12,13 @@ export const arcoBoardApi = {
   runRoute: (route, params) => ipcRenderer.invoke('arcoBoard:runRoute', route, params),
   openFront: (request) => ipcRenderer.invoke('arcoBoard:openFront', request),
   getAdoWorkItem: (ref) => ipcRenderer.invoke('arcoBoard:getAdoWorkItem', ref),
+  getAdoPullRequestReview: (ref) => ipcRenderer.invoke('arcoBoard:getAdoPullRequestReview', ref),
+  onAdoPullRequestReview: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, review: ArcoAdoPullRequestReview): void =>
+      callback(review)
+    ipcRenderer.on(ARCO_BOARD_ADO_REVIEW_CHANNEL, listener)
+    return () => ipcRenderer.removeListener(ARCO_BOARD_ADO_REVIEW_CHANNEL, listener)
+  },
   onChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, change: ArcoBoardChange): void =>
       callback(change)

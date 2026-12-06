@@ -1,6 +1,7 @@
 import { arcoAdoLinks } from '@/components/arco-board/arco-board-ado-links'
 import { withBoardTaskReviewUrl } from '@/components/sidebar/workspace-card/review/board-task-review-url'
 import type { WorktreeCardPrDisplay } from '@/components/sidebar/workspace-card/review/worktree-card-pr-display'
+import type { ArcoAdoPullRequestRef } from '../../../../../shared/arco-board/ado-pull-request-review'
 import { parseAdoRef } from '../../../../../shared/arco-board/ado-ref'
 import type {
   ArcoAdoWorkItem,
@@ -26,6 +27,8 @@ export type FrontPullRequest = {
   title: string | null
   status?: CheckStatus
   checksSummary?: ProviderCheckSummary
+  /** Azure DevOps only, once its org, project and repository are known: reviewers and threads. */
+  adoRef: ArcoAdoPullRequestRef | null
 }
 
 export type FrontWorkItem = {
@@ -72,15 +75,32 @@ function adoRepository(task: TodoItem | null, number: number, url: string | null
   return fromTask ?? (url ? (parseAdoRef(url)?.prs?.[0]?.repository ?? null) : null)
 }
 
+/** The task's org and project, else the PR link's; a PR read needs all three names. */
+function adoPullRequestRef(
+  task: TodoItem | null,
+  number: number,
+  repository: string | null,
+  url: string | null
+): ArcoAdoPullRequestRef | null {
+  const fromUrl = url ? parseAdoRef(url) : null
+  const listed = task?.adoRef?.prs?.find((pr) => pr.id === number)
+  const org = task?.adoRef?.org ?? fromUrl?.org
+  const project = listed?.project ?? task?.adoRef?.project ?? fromUrl?.project
+  return org && project && repository ? { org, project, repository, id: number } : null
+}
+
 function fromReview(review: WorktreeCardPrDisplay, task: TodoItem | null): FrontPullRequest | null {
   if (review.provider === 'unsupported') {
     return null
   }
   const url = review.url || null
+  const repository =
+    review.provider === 'azure-devops' ? adoRepository(task, review.number, url) : null
   return {
     provider: review.provider,
     number: review.number,
-    repository: review.provider === 'azure-devops' ? adoRepository(task, review.number, url) : null,
+    repository,
+    adoRef: repository ? adoPullRequestRef(task, review.number, repository, url) : null,
     url,
     state: review.state ?? null,
     // Without a state the title is a "Loading PR..." placeholder, not the PR's own.
@@ -101,6 +121,7 @@ function fromTask(task: TodoItem | null): FrontPullRequest | null {
     provider: 'azure-devops',
     number: pr.id,
     repository: pr.repository ?? null,
+    adoRef: adoPullRequestRef(task, pr.id, pr.repository ?? null, link?.url ?? null),
     url: link?.url ?? null,
     state: null,
     title: null

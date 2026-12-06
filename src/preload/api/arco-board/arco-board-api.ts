@@ -1,4 +1,8 @@
 import type {
+  ArcoAdoPullRequestRef,
+  ArcoAdoPullRequestReview
+} from '../../../shared/arco-board/ado-pull-request-review'
+import type {
   ArcoAdoWorkItem,
   ArcoAdoWorkItemRef,
   ArcoBoardChange,
@@ -19,5 +23,8 @@ export type ArcoBoardApi = {
   openFront: (request: ArcoBoardOpenFrontRequest) => Promise<ArcoBoardOpenFrontResult>
   /** Null without an Azure DevOps token, or when the read fails. */
   getAdoWorkItem: (ref: ArcoAdoWorkItemRef) => Promise<ArcoAdoWorkItem | null>
+  /** Reviewers, votes and open threads; null without a token, or when the read fails. */
+  getAdoPullRequestReview: (ref: ArcoAdoPullRequestRef) => Promise<ArcoAdoPullRequestReview | null>
+  onAdoPullRequestReview: (callback: (review: ArcoAdoPullRequestReview) => void) => () => void
   onChanged: (callback: (change: ArcoBoardChange) => void) => () => void
 }

@@ -32413,6 +32413,15 @@
       "todo": "A fazer"
     },
     "titlePlaceholder": "[TASK] O que precisa ser feito",
-    "unavailable": "O quadro de tarefas só existe no app desktop."
+    "unavailable": "O quadro de tarefas só existe no app desktop.",
+    "adoVoteApproved": "Aprovou",
+    "adoVoteApprovedWithSuggestions": "Aprovou com sugestões",
+    "adoVoteNone": "Sem voto",
+    "adoVoteWaiting": "Esperando o autor",
+    "adoVoteRejected": "Rejeitou",
+    "adoReviewerRequired": "obrigatório",
+    "adoNoRequiredReviewer": "Nenhuma pessoa como revisor obrigatório",
+    "adoOpenThreads": "Threads abertas: {{count}}",
+    "adoMoreThreads": "Mais no PR: {{count}}"
   }
 }

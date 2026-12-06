@@ -2,6 +2,8 @@
 import type { BoardProject, TodoItem } from './task-types'
 
 export const ARCO_BOARD_CHANGED_CHANNEL = 'arcoBoard:changed'
+/** Every Azure DevOps PR review main reads, so an open sidebar follows the watch. */
+export const ARCO_BOARD_ADO_REVIEW_CHANNEL = 'arcoBoard:adoPullRequestReview'
 
 export type ArcoBoardSnapshot = {
   /** Grows with every change in main, so a page can drop a reply older than what it shows. */
