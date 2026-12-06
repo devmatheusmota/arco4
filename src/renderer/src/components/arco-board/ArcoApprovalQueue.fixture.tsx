@@ -11,6 +11,7 @@ const base: ArcoApprovalRequest = {
   action: 'Mensagem no Teams',
   destination: 'Lucca Ferreira',
   text: 'Lucca, subi o ajuste do !12611 com o RN-04 conforme a thread do !12563.\nPode dar uma olhada quando der?',
+  copyable: true,
   status: 'pending',
   answeredAt: null,
   answerText: null
@@ -23,6 +24,7 @@ const requests: ArcoApprovalRequest[] = [
     id: 'kQ8wE2rT5yU1iO9pA3sDf',
     action: 'Comentário no card 24180',
     destination: 'Azure DevOps',
+    copyable: false,
     text: 'PR !12611 aprovado pelo Pedro. Pré-requisito de deploy: rodar a migration 0042 antes do pod assessment.'
   }
 ]

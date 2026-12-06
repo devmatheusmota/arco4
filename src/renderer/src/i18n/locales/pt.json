@@ -32452,6 +32452,8 @@
     "escutaDue": "prazo {{day}}",
     "escutaToTask": "Virar tarefa",
     "escutaDiscard": "Descartar",
-    "escutaFailed": "A escuta não respondeu."
+    "escutaFailed": "A escuta não respondeu.",
+    "approvalCopy": "Copiar",
+    "approvalCopyEdited": "Copiar o texto editado"
   }
 }

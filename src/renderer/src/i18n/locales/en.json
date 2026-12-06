@@ -33363,6 +33363,8 @@
     "escutaDue": "due {{day}}",
     "escutaToTask": "Make a task",
     "escutaDiscard": "Discard",
-    "escutaFailed": "The escuta did not answer."
+    "escutaFailed": "The escuta did not answer.",
+    "approvalCopy": "Copy",
+    "approvalCopyEdited": "Copy edited text"
   }
 }

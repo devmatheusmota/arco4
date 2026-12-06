@@ -39,6 +39,7 @@ export async function runTodoAsk(args: readonly string[], io: TodoCliIo): Promis
   }
   const values: Record<string, string> = {}
   let json = false
+  let copy = false
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]!
     const flag = {
@@ -51,6 +52,8 @@ export async function runTodoAsk(args: readonly string[], io: TodoCliIo): Promis
       values[flag] = args[++index] ?? ''
     } else if (arg === '--json') {
       json = true
+    } else if (arg === '--copy') {
+      copy = true
     } else {
       throw todoUsageError(
         'ask',
@@ -65,7 +68,8 @@ export async function runTodoAsk(args: readonly string[], io: TodoCliIo): Promis
   const answer = await io.post('approval/ask', {
     action: values.action ?? '',
     destination: values.destination ?? '',
-    text: text ?? ''
+    text: text ?? '',
+    ...(copy ? { copy: true } : {})
   })
   const request = answerData(answer).request
   const filed = isJsonRecord(request) ? request : {}

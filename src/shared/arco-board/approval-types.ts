@@ -2,7 +2,13 @@
 // merge): the exact text, where it goes and what it does. The answer returns to that pane.
 import { isJsonRecord } from './json-record'
 
-export type ArcoApprovalStatus = 'pending' | 'approved' | 'edited' | 'refused' | 'withdrawn'
+export type ArcoApprovalStatus =
+  | 'pending'
+  | 'approved'
+  | 'edited'
+  | 'copied'
+  | 'refused'
+  | 'withdrawn'
 
 export type ArcoApprovalRequest = {
   id: string
@@ -15,6 +21,8 @@ export type ArcoApprovalRequest = {
   action: string
   destination: string
   text: string
+  /** `--copy`: he may answer "copy" (the agent copies the text for him instead of sending it). */
+  copyable: boolean
   status: ArcoApprovalStatus
   answeredAt: number | null
   /** Edited: the text as he left it. Refused: why, when he said. */
@@ -24,6 +32,8 @@ export type ArcoApprovalRequest = {
 export type ArcoApprovalDecision =
   | { id: string; decision: 'approve' }
   | { id: string; decision: 'edit'; text: string }
+  /** Text: the edited one, when he copied from the editor. */
+  | { id: string; decision: 'copy'; text?: string }
   | { id: string; decision: 'refuse'; note: string }
 
 export const APPROVAL_LIMITS = { action: 200, destination: 200, text: 20_000, note: 2_000 } as const
@@ -45,6 +55,12 @@ export function parseApprovalDecision(value: unknown): ArcoApprovalDecision | nu
     const text = field(value.text, APPROVAL_LIMITS.text)
     return text ? { id, decision: 'edit', text } : null
   }
+  if (value.decision === 'copy') {
+    const text = value.text === undefined ? null : field(value.text, APPROVAL_LIMITS.text)
+    return value.text === undefined || text
+      ? { id, decision: 'copy', ...(text ? { text } : {}) }
+      : null
+  }
   if (value.decision === 'refuse') {
     const note = typeof value.note === 'string' ? value.note.trim() : ''
     return note.length <= APPROVAL_LIMITS.note ? { id, decision: 'refuse', note } : null
@@ -55,7 +71,7 @@ export function parseApprovalDecision(value: unknown): ArcoApprovalDecision | nu
 /** What `orca todo ask` sends; a missing or oversized field is named in the refusal. */
 export function parseApprovalAsk(
   params: Record<string, unknown>
-): { action: string; destination: string; text: string } | { error: string } {
+): { action: string; destination: string; text: string; copyable: boolean } | { error: string } {
   const action = field(params.action, APPROVAL_LIMITS.action)
   const destination = field(params.destination, APPROVAL_LIMITS.destination)
   const text = field(params.text, APPROVAL_LIMITS.text)
@@ -70,7 +86,12 @@ export function parseApprovalAsk(
       error: `informe o texto exato com --text ou --text-file (ate ${APPROVAL_LIMITS.text} caracteres)`
     }
   }
-  return { action: action.trim(), destination: destination.trim(), text }
+  return {
+    action: action.trim(),
+    destination: destination.trim(),
+    text,
+    copyable: params.copy === true
+  }
 }
 
 /** The mail the asking agent gets back: the decision, and the text to use word for word. */
@@ -90,6 +111,11 @@ export function approvalAnswerMessage(request: ArcoApprovalRequest): {
       return {
         subject: `${head} aprovado com edição: ${request.action}`,
         body: `${where}\n\nAprovado com o texto editado por ele. Use este no lugar do seu, exatamente como está:\n\n${request.answerText ?? request.text}`
+      }
+    case 'copied':
+      return {
+        subject: `${head} copiar: ${request.action}`,
+        body: `${where}\n\nNão envie: ele pediu para copiar. Copie para o clipboard dele, exatamente como está:\n\n${request.answerText ?? request.text}`
       }
     case 'pending':
     case 'refused':

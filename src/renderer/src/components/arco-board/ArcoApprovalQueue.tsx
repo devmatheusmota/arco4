@@ -1,5 +1,5 @@
 import React from 'react'
-import { Check, PencilLine, X } from 'lucide-react'
+import { Check, ClipboardCopy, PencilLine, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -102,6 +102,17 @@ export function ArcoApprovalCard({
               <Check className="size-3.5" />
               {t('arcoBoard.approvalApprove', 'Approve')}
             </Button>
+            {request.copyable ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void send({ id: request.id, decision: 'copy' })}
+              >
+                <ClipboardCopy className="size-3.5" />
+                {t('arcoBoard.approvalCopy', 'Copy')}
+              </Button>
+            ) : null}
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => setMode('edit')}>
               <PencilLine className="size-3.5" />
               {t('arcoBoard.approvalEdit', 'Edit')}
@@ -129,6 +140,17 @@ export function ArcoApprovalCard({
                 ? t('arcoBoard.approvalApproveEdited', 'Approve edited text')
                 : t('arcoBoard.approvalRefuseConfirm', 'Refuse')}
             </Button>
+            {mode === 'edit' && request.copyable ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy || !draft.trim()}
+                onClick={() => void send({ id: request.id, decision: 'copy', text: draft })}
+              >
+                <ClipboardCopy className="size-3.5" />
+                {t('arcoBoard.approvalCopyEdited', 'Copy edited text')}
+              </Button>
+            ) : null}
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setMode('view')}>
               {t('arcoBoard.approvalCancel', 'Cancel')}
             </Button>

@@ -60,12 +60,14 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
       --force                 troca a frente mesmo com outra ja amarrada`,
   status: `  orca todo status <ref> <status>   atalho para --status`,
   delete: `  orca todo delete <ref> [--yes]    apaga a tarefa; --yes dispensa a confirmacao`,
-  ask: `  orca todo ask --action <acao> --to <destino> (--text <texto> | --text-file <arquivo>) [--json]
+  ask: `  orca todo ask --action <acao> --to <destino> (--text <texto> | --text-file <arquivo>) [--copy] [--json]
       pede o ok dele antes de uma acao para fora (mensagem no Teams, comentario
       no ADO, merge): o texto exato, para onde vai e o que faz. O pedido entra na
       fila "Precisa de mim" do board e no rodape desta frente; a resposta (aprovado,
       aprovado com o texto editado por ele, ou recusado) chega a esta sessao pela
       caixa de mensagens do Orca: leia com orca orchestration check
+      --copy                  o card ganha "Copiar": a resposta "copiar" pede que
+                              voce copie o texto para o clipboard dele, sem enviar
   orca todo ask list [--json]      os pedidos desta frente que esperam resposta
   orca todo ask cancel <id>        retira um pedido que nao vale mais`,
   notify: `  orca todo notify <texto> [--title <titulo>] [--json]

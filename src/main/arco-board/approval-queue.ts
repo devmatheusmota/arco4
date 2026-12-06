@@ -14,7 +14,7 @@ const ANSWERED_KEPT = 50
 
 export type ApprovalAsk = Pick<
   ArcoApprovalRequest,
-  'front' | 'taskId' | 'taskTitle' | 'action' | 'destination' | 'text'
+  'front' | 'taskId' | 'taskTitle' | 'action' | 'destination' | 'text' | 'copyable'
 >
 
 function parseRequest(raw: unknown): ArcoApprovalRequest | null {
@@ -33,7 +33,7 @@ function parseRequest(raw: unknown): ArcoApprovalRequest | null {
   ) {
     return null
   }
-  const known = ['pending', 'approved', 'edited', 'refused', 'withdrawn'] as const
+  const known = ['pending', 'approved', 'edited', 'copied', 'refused', 'withdrawn'] as const
   const nullableText = (value: unknown) => (typeof value === 'string' ? value : null)
   return {
     id,
@@ -44,6 +44,7 @@ function parseRequest(raw: unknown): ArcoApprovalRequest | null {
     action,
     destination,
     text,
+    copyable: raw.copyable === true,
     status: known.find((entry) => entry === status) ?? 'withdrawn',
     answeredAt: typeof raw.answeredAt === 'number' ? raw.answeredAt : null,
     answerText: nullableText(raw.answerText)
@@ -106,19 +107,19 @@ export class ApprovalQueue {
 
   /** Null when the ask is unknown or already closed: an answer counts once. */
   answer(decision: ArcoApprovalDecision): ArcoApprovalRequest | null {
-    const status =
-      decision.decision === 'approve'
-        ? 'approved'
-        : decision.decision === 'edit'
-          ? 'edited'
-          : 'refused'
-    const answerText =
-      decision.decision === 'edit'
-        ? decision.text
-        : decision.decision === 'refuse'
-          ? decision.note || null
+    switch (decision.decision) {
+      case 'approve':
+        return this.close(decision.id, 'approved', null)
+      case 'edit':
+        return this.close(decision.id, 'edited', decision.text)
+      case 'copy':
+        // Only an ask made with --copy offers it: a merge has nothing to copy.
+        return this.find(decision.id)?.copyable
+          ? this.close(decision.id, 'copied', decision.text ?? null)
           : null
-    return this.close(decision.id, status, answerText)
+      case 'refuse':
+        return this.close(decision.id, 'refused', decision.note || null)
+    }
   }
 
   withdraw(ref: string): ArcoApprovalRequest | null {

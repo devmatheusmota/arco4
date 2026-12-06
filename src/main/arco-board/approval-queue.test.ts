@@ -16,12 +16,15 @@ it('keeps a pending ask across a restart, and takes one answer for it, never a s
     taskTitle: null,
     action: 'mensagem no Teams',
     destination: 'Lucca',
-    text: 'Subi o PR !12611, pode revisar?'
+    text: 'Subi o PR !12611, pode revisar?',
+    copyable: false
   })
   await queue.flush()
 
   const reopened = await ApprovalQueue.open(dir)
   expect(reopened.pending).toEqual([asked])
+  // Asked without --copy (a merge, a comment): "copy" is no answer to it.
+  expect(reopened.answer({ id: asked.id, decision: 'copy' })).toBeNull()
   const edited = reopened.answer({
     id: asked.id.slice(0, 8),
     decision: 'edit',
