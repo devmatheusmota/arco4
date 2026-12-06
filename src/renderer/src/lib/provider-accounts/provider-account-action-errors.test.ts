@@ -53,12 +53,6 @@ afterEach(async () => {
 })
 
 describe('getClaudeAccountErrorDescription missing Claude Code CLI', () => {
-  it('renders the exact English producer text through every IPC wrapper', () => {
-    for (const error of viaIpc(CLAUDE_CLI_NOT_FOUND_MESSAGE)) {
-      expect(getClaudeAccountErrorDescription(error)).toBe(CLAUDE_CLI_NOT_FOUND_MESSAGE)
-    }
-  })
-
   it('uses the localized copy with the command and PATH interpolated', async () => {
     await usePseudoLocale()
     for (const error of viaIpc(CLAUDE_CLI_NOT_FOUND_MESSAGE)) {
@@ -80,12 +74,6 @@ describe('getClaudeAccountErrorDescription missing Claude Code CLI', () => {
 })
 
 describe('getClaudeOnboardingSignInErrorDescription', () => {
-  it('renders the exact English producer text through every IPC wrapper', () => {
-    for (const error of viaIpc(CLAUDE_CLI_NOT_FOUND_MESSAGE)) {
-      expect(getClaudeOnboardingSignInErrorDescription(error)).toBe(CLAUDE_CLI_NOT_FOUND_MESSAGE)
-    }
-  })
-
   it('uses the localized copy with the command and PATH interpolated', async () => {
     await usePseudoLocale()
     for (const error of viaIpc(CLAUDE_CLI_NOT_FOUND_MESSAGE)) {

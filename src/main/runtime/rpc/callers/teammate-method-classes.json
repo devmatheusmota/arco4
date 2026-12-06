@@ -730,6 +730,8 @@
     "bitbucket.connect",
     "bitbucket.disconnect",
     "bitbucket.status",
+    "board.closeFront",
+    "board.route",
     "bots.access.decide",
     "bots.access.list",
     "bots.access.redeem",

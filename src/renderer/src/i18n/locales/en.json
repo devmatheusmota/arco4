@@ -27168,8 +27168,7 @@
       "clearButton": "Clear"
     },
     "automaticSwitch": {
-      "saveFailed": "Could not save automatic account switching",
-      "title": "Switch accounts automatically"
+      "saveFailed": "Could not save automatic account switching"
     }
   },
   "fileSearch": {
