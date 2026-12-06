@@ -156,6 +156,10 @@ export function handleTodoAdd(
   }
   const notes = normalizeTodoNotes(params.notes)
   const adoRef = normalizeAdoRef(ado.adoRef)
+  const parentId = text(params.parentId)
+  if (parentId && !store.getTodo(parentId)) {
+    return failure('A tarefa mãe não está no quadro.')
+  }
   const status = statusPicked.status
   const todo: TodoItem = {
     id: store.newTaskId(),
@@ -170,7 +174,8 @@ export function handleTodoAdd(
     ...(project.projectId ? { projectId: project.projectId } : {}),
     ...(notes ? { notes } : {}),
     ...(adoRef ? { adoRef } : {}),
-    ...(session ? { session } : {})
+    ...(session ? { session } : {}),
+    ...(parentId ? { parentId } : {})
   }
   store.addTodo(todo, ctx.source ?? 'cli')
   return { ok: true, message: 'criada', data: { todo: store.getTodo(todo.id) ?? todo } }

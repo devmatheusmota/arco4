@@ -9,7 +9,7 @@ import type {
 import { ARCO_BOARD_FRONT_AGENTS } from '../../shared/arco-board/arco-board-ipc-types'
 import { normalizeTodoKind, resolveTodoStatusForKind } from '../../shared/arco-board/task-kinds'
 import type { ArcoBoard } from './arco-board'
-import { boardRepoRuntime } from './arco-board-services'
+import { boardRepoRuntime } from './arco-board-repo-runtime'
 import { readBoardFronts } from './board-fronts'
 import { runBoardRoute } from './board-route-runner'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
@@ -65,7 +65,12 @@ export async function openFrontFromTask(
   if (request.worktree === 'new') {
     target = {
       kind: 'create-worktree',
-      create: { repo: `id:${ensured.repoId}`, name, activate: false }
+      create: {
+        repo: `id:${ensured.repoId}`,
+        name,
+        activate: false,
+        ...(request.parentWorktreeId ? { parentWorktree: `id:${request.parentWorktreeId}` } : {})
+      }
     }
   } else {
     const fronts = await readBoardFronts(call)

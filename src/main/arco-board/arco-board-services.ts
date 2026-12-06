@@ -6,17 +6,11 @@ import { scrubArco3PaneEnv } from './arco3-pane-env'
 import { seedOrcaSidebarFromBoard } from './arco-board-sidebar-seed'
 import { initArcoBoard } from './arco-board-instance'
 import type { OrcaRepoRuntime } from './orca-project-bridge'
-
-let repos: OrcaRepoRuntime | null = null
-
-/** Orca's repo registry, for a front opened on a board project Orca does not know yet. */
-export function boardRepoRuntime(): OrcaRepoRuntime | null {
-  return repos
-}
+import { setBoardRepoRuntime } from './arco-board-repo-runtime'
 
 export async function startArcoBoardServices(runtime: OrcaRepoRuntime): Promise<void> {
   scrubArco3PaneEnv(process.env)
-  repos = runtime
+  setBoardRepoRuntime(runtime)
   try {
     const board = await initArcoBoard(app.getPath('userData'))
     markArcoBoardRunning()

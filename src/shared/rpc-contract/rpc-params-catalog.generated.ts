@@ -165,7 +165,12 @@ import {
   AutomationRuns,
   AutomationUpdate
 } from './automations/automation-params'
-import { BoardCloseFront, BoardRoute } from './board-route-params'
+import {
+  BoardCloseFront,
+  BoardFrontPresets,
+  BoardOpenChildFront,
+  BoardRoute
+} from './board-route-params'
 import {
   BotAvatarRead,
   BotAvatarUpload,
@@ -1388,6 +1393,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bitbucket.disconnect': null,
   'bitbucket.status': null,
   'board.closeFront': BoardCloseFront,
+  'board.frontPresets': BoardFrontPresets,
+  'board.openChildFront': BoardOpenChildFront,
   'board.route': BoardRoute,
   'botShare.provisionPhone': BotShareProvisionPhoneParams,
   'botShare.revokePhone': BotShareRevokePhoneParams,

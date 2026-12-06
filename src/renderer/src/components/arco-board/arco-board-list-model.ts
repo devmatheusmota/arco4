@@ -48,6 +48,8 @@ export type ArcoBoardTaskRow = {
   kind: TodoKind
   status: TodoStatus
   projectName: string | null
+  /** The task its child front was opened from, when it is still on the board. */
+  motherTitle: string | null
 }
 
 export type ArcoBoardRow = ArcoBoardSectionRow | ArcoBoardTaskRow
@@ -164,6 +166,23 @@ function groupByStage(
   return groups
 }
 
+/** A child front's task right under its mother, when both are in the same group. */
+function besideMother(todos: readonly TodoItem[]): TodoItem[] {
+  const present = new Set(todos.map((todo) => todo.id))
+  const isChild = (todo: TodoItem) => Boolean(todo.parentId && present.has(todo.parentId))
+  const ordered: TodoItem[] = []
+  const place = (todo: TodoItem, depth: number) => {
+    ordered.push(todo)
+    if (depth < 4) {
+      todos
+        .filter((child) => child.parentId === todo.id)
+        .forEach((child) => place(child, depth + 1))
+    }
+  }
+  todos.filter((todo) => !isChild(todo)).forEach((todo) => place(todo, 0))
+  return ordered.length === todos.length ? ordered : [...todos]
+}
+
 export function buildArcoBoardRows(
   todos: readonly TodoItem[],
   projects: readonly BoardProject[],
@@ -173,6 +192,7 @@ export function buildArcoBoardRows(
 ): ArcoBoardRows {
   const matches = arcoBoardQueryMatcher(filters.query)
   const projectName = new Map(projects.map((project) => [project.id, project.name]))
+  const titleOf = new Map(todos.map((todo) => [todo.id, todo.title]))
   const open: TodoItem[] = []
   const done: TodoItem[] = []
   for (const todo of todos) {
@@ -218,7 +238,9 @@ export function buildArcoBoardRows(
     if (isCollapsed) {
       continue
     }
-    const ordered = group.key === DONE_SECTION_KEY ? group.todos : [...group.todos].sort(byPriority)
+    const ordered = besideMother(
+      group.key === DONE_SECTION_KEY ? group.todos : [...group.todos].sort(byPriority)
+    )
     for (const todo of ordered) {
       rows.push({
         type: 'task',
@@ -226,7 +248,8 @@ export function buildArcoBoardRows(
         todo,
         kind: normalizeTodoKind(todo.kind),
         status: todoStatusOf(todo),
-        projectName: todo.projectId ? (projectName.get(todo.projectId) ?? null) : null
+        projectName: todo.projectId ? (projectName.get(todo.projectId) ?? null) : null,
+        motherTitle: todo.parentId ? (titleOf.get(todo.parentId) ?? null) : null
       })
     }
   }

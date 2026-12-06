@@ -1,4 +1,9 @@
-import { BoardCloseFront, BoardRoute } from '../../../../../shared/rpc-contract/board-route-params'
+import {
+  BoardCloseFront,
+  BoardFrontPresets,
+  BoardOpenChildFront,
+  BoardRoute
+} from '../../../../../shared/rpc-contract/board-route-params'
 import { defineMethod } from '../../core'
 
 /** The Arco task board behind `orca todo`; answers `{ ok, message?, data? }` as the routes do. */
@@ -22,6 +27,34 @@ export const BOARD_METHODS = [
     handler: async ({ front, force, caller }) => {
       const { closeFront } = await import('../../../../arco-board/front-close')
       return closeFront({ front, force }, caller ?? {})
+    }
+  }),
+  defineMethod({
+    // `orca front child`: answers once the child front has opened.
+    name: 'board.openChildFront',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BoardOpenChildFront,
+    handler: async ({ caller, ...params }) => {
+      const { openChildFront } = await import('../../../../arco-board/child-front-open')
+      return openChildFront(params, caller ?? {})
+    }
+  }),
+  defineMethod({
+    name: 'board.frontPresets',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BoardFrontPresets,
+    handler: async () => {
+      const [{ readyArcoBoard }, { readFrontPresets, FRONT_PRESETS_FILE }] = await Promise.all([
+        import('../../../../arco-board/board-route-runner'),
+        import('../../../../arco-board/child-front-open')
+      ])
+      const board = await readyArcoBoard()
+      return {
+        presets: await readFrontPresets(board.dir),
+        file: `${board.dir}/${FRONT_PRESETS_FILE}`
+      }
     }
   })
 ]

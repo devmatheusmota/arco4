@@ -33241,7 +33241,9 @@
       "session": "Session",
       "stage": "Stage",
       "tags": "Tags",
-      "title": "Title"
+      "title": "Title",
+      "mother": "Mother task",
+      "children": "Child fronts"
     },
     "focusSession": "Go to session",
     "frontAgent": "Agent",
@@ -33349,6 +33351,7 @@
     "concludeFront": "Conclude front",
     "concludeFrontHint": "Clean and pushed: the front runs its handoff and closes",
     "frontConcluded": "Front concluding",
-    "frontNotConcluded": "The front was not concluded."
+    "frontNotConcluded": "The front was not concluded.",
+    "childOf": "Child of {{title}}"
   }
 }

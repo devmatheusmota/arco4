@@ -35,5 +35,43 @@ export const TODO_COMMAND_SPECS: CommandSpec[] = [
       '`orca worktree rm` keeps refusing to stop the terminal running it; this command is the way to close a front from inside it.'
     ],
     examples: ['orca front close', 'orca front close refinamento-25458', 'orca front close --force']
+  },
+  {
+    path: ['front', 'child'],
+    summary: "Open a child front: a task tied to this front's task, in a worktree of its own",
+    usage:
+      'orca front child <title> [--preset <name>] [--project <name>] [--skill <name>] [--brief <text> | --brief-file <path>] [--kind <kind>] [--agent claude|codex|opencode] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'title',
+      'preset',
+      'project',
+      'skill',
+      'brief',
+      'brief-file',
+      'kind',
+      'agent'
+    ],
+    positionalArgs: ['title'],
+    notes: [
+      'Run it inside a front that has a task (`orca todo current`): the child task records it as its mother, and the board shows the link on both cards.',
+      'The child worktree is created as a child of this one. Its agent starts with `/<skill> <brief>` (or the brief alone), plus whose child it is and how to message this pane when it delivers.',
+      "A preset (`orca front presets`) fills project, skill, brief, kind and agent; a flag typed wins over it. Without a project, the child takes the mother task's."
+    ],
+    examples: [
+      'orca front child "[TASK] front da HU 32" --preset front-emr',
+      'orca front child "[REVIEW] PR 9174" --skill pr-review --brief 9174',
+      'orca front child "[TASK] migration" --project SOA --brief-file brief.md'
+    ]
+  },
+  {
+    path: ['front', 'presets'],
+    summary: 'List the saved child-front presets',
+    usage: 'orca front presets [--json]',
+    allowedFlags: [...GLOBAL_FLAGS],
+    notes: [
+      'Presets live in front-presets.json in the board folder: a list of { name, project?, skill?, brief?, kind?, agent? }. The command prints the file path.'
+    ],
+    examples: ['orca front presets', 'orca front presets --json']
   }
 ]

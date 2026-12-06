@@ -50,6 +50,13 @@ const todos: TodoItem[] = [
       linkedAt: at
     }
   }),
+  task('b9c0d1e2', {
+    title: '[TASK] Migration do leitor por empresa',
+    kind: 'task',
+    status: 'task_in_progress',
+    projectId: 'p-soa',
+    parentId: 'a1b2c3d40000000000000000'
+  }),
   task('b2c3d4e5', {
     title: '[REVIEW] PR do Fábio no MedTest',
     kind: 'review',
@@ -164,3 +171,22 @@ async function waitFor<T>(read: () => T | null): Promise<T | null> {
   }
   return null
 }
+
+export const childDetail = defineFixture({
+  width: 1100,
+  setup: installFakeBoard,
+  render: () => (
+    <div className="flex h-[640px]">
+      <ArcoBoardPage />
+    </div>
+  ),
+  interact: async (frame) => {
+    const row = await waitFor(() =>
+      [...frame.querySelectorAll<HTMLElement>('[data-arco-board-list] [role="listitem"]')].find(
+        (item) => item.textContent?.includes('Migration')
+      )
+    )
+    row?.click()
+    await waitFor(() => frame.querySelector('[data-arco-board-detail]'))
+  }
+})

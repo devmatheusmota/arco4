@@ -1,5 +1,11 @@
 import React from 'react'
-import { ChevronDown, ChevronRight, StickyNote, TerminalSquare } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  CornerDownRight,
+  StickyNote,
+  TerminalSquare
+} from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useWindowedCommandVirtualizer } from '@/lib/list-interaction/use-windowed-command-virtualizer'
 import { useTranslate } from '@/i18n/use-translate'
@@ -35,6 +41,14 @@ function TaskRowContent({
           todo.priority === 'normal' && 'bg-border'
         )}
       />
+      {row.motherTitle ? (
+        <CornerDownRight
+          className="size-3.5 shrink-0 text-muted-foreground"
+          aria-label={t('arcoBoard.childOf', 'Child of {{title}}', { title: row.motherTitle })}
+        >
+          <title>{t('arcoBoard.childOf', 'Child of {{title}}', { title: row.motherTitle })}</title>
+        </CornerDownRight>
+      ) : null}
       <span
         className={cn(
           'min-w-0 flex-1 truncate text-[13px]',

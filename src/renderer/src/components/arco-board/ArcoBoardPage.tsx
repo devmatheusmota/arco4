@@ -344,6 +344,8 @@ export default function ArcoBoardPage(): React.JSX.Element {
             }
             onClose={() => setSelectedId(null)}
             onEdit={(edit) => editTask(selected.id, edit)}
+            todos={snapshot?.todos ?? []}
+            onSelectTask={setSelectedId}
             actions={
               <>
                 <Button

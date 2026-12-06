@@ -39,6 +39,8 @@ export type ArcoBoardOpenFrontRequest = {
   prompt: string
   /** Board project for a task filed without one; the task keeps it afterwards. */
   projectId?: string
+  /** `orca front child`: the new worktree is recorded as a child of this one. */
+  parentWorktreeId?: string
 }
 
 /** A task's Azure DevOps work item, as the board stores it (`adoRef`). */

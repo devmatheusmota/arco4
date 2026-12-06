@@ -95,6 +95,8 @@ export type TodoItem = {
   session?: TodoSessionOwner
   sessions?: TodoSessionLink[]
   adoRef?: TodoAdoRef
+  /** Arco 4: the task a child front was opened from (`orca front child`). */
+  parentId?: string
 }
 
 /** A board project: the Arco 3 id, name and directory, plus the Orca repo it maps to once ensured. */

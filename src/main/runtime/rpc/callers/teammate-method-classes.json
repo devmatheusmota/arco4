@@ -731,6 +731,8 @@
     "bitbucket.disconnect",
     "bitbucket.status",
     "board.closeFront",
+    "board.frontPresets",
+    "board.openChildFront",
     "board.route",
     "bots.access.decide",
     "bots.access.list",

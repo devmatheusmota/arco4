@@ -8,6 +8,9 @@ export const TODO_HANDLER_GROUP: HandlerGroup = {
 
 export const FRONT_HANDLER_GROUP: HandlerGroup = {
   name: 'front',
-  keys: ['front close'],
-  load: async () => (await import('./front-close-command.js')).FRONT_HANDLERS
+  keys: ['front close', 'front child', 'front presets'],
+  load: async () => ({
+    ...(await import('./front-close-command.js')).FRONT_HANDLERS,
+    ...(await import('./front-child-command.js')).FRONT_CHILD_HANDLERS
+  })
 }

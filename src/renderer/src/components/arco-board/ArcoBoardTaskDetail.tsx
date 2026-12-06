@@ -25,26 +25,14 @@ import { ArcoBoardStageDot } from './ArcoBoardStageDot'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { ArcoBoardEditableText } from './ArcoBoardEditableText'
 import { ArcoBoardNotes } from './ArcoBoardNotes'
+import { ArcoBoardDetailField as Field } from './ArcoBoardDetailField'
+import { ArcoBoardTaskFamily } from './ArcoBoardTaskFamily'
 
 /** A route's fields, as `todo/edit` takes them; the page adds `ref`. */
 export type ArcoBoardTaskEdit = Record<string, unknown>
 
 const NO_PROJECT = '__none__'
-
-function Field({
-  label,
-  children
-}: {
-  label: string
-  children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 py-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[13px]">{children}</div>
-    </div>
-  )
-}
+const NO_TODOS: readonly TodoItem[] = []
 
 export function ArcoBoardTaskDetail({
   todo,
@@ -53,10 +41,15 @@ export function ArcoBoardTaskDetail({
   onFocusSession,
   onClose,
   onEdit,
-  actions
+  actions,
+  todos = NO_TODOS,
+  onSelectTask
 }: {
   todo: TodoItem
   projects: readonly BoardProject[]
+  /** The board's tasks, for the mother and children of a child front. */
+  todos?: readonly TodoItem[]
+  onSelectTask?: (todoId: string) => void
   /** Whether the task's own pane is open in this window. */
   sessionOpen: boolean
   onFocusSession: () => void
@@ -235,6 +228,9 @@ export function ArcoBoardTaskDetail({
             <span className="text-muted-foreground">{t('arcoBoard.noSession', 'None')}</span>
           )}
         </Field>
+        {onSelectTask ? (
+          <ArcoBoardTaskFamily todo={todo} todos={todos} onSelect={onSelectTask} />
+        ) : null}
         <ArcoBoardNotes
           notes={todo.notes ?? ''}
           onSave={edit ? (notes) => edit({ notes }) : undefined}
