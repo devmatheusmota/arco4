@@ -1,6 +1,6 @@
 // The board page's channel to the board: a snapshot to read, and the same routes `orca todo`
 // calls, so every edit from the page goes through the board's own checks.
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, clipboard, ClipboardItem, ipcMain } from 'electron'
 import type { ArcoAdoPullRequestReview } from '../../shared/arco-board/ado-pull-request-review'
 import {
   ARCO_BOARD_ADO_REVIEW_CHANNEL,
@@ -17,7 +17,11 @@ import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { parseAdoWorkItemRef, readAdoWorkItem } from './ado-work-item-read'
 import { parseAdoPullRequestRef } from './ado-pull-request-review-read'
 import { startAdoPullRequestWatch, type AdoPullRequestWatch } from './ado-pull-request-watch'
-import { parseApprovalDecision } from '../../shared/arco-board/approval-types'
+import {
+  parseApprovalDecision,
+  type ArcoApprovalDecision,
+  type ArcoApprovalRequest
+} from '../../shared/arco-board/approval-types'
 import { deliverApprovalAnswer, noticeApprovalRequest, showBoardNotice } from './approval-delivery'
 import { onBoardNotice } from './board-notices'
 import { concludeFront } from './front-conclude'
@@ -42,7 +46,30 @@ function sendToWindows(channel: string, payload: ArcoBoardChange | ArcoAdoPullRe
   }
 }
 
+// "Copy" copies on his click, before the ask closes, so a failed copy leaves it open; the agent is
+// then only told not to send. An edited text goes plain: the HTML was made for the original.
+async function copyOnClick(
+  asked: ArcoApprovalRequest | null,
+  decision: ArcoApprovalDecision
+): Promise<boolean> {
+  if (decision.decision !== 'copy' || asked?.status !== 'pending' || !asked.copyable) {
+    return true
+  }
+  const formats: Record<string, string> = { 'text/plain': decision.text ?? asked.text }
+  if (asked.html && !decision.text) {
+    formats['text/html'] = asked.html
+  }
+  return clipboard.write([new ClipboardItem(formats)]).then(
+    () => true,
+    (error: unknown) => {
+      console.error('[arco-board] the approval copy failed', error)
+      return false
+    }
+  )
+}
+
 /** Runs with the core handlers at startup; it also starts the board, without waiting for it. */
+
 export function registerArcoBoardHandlers(): void {
   registerArcoBoardEscutaHandlers()
   onBoardNotice(showBoardNotice)
@@ -106,7 +133,11 @@ export function registerArcoBoardHandlers(): void {
       if (!decision) {
         return { ok: false, message: 'Resposta de aprovação inválida.' }
       }
-      const answered = (await readyArcoBoard()).approvals.answer(decision)
+      const { approvals } = await readyArcoBoard()
+      if (!(await copyOnClick(approvals.find(decision.id), decision))) {
+        return { ok: false, message: 'A cópia para o clipboard falhou; o pedido segue aberto.' }
+      }
+      const answered = approvals.answer(decision)
       if (!answered) {
         return { ok: false, message: 'Esse pedido já foi respondido ou retirado.' }
       }

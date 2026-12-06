@@ -33365,6 +33365,7 @@
     "escutaDiscard": "Discard",
     "escutaFailed": "The escuta did not answer.",
     "approvalCopy": "Copy",
+    "approvalCopied": "Copied to the clipboard.",
     "approvalCopyEdited": "Copy edited text"
   }
 }

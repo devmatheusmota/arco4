@@ -32454,6 +32454,7 @@
     "escutaDiscard": "Descartar",
     "escutaFailed": "A escuta não respondeu.",
     "approvalCopy": "Copiar",
+    "approvalCopied": "Copiado para o clipboard.",
     "approvalCopyEdited": "Copiar o texto editado"
   }
 }

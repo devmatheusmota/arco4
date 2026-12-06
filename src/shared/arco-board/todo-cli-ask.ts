@@ -46,7 +46,8 @@ export async function runTodoAsk(args: readonly string[], io: TodoCliIo): Promis
       '--action': 'action',
       '--to': 'destination',
       '--text': 'text',
-      '--text-file': 'file'
+      '--text-file': 'file',
+      '--html-file': 'htmlFile'
     }[arg]
     if (flag) {
       values[flag] = args[++index] ?? ''
@@ -65,11 +66,13 @@ export async function runTodoAsk(args: readonly string[], io: TodoCliIo): Promis
     throw todoUsageError('ask', 'orca todo ask: use --text ou --text-file, nao os dois')
   }
   const text = values.file !== undefined ? await io.readText(values.file) : values.text
+  const html = values.htmlFile !== undefined ? await io.readText(values.htmlFile) : undefined
   const answer = await io.post('approval/ask', {
     action: values.action ?? '',
     destination: values.destination ?? '',
     text: text ?? '',
-    ...(copy ? { copy: true } : {})
+    ...(copy ? { copy: true } : {}),
+    ...(html !== undefined ? { html } : {})
   })
   const request = answerData(answer).request
   const filed = isJsonRecord(request) ? request : {}

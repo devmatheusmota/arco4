@@ -14,7 +14,7 @@ const ANSWERED_KEPT = 50
 
 export type ApprovalAsk = Pick<
   ArcoApprovalRequest,
-  'front' | 'taskId' | 'taskTitle' | 'action' | 'destination' | 'text' | 'copyable'
+  'front' | 'taskId' | 'taskTitle' | 'action' | 'destination' | 'text' | 'copyable' | 'html'
 >
 
 function parseRequest(raw: unknown): ArcoApprovalRequest | null {
@@ -45,6 +45,7 @@ function parseRequest(raw: unknown): ArcoApprovalRequest | null {
     destination,
     text,
     copyable: raw.copyable === true,
+    html: nullableText(raw.html),
     status: known.find((entry) => entry === status) ?? 'withdrawn',
     answeredAt: typeof raw.answeredAt === 'number' ? raw.answeredAt : null,
     answerText: nullableText(raw.answerText)

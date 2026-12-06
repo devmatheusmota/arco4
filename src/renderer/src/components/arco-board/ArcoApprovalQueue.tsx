@@ -47,6 +47,8 @@ export function ArcoApprovalCard({
     setBusy(false)
     if (!done) {
       setMode('view')
+    } else if (decision.decision === 'copy') {
+      toast.success(t('arcoBoard.approvalCopied', 'Copied to the clipboard.'))
     }
   }
   return (

@@ -12,6 +12,7 @@ const base: ArcoApprovalRequest = {
   destination: 'Lucca Ferreira',
   text: 'Lucca, subi o ajuste do !12611 com o RN-04 conforme a thread do !12563.\nPode dar uma olhada quando der?',
   copyable: true,
+  html: null,
   status: 'pending',
   answeredAt: null,
   answerText: null

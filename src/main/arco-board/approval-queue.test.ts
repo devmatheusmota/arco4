@@ -17,7 +17,8 @@ it('keeps a pending ask across a restart, and takes one answer for it, never a s
     action: 'mensagem no Teams',
     destination: 'Lucca',
     text: 'Subi o PR !12611, pode revisar?',
-    copyable: false
+    copyable: false,
+    html: null
   })
   await queue.flush()
 

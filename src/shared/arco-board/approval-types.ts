@@ -23,6 +23,8 @@ export type ArcoApprovalRequest = {
   text: string
   /** `--copy`: he may answer "copy" (the agent copies the text for him instead of sending it). */
   copyable: boolean
+  /** `--html-file`: the formatted text (a Teams message), copied beside the plain one on "copy". */
+  html: string | null
   status: ArcoApprovalStatus
   answeredAt: number | null
   /** Edited: the text as he left it. Refused: why, when he said. */
@@ -36,7 +38,13 @@ export type ArcoApprovalDecision =
   | { id: string; decision: 'copy'; text?: string }
   | { id: string; decision: 'refuse'; note: string }
 
-export const APPROVAL_LIMITS = { action: 200, destination: 200, text: 20_000, note: 2_000 } as const
+export const APPROVAL_LIMITS = {
+  action: 200,
+  destination: 200,
+  text: 20_000,
+  html: 100_000,
+  note: 2_000
+} as const
 
 function field(value: unknown, max: number): string | null {
   return typeof value === 'string' && value.trim() && value.length <= max ? value : null
@@ -71,7 +79,9 @@ export function parseApprovalDecision(value: unknown): ArcoApprovalDecision | nu
 /** What `orca todo ask` sends; a missing or oversized field is named in the refusal. */
 export function parseApprovalAsk(
   params: Record<string, unknown>
-): { action: string; destination: string; text: string; copyable: boolean } | { error: string } {
+):
+  | { action: string; destination: string; text: string; copyable: boolean; html: string | null }
+  | { error: string } {
   const action = field(params.action, APPROVAL_LIMITS.action)
   const destination = field(params.destination, APPROVAL_LIMITS.destination)
   const text = field(params.text, APPROVAL_LIMITS.text)
@@ -86,12 +96,25 @@ export function parseApprovalAsk(
       error: `informe o texto exato com --text ou --text-file (ate ${APPROVAL_LIMITS.text} caracteres)`
     }
   }
-  return {
-    action: action.trim(),
-    destination: destination.trim(),
-    text,
-    copyable: params.copy === true
+  const copyable = params.copy === true
+  const html = params.html === undefined ? null : field(params.html, APPROVAL_LIMITS.html)
+  if (params.html !== undefined && !html) {
+    return {
+      error: `o HTML de --html-file esta vazio ou passa de ${APPROVAL_LIMITS.html} caracteres`
+    }
   }
+  if (html && !copyable) {
+    return { error: '--html-file so vale com --copy: e o que vai para o clipboard dele' }
+  }
+  return { action: action.trim(), destination: destination.trim(), text, copyable, html }
+}
+
+// The card copied on his click; an edited text went plain, since the HTML was made for the original.
+function copiedNote(request: ArcoApprovalRequest): string {
+  if (request.answerText) {
+    return 'Não envie: ele editou e copiou pelo card o texto puro, abaixo. Se ele tem formatação (link, tabela, negrito), copie de novo este texto com ela; senão não faça nada.'
+  }
+  return `Não envie: ele já copiou pelo card${request.html ? ', com a formatação' : ''}. Não copie de novo. O texto copiado:`
 }
 
 /** The mail the asking agent gets back: the decision, and the text to use word for word. */
@@ -115,7 +138,7 @@ export function approvalAnswerMessage(request: ArcoApprovalRequest): {
     case 'copied':
       return {
         subject: `${head} copiar: ${request.action}`,
-        body: `${where}\n\nNão envie: ele pediu para copiar. Copie para o clipboard dele, exatamente como está:\n\n${request.answerText ?? request.text}`
+        body: `${where}\n\n${copiedNote(request)}\n\n${request.answerText ?? request.text}`
       }
     case 'pending':
     case 'refused':
