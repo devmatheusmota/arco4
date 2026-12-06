@@ -9,6 +9,7 @@
 //   board.ensureOrcaProject(ref, runtime): registers the project's directory as an Orca repo once.
 //   await board.close() on quit: journal and history writes are async and land there.
 import { join } from 'node:path'
+import { ApprovalQueue } from './approval-queue'
 import { importArco3Profile, type Arco3ImportOptions } from './arco3-profile-import'
 import type { Arco3ImportRecord } from './board-snapshot-codec'
 import { createBoardRoutes, type BoardRoute, type BoardRouteName } from './board-routes'
@@ -32,6 +33,7 @@ export type ArcoBoardOptions = {
 
 export type ArcoBoard = {
   store: BoardStore
+  approvals: ApprovalQueue
   routes: Record<BoardRouteName, BoardRoute>
   dir: string
   setSessionDirectory(directory: BoardSessionDirectory): void
@@ -44,7 +46,8 @@ export type ArcoBoard = {
 export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoard> {
   const dir = join(options.userDataDir, ARCO_BOARD_DIR)
   const store = await BoardStore.open(dir)
-  const deps: BoardRouteDeps = { store, sessions: detachedSessionDirectory }
+  const approvals = await ApprovalQueue.open(dir)
+  const deps: BoardRouteDeps = { store, sessions: detachedSessionDirectory, approvals }
   const runImport = (importOptions: Arco3ImportOptions = {}) =>
     importArco3Profile(store, { sourceFile: options.arco3ProfileFile, ...importOptions })
   if (options.importArco3OnFirstRun !== false && !store.meta.lastArco3Import) {
@@ -56,6 +59,7 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
   }
   return {
     store,
+    approvals,
     routes: createBoardRoutes(deps),
     dir,
     setSessionDirectory: (directory) => {
@@ -63,6 +67,9 @@ export async function startArcoBoard(options: ArcoBoardOptions): Promise<ArcoBoa
     },
     importArco3Profile: runImport,
     ensureOrcaProject: (ref, runtime) => ensureOrcaProject(store, ref, runtime),
-    close: () => store.close()
+    close: async () => {
+      await approvals.flush()
+      await store.close()
+    }
   }
 }

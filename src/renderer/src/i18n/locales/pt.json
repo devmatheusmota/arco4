@@ -32422,6 +32422,18 @@
     "adoReviewerRequired": "obrigatório",
     "adoNoRequiredReviewer": "Nenhuma pessoa como revisor obrigatório",
     "adoOpenThreads": "Threads abertas: {{count}}",
-    "adoMoreThreads": "Mais no PR: {{count}}"
+    "adoMoreThreads": "Mais no PR: {{count}}",
+    "approvalTo": "Para {{destination}}",
+    "approvalEditLabel": "Texto a enviar",
+    "approvalRefuseNote": "Por quê (opcional)",
+    "approvalApprove": "Aprovar",
+    "approvalEdit": "Editar",
+    "approvalRefuse": "Recusar",
+    "approvalApproveEdited": "Aprovar texto editado",
+    "approvalRefuseConfirm": "Recusar",
+    "approvalCancel": "Cancelar",
+    "approvalQueue": "Precisa de mim",
+    "approvalQueueCount": "Precisa de mim: {{count}}",
+    "approvalAnswerFailed": "A resposta não foi registrada."
   }
 }

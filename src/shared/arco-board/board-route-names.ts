@@ -8,7 +8,10 @@ export const BOARD_ROUTE_NAMES = [
   'todo/current',
   'todo/link',
   'project/list',
-  'project/add'
+  'project/add',
+  'approval/ask',
+  'approval/list',
+  'approval/withdraw'
 ] as const
 
 export type BoardRouteName = (typeof BOARD_ROUTE_NAMES)[number]

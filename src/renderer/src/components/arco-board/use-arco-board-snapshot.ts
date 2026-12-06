@@ -5,6 +5,7 @@ import type {
   ArcoBoardRouteResult,
   ArcoBoardSnapshot
 } from '../../../../shared/arco-board/arco-board-ipc-types'
+import type { ArcoApprovalRequest } from '../../../../shared/arco-board/approval-types'
 import type { TodoItem } from '../../../../shared/arco-board/task-types'
 import {
   readArcoBoardSnapshot,
@@ -86,6 +87,36 @@ export function frontBoardTask(
 }
 
 /** For a front's card; null outside the desktop app and for a front no task is tied to. */
+const NO_APPROVALS: readonly ArcoApprovalRequest[] = []
+
+/** The ok requests a front's agents wait on; on a project's own folder, those of the tab in view. */
+export function useFrontApprovals(
+  worktreeId: string,
+  tabId: string | null = null
+): readonly ArcoApprovalRequest[] {
+  const all = React.useSyncExternalStore(
+    subscribe,
+    () => readArcoBoardSnapshot().snapshot?.approvals ?? NO_APPROVALS
+  )
+  return React.useMemo(
+    () =>
+      all.filter(
+        (request) =>
+          request.front.worktreeId === worktreeId &&
+          (!tabId || Boolean(request.front.paneKey?.startsWith(`${tabId}:`)))
+      ),
+    [all, worktreeId, tabId]
+  )
+}
+
+/** Every ok request waiting on him, for the board's "Needs you". */
+export function useArcoApprovals(): readonly ArcoApprovalRequest[] {
+  return React.useSyncExternalStore(
+    subscribe,
+    () => readArcoBoardSnapshot().snapshot?.approvals ?? NO_APPROVALS
+  )
+}
+
 export function useFrontBoardTask(
   front: BoardTaskFront,
   tabId: string | null = null

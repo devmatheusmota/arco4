@@ -1,4 +1,5 @@
 // What the board page and the main process exchange; the board's rules stay in main.
+import type { ArcoApprovalRequest } from './approval-types'
 import type { BoardProject, TodoItem } from './task-types'
 
 export const ARCO_BOARD_CHANGED_CHANNEL = 'arcoBoard:changed'
@@ -10,6 +11,8 @@ export type ArcoBoardSnapshot = {
   revision: number
   todos: TodoItem[]
   projects: BoardProject[]
+  /** Ok requests the fronts' agents wait on. */
+  approvals: ArcoApprovalRequest[]
 }
 
 export type ArcoBoardChange = { revision: number }

@@ -18,7 +18,7 @@ import { isJsonRecord } from '../../shared/arco-board/json-record'
 import type { TodoItem, TodoSessionOwner } from '../../shared/arco-board/task-types'
 import type { ArcoBoard } from './arco-board'
 import { readAdoPullRequestReview, readAdoSelfId } from './ado-pull-request-review-read'
-import { readBoardFronts, readFrontTerminals, type FrontTerminal } from './board-fronts'
+import { frontAgentTerminal, readBoardFronts, readFrontTerminals } from './board-fronts'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 const POLL_MS = 3 * 60_000
@@ -47,17 +47,6 @@ function watchedPullRequests(todos: readonly TodoItem[]): Watched[] {
       ? taskPullRequestRefs(task).map((ref) => ({ task, ref, owner }))
       : []
   })
-}
-
-/** The front's agent pane: its tab on a project folder, else any pane of the worktree running one. */
-function agentTerminal(
-  terminals: readonly (FrontTerminal & { agentIdentity?: string })[],
-  owner: TodoSessionOwner
-): string | null {
-  const own = terminals.filter(
-    (row) => row.worktreeId === owner.id && (!owner.tabId || row.tabId === owner.tabId)
-  )
-  return own.find((row) => row.agentIdentity)?.handle ?? null
 }
 
 function parseSnapshot(raw: unknown): AdoPullRequestSnapshot | null {
@@ -140,7 +129,11 @@ export function startAdoPullRequestWatch(deps: {
       const review = front ? await read(item.ref) : null
       if (review) {
         answered = true
-        await tell(item, review, agentTerminal(terminals, item.owner)).catch((error: unknown) =>
+        await tell(
+          item,
+          review,
+          frontAgentTerminal(terminals, item.owner.id, item.owner.tabId)
+        ).catch((error: unknown) =>
           console.error(`[arco-board] PR !${item.ref.id}: the front was not told`, error)
         )
       }

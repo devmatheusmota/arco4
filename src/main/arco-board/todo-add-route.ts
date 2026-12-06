@@ -15,6 +15,7 @@ import type {
 import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import { findProject, projectOwningCwd } from './board-project-resolution'
 import type { BoardSessionDirectory } from './board-session-directory'
+import type { ApprovalQueue } from './approval-queue'
 import type { BoardStore } from './board-store'
 import {
   adoRefChoice,
@@ -35,7 +36,12 @@ export type BoardRouteContext = {
   callerPaneKey?: string | null
   source?: TodoEventSource
 }
-export type BoardRouteDeps = { store: BoardStore; sessions: BoardSessionDirectory }
+export type BoardRouteDeps = {
+  store: BoardStore
+  sessions: BoardSessionDirectory
+  /** Arco 4's ok requests; absent where the queue did not open. */
+  approvals?: ApprovalQueue
+}
 export type RouteParams = Record<string, unknown>
 
 export function text(value: unknown): string {

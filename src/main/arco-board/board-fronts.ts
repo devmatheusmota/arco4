@@ -45,6 +45,19 @@ export async function readBoardFronts(
   return answer.worktrees ?? []
 }
 
+/** The pane of a front that runs an agent: its tab on a project folder, else any of the worktree's. */
+export function frontAgentTerminal(
+  terminals: readonly (FrontTerminal & { agentIdentity?: string })[],
+  worktreeId: string,
+  tabId?: string | null
+): string | null {
+  return (
+    terminals.find(
+      (row) => row.worktreeId === worktreeId && (!tabId || row.tabId === tabId) && row.agentIdentity
+    )?.handle ?? null
+  )
+}
+
 export async function readFrontTerminals(
   call: OrcaRuntimeCall = orcaRuntimeCall
 ): Promise<FrontTerminal[]> {

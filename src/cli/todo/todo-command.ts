@@ -1,6 +1,7 @@
 // `orca todo`: the Arco task board. The board's own parser, formatter and runner, over Orca's
 // `board.route` RPC with the calling front (its worktree) and pane, so `current` needs no id.
 import { statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -66,6 +67,8 @@ export const TODO_HANDLERS: Record<string, CommandHandler> = {
         cwd,
         stdinIsTTY: Boolean(process.stdin.isTTY),
         resolveProjectDir: (raw) => projectDir(cwd, raw),
+        readText: (path) =>
+          readFile(resolve(cwd, path.trim().replace(/^~(?=$|\/)/, homedir())), 'utf8'),
         ask,
         writeOut: (text) => process.stdout.write(text),
         writeErr: (text) => process.stderr.write(text)

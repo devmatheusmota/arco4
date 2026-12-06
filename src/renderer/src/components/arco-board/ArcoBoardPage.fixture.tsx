@@ -94,7 +94,7 @@ const todos: TodoItem[] = [
   })
 ]
 
-const snapshot: ArcoBoardSnapshot = { revision: 1, todos, projects }
+const snapshot: ArcoBoardSnapshot = { revision: 1, todos, projects, approvals: [] }
 
 function installFakeBoard(): void {
   const api: ArcoBoardApi = {
@@ -104,6 +104,7 @@ function installFakeBoard(): void {
     getAdoWorkItem: async () => null,
     getAdoPullRequestReview: async () => null,
     onAdoPullRequestReview: () => () => undefined,
+    answerApproval: async () => ({ ok: true }),
     onChanged: () => () => undefined
   }
   window.api.arcoBoard = api

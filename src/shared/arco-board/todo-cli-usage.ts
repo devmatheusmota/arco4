@@ -12,6 +12,7 @@ export type TodoUsageTopic =
   | 'status'
   | 'delete'
   | 'project'
+  | 'ask'
 
 const SECTIONS: Record<TodoUsageTopic, string> = {
   list: `  orca todo list [--json] [--kind <tipo>] [--status <status>] [--project <nome|id>]
@@ -58,6 +59,14 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
       --force                 troca a frente mesmo com outra ja amarrada`,
   status: `  orca todo status <ref> <status>   atalho para --status`,
   delete: `  orca todo delete <ref> [--yes]    apaga a tarefa; --yes dispensa a confirmacao`,
+  ask: `  orca todo ask --action <acao> --to <destino> (--text <texto> | --text-file <arquivo>) [--json]
+      pede o ok dele antes de uma acao para fora (mensagem no Teams, comentario
+      no ADO, merge): o texto exato, para onde vai e o que faz. O pedido entra na
+      fila "Precisa de mim" do board e no rodape desta frente; a resposta (aprovado,
+      aprovado com o texto editado por ele, ou recusado) chega a esta sessao pela
+      caixa de mensagens do Orca: leia com orca orchestration check
+  orca todo ask list [--json]      os pedidos desta frente que esperam resposta
+  orca todo ask cancel <id>        retira um pedido que nao vale mais`,
   project: `  orca todo project list [--json]
       os projetos do quadro: id curto, nome e diretorio. * marca o projeto
       que recebe o que for criado neste diretorio sem --project
@@ -93,7 +102,8 @@ const TOPIC_OF: Record<string, TodoUsageTopic> = {
   rm: 'delete',
   remove: 'delete',
   project: 'project',
-  projects: 'project'
+  projects: 'project',
+  ask: 'ask'
 }
 
 export function todoUsageTopic(word: string | undefined): TodoUsageTopic | null {

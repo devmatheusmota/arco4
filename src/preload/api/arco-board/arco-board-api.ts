@@ -2,6 +2,7 @@ import type {
   ArcoAdoPullRequestRef,
   ArcoAdoPullRequestReview
 } from '../../../shared/arco-board/ado-pull-request-review'
+import type { ArcoApprovalDecision } from '../../../shared/arco-board/approval-types'
 import type {
   ArcoAdoWorkItem,
   ArcoAdoWorkItemRef,
@@ -26,5 +27,7 @@ export type ArcoBoardApi = {
   /** Reviewers, votes and open threads; null without a token, or when the read fails. */
   getAdoPullRequestReview: (ref: ArcoAdoPullRequestRef) => Promise<ArcoAdoPullRequestReview | null>
   onAdoPullRequestReview: (callback: (review: ArcoAdoPullRequestReview) => void) => () => void
+  /** His answer to an ok request; it goes back to the pane that asked. */
+  answerApproval: (decision: ArcoApprovalDecision) => Promise<ArcoBoardRouteResult>
   onChanged: (callback: (change: ArcoBoardChange) => void) => () => void
 }

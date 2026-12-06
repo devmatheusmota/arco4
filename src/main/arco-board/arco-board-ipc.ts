@@ -17,6 +17,8 @@ import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { parseAdoWorkItemRef, readAdoWorkItem } from './ado-work-item-read'
 import { parseAdoPullRequestRef } from './ado-pull-request-review-read'
 import { startAdoPullRequestWatch, type AdoPullRequestWatch } from './ado-pull-request-watch'
+import { parseApprovalDecision } from '../../shared/arco-board/approval-types'
+import { deliverApprovalAnswer, noticeApprovalRequest } from './approval-delivery'
 import { openFrontFromTask } from './arco-board-open-front'
 import { readyArcoBoard, runBoardRoute } from './board-route-runner'
 
@@ -48,13 +50,20 @@ export function registerArcoBoardHandlers(): void {
         board,
         onReview: (review) => sendToWindows(ARCO_BOARD_ADO_REVIEW_CHANNEL, review)
       })
-      // Every writer (this page, `orca todo` from any pane) goes through the store.
-      board.store.subscribe(() => {
+      const ping = () => {
         revision += 1
         pending ??= setTimeout(() => {
           pending = null
           sendToWindows(ARCO_BOARD_CHANGED_CHANNEL, { revision })
         }, CHANGE_PING_DELAY_MS)
+      }
+      // Every writer (this page, `orca todo` from any pane) goes through the store.
+      board.store.subscribe(ping)
+      board.approvals.subscribe((request) => {
+        ping()
+        if (request.status === 'pending') {
+          noticeApprovalRequest(request)
+        }
       })
     },
     (error: unknown) => console.error('[arco-board] the board did not start:', error)
@@ -62,7 +71,12 @@ export function registerArcoBoardHandlers(): void {
 
   ipcMain.handle('arcoBoard:getSnapshot', async (): Promise<ArcoBoardSnapshot> => {
     const board = await readyArcoBoard()
-    return { revision, todos: [...board.store.todos], projects: [...board.store.projects] }
+    return {
+      revision,
+      todos: [...board.store.todos],
+      projects: [...board.store.projects],
+      approvals: board.approvals.pending
+    }
   })
 
   ipcMain.handle(
@@ -79,6 +93,30 @@ export function registerArcoBoardHandlers(): void {
     const ref = parseAdoWorkItemRef(request)
     return ref ? readAdoWorkItem(ref) : null
   })
+
+  ipcMain.handle(
+    'arcoBoard:answerApproval',
+    async (_event, request: unknown): Promise<ArcoBoardRouteResult> => {
+      const decision = parseApprovalDecision(request)
+      if (!decision) {
+        return { ok: false, message: 'Resposta de aprovação inválida.' }
+      }
+      const answered = (await readyArcoBoard()).approvals.answer(decision)
+      if (!answered) {
+        return { ok: false, message: 'Esse pedido já foi respondido ou retirado.' }
+      }
+      const told = await deliverApprovalAnswer(answered).catch((error: unknown) => {
+        console.error('[arco-board] the approval answer did not reach the front', error)
+        return false
+      })
+      return told
+        ? { ok: true }
+        : {
+            ok: true,
+            message: 'Resposta registrada, mas a frente que pediu não tem mais o agente aberto.'
+          }
+    }
+  )
 
   ipcMain.handle('arcoBoard:getAdoPullRequestReview', async (_event, request: unknown) => {
     const ref = parseAdoPullRequestRef(request)

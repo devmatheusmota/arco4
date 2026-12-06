@@ -33333,6 +33333,18 @@
     "adoReviewerRequired": "required",
     "adoNoRequiredReviewer": "No required person reviewer",
     "adoOpenThreads": "Open threads: {{count}}",
-    "adoMoreThreads": "More in the PR: {{count}}"
+    "adoMoreThreads": "More in the PR: {{count}}",
+    "approvalTo": "To {{destination}}",
+    "approvalEditLabel": "Text to send",
+    "approvalRefuseNote": "Why (optional)",
+    "approvalApprove": "Approve",
+    "approvalEdit": "Edit",
+    "approvalRefuse": "Refuse",
+    "approvalApproveEdited": "Approve edited text",
+    "approvalRefuseConfirm": "Refuse",
+    "approvalCancel": "Cancel",
+    "approvalQueue": "Needs you",
+    "approvalQueueCount": "Needs you: {{count}}",
+    "approvalAnswerFailed": "The answer did not go through."
   }
 }

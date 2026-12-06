@@ -24,6 +24,7 @@ import {
 } from './arco-board-list-model'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { frontPaneTarget, isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
+import { ArcoApprovalQueue } from './ArcoApprovalQueue'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
 import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
@@ -300,6 +301,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
           </div>
         </RailPageNotice>
       ) : null}
+      {snapshot ? <ArcoApprovalQueue requests={snapshot.approvals ?? []} /> : null}
       <RailPageBody className="flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {snapshot ? (

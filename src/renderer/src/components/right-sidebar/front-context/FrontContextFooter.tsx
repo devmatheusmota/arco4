@@ -22,6 +22,8 @@ import {
 } from './front-context-selection'
 import { useFrontContext } from './use-front-context'
 import { useAdoPullRequestReview } from './use-ado-pull-request-review'
+import { useFrontApprovals } from '@/components/arco-board/use-arco-board-snapshot'
+import { ArcoApprovalCard } from '@/components/arco-board/ArcoApprovalQueue'
 import { FrontPullRequestReview } from './FrontPullRequestReview'
 
 const LINK_CLASS =
@@ -270,6 +272,10 @@ export function FrontContextFooter({
 }): React.JSX.Element | null {
   const context = useFrontContext(worktree, repo)
   const review = useAdoPullRequestReview(context?.pullRequest?.adoRef ?? null)
+  const tabId = useAppStore((s) =>
+    worktree.isMainWorktree ? (s.activeTabIdByWorktree[worktree.id] ?? null) : null
+  )
+  const approvals = useFrontApprovals(worktree.id, tabId)
   const openUrl = React.useCallback(
     // The system browser holds the Azure DevOps sign-in; the workspace browser has none.
     (url: string) => {
@@ -278,11 +284,20 @@ export function FrontContextFooter({
     [worktree.id]
   )
   return (
-    <FrontContextSection
-      context={context}
-      review={review}
-      onOpenTask={openTask}
-      onOpenUrl={openUrl}
-    />
+    <>
+      {approvals.length > 0 ? (
+        <div className="flex shrink-0 flex-col gap-2 border-t border-border px-3 py-2">
+          {approvals.map((request) => (
+            <ArcoApprovalCard key={request.id} request={request} compact />
+          ))}
+        </div>
+      ) : null}
+      <FrontContextSection
+        context={context}
+        review={review}
+        onOpenTask={openTask}
+        onOpenUrl={openUrl}
+      />
+    </>
   )
 }

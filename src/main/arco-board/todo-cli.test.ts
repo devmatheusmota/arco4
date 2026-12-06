@@ -47,6 +47,7 @@ describe('orca todo (CLI output contract)', () => {
         cwd: '/abs/soa',
         stdinIsTTY: false,
         resolveProjectDir: (raw) => raw,
+        readText: async () => 'texto do arquivo',
         ask: async () => 'n',
         writeOut: (text) => out.push(text),
         writeErr: (text) => out.push(`ERR:${text}`)

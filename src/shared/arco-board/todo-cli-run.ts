@@ -18,6 +18,7 @@ import {
   parseTodoTarget
 } from './todo-cli-parse'
 import { isHelpFlag, todoHelpFor, todoUsageError } from './todo-cli-usage'
+import { runTodoAsk } from './todo-cli-ask'
 
 export type TodoCliAnswer = { ok?: boolean; message?: string; data?: unknown }
 
@@ -28,6 +29,8 @@ export type TodoCliIo = {
   stdinIsTTY: boolean
   /** `project add --cwd`: the absolute directory, or throws when it is not one. */
   resolveProjectDir(raw: string): string
+  /** `ask --text-file`: the file's text, the path read from the caller's directory. */
+  readText(path: string): Promise<string>
   /** Prints the question and resolves what the person typed (delete confirmation). */
   ask(question: string): Promise<string>
   writeOut(text: string): void
@@ -230,6 +233,8 @@ export async function runTodoCli(rest: readonly string[], io: TodoCliIo): Promis
     case 'project':
     case 'projects':
       return runProject(args, io)
+    case 'ask':
+      return runTodoAsk(args, io)
     case 'edit': {
       const payload = parseTodoEdit(args)
       if (payload.session) {
