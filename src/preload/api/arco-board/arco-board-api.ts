@@ -4,6 +4,11 @@ import type {
 } from '../../../shared/arco-board/ado-pull-request-review'
 import type { ArcoApprovalDecision } from '../../../shared/arco-board/approval-types'
 import type {
+  EscutaInbox,
+  EscutaItemAction,
+  EscutaItemActionResult
+} from '../../../shared/arco-board/escuta-items'
+import type {
   ArcoAdoWorkItem,
   ArcoAdoWorkItemRef,
   ArcoBoardChange,
@@ -31,5 +36,8 @@ export type ArcoBoardApi = {
   answerApproval: (decision: ArcoApprovalDecision) => Promise<ArcoBoardRouteResult>
   /** Clean and pushed: asks the front's agent for the handoff that closes it. */
   concludeFront: (todoId: string) => Promise<ArcoBoardRouteResult>
+  /** The escuta's open items; `available: false` where it is not installed. */
+  getEscutaInbox: () => Promise<EscutaInbox>
+  actOnEscutaItem: (itemId: string, action: EscutaItemAction) => Promise<EscutaItemActionResult>
   onChanged: (callback: (change: ArcoBoardChange) => void) => () => void
 }

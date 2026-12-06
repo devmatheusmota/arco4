@@ -25,6 +25,8 @@ import {
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { frontPaneTarget, isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
 import { ArcoApprovalQueue } from './ArcoApprovalQueue'
+import { ArcoEscutaInbox } from './ArcoEscutaInbox'
+import { useEscutaInbox } from './use-escuta-inbox'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
 import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
@@ -71,6 +73,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
   )
   const pageData = useAppStore((s) => s.taskPageData)
   const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
+  const escuta = useEscutaInbox()
   const [filters, setFilters] = React.useState(remembered.filters)
   const [selectedId, setSelectedId] = React.useState(remembered.selectedId)
   // A front's card opens the page on its task; every open asks again, the same task included.
@@ -313,6 +316,13 @@ export default function ArcoBoardPage(): React.JSX.Element {
         </RailPageNotice>
       ) : null}
       {snapshot ? <ArcoApprovalQueue requests={snapshot.approvals ?? []} /> : null}
+      {snapshot ? (
+        <ArcoEscutaInbox
+          inbox={escuta.inbox}
+          onChanged={escuta.reload}
+          onTaskCreated={setSelectedId}
+        />
+      ) : null}
       <RailPageBody className="flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {snapshot ? (

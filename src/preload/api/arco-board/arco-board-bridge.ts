@@ -14,6 +14,9 @@ export const arcoBoardApi = {
   getAdoWorkItem: (ref) => ipcRenderer.invoke('arcoBoard:getAdoWorkItem', ref),
   answerApproval: (decision) => ipcRenderer.invoke('arcoBoard:answerApproval', decision),
   concludeFront: (todoId) => ipcRenderer.invoke('arcoBoard:concludeFront', todoId),
+  getEscutaInbox: () => ipcRenderer.invoke('arcoBoard:getEscutaInbox'),
+  actOnEscutaItem: (itemId, action) =>
+    ipcRenderer.invoke('arcoBoard:actOnEscutaItem', itemId, action),
   getAdoPullRequestReview: (ref) => ipcRenderer.invoke('arcoBoard:getAdoPullRequestReview', ref),
   onAdoPullRequestReview: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, review: ArcoAdoPullRequestReview): void =>

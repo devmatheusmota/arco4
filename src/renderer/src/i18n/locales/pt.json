@@ -32441,6 +32441,17 @@
     "concludeFrontHint": "Limpa e pushada: a frente roda o handoff e fecha",
     "frontConcluded": "Concluindo a frente",
     "frontNotConcluded": "A frente não foi concluída.",
-    "childOf": "Filha de {{title}}"
+    "childOf": "Filha de {{title}}",
+    "escutaInbox": "Da escuta",
+    "escutaInboxCount": "Da escuta: {{count}}",
+    "escutaAskedOfMe": "Me pediram",
+    "escutaPromised": "Prometi",
+    "escutaIAsked": "Eu pedi",
+    "escutaDecision": "Decisão",
+    "escutaInfo": "Info",
+    "escutaDue": "prazo {{day}}",
+    "escutaToTask": "Virar tarefa",
+    "escutaDiscard": "Descartar",
+    "escutaFailed": "A escuta não respondeu."
   }
 }

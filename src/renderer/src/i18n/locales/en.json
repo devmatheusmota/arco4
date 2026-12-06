@@ -33352,6 +33352,17 @@
     "concludeFrontHint": "Clean and pushed: the front runs its handoff and closes",
     "frontConcluded": "Front concluding",
     "frontNotConcluded": "The front was not concluded.",
-    "childOf": "Child of {{title}}"
+    "childOf": "Child of {{title}}",
+    "escutaInbox": "From escuta",
+    "escutaInboxCount": "From escuta: {{count}}",
+    "escutaAskedOfMe": "Asked of me",
+    "escutaPromised": "I promised",
+    "escutaIAsked": "I asked",
+    "escutaDecision": "Decision",
+    "escutaInfo": "Note",
+    "escutaDue": "due {{day}}",
+    "escutaToTask": "Make a task",
+    "escutaDiscard": "Discard",
+    "escutaFailed": "The escuta did not answer."
   }
 }

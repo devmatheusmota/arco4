@@ -20,6 +20,7 @@ import { startAdoPullRequestWatch, type AdoPullRequestWatch } from './ado-pull-r
 import { parseApprovalDecision } from '../../shared/arco-board/approval-types'
 import { deliverApprovalAnswer, noticeApprovalRequest } from './approval-delivery'
 import { concludeFront } from './front-conclude'
+import { registerArcoBoardEscutaHandlers } from './arco-board-escuta-ipc'
 import { openFrontFromTask } from './arco-board-open-front'
 import { readyArcoBoard, runBoardRoute } from './board-route-runner'
 
@@ -42,6 +43,7 @@ function sendToWindows(channel: string, payload: ArcoBoardChange | ArcoAdoPullRe
 
 /** Runs with the core handlers at startup; it also starts the board, without waiting for it. */
 export function registerArcoBoardHandlers(): void {
+  registerArcoBoardEscutaHandlers()
   let revision = 0
   let pending: ReturnType<typeof setTimeout> | null = null
   let prWatch: AdoPullRequestWatch | null = null
