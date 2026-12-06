@@ -13,6 +13,7 @@ export const arcoBoardApi = {
   openFront: (request) => ipcRenderer.invoke('arcoBoard:openFront', request),
   getAdoWorkItem: (ref) => ipcRenderer.invoke('arcoBoard:getAdoWorkItem', ref),
   answerApproval: (decision) => ipcRenderer.invoke('arcoBoard:answerApproval', decision),
+  concludeFront: (todoId) => ipcRenderer.invoke('arcoBoard:concludeFront', todoId),
   getAdoPullRequestReview: (ref) => ipcRenderer.invoke('arcoBoard:getAdoPullRequestReview', ref),
   onAdoPullRequestReview: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, review: ArcoAdoPullRequestReview): void =>

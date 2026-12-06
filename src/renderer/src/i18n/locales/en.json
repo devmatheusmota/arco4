@@ -33345,6 +33345,10 @@
     "approvalCancel": "Cancel",
     "approvalQueue": "Needs you",
     "approvalQueueCount": "Needs you: {{count}}",
-    "approvalAnswerFailed": "The answer did not go through."
+    "approvalAnswerFailed": "The answer did not go through.",
+    "concludeFront": "Conclude front",
+    "concludeFrontHint": "Clean and pushed: the front runs its handoff and closes",
+    "frontConcluded": "Front concluding",
+    "frontNotConcluded": "The front was not concluded."
   }
 }

@@ -29,5 +29,7 @@ export type ArcoBoardApi = {
   onAdoPullRequestReview: (callback: (review: ArcoAdoPullRequestReview) => void) => () => void
   /** His answer to an ok request; it goes back to the pane that asked. */
   answerApproval: (decision: ArcoApprovalDecision) => Promise<ArcoBoardRouteResult>
+  /** Clean and pushed: asks the front's agent for the handoff that closes it. */
+  concludeFront: (todoId: string) => Promise<ArcoBoardRouteResult>
   onChanged: (callback: (change: ArcoBoardChange) => void) => () => void
 }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { AlertCircle, Play, Plus, Search } from 'lucide-react'
+import { AlertCircle, CircleCheckBig, Play, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -118,6 +118,17 @@ export default function ArcoBoardPage(): React.JSX.Element {
       return next
     })
   const searchLabel = t('arcoBoard.search', 'Search tasks')
+  const concludeFront = async (todoId: string): Promise<void> => {
+    const api = window.api.arcoBoard
+    const result = api ? await api.concludeFront(todoId).catch(() => null) : null
+    if (result?.ok) {
+      toast.success(result.message ?? t('arcoBoard.frontConcluded', 'Front concluding'))
+    } else {
+      toast.error(
+        result?.message ?? t('arcoBoard.frontNotConcluded', 'The front was not concluded.')
+      )
+    }
+  }
   const editTask = async (todoId: string, edit: ArcoBoardTaskEdit): Promise<string | null> => {
     const result = await runRoute('todo/edit', { ...edit, ref: todoId })
     return result.ok ? null : result.message
@@ -334,16 +345,32 @@ export default function ArcoBoardPage(): React.JSX.Element {
             onClose={() => setSelectedId(null)}
             onEdit={(edit) => editTask(selected.id, edit)}
             actions={
-              <Button
-                size="sm"
-                onClick={() => {
-                  setFrontRound((round) => round + 1)
-                  setOpeningFront(true)
-                }}
-              >
-                <Play className="size-3.5" />
-                {t('arcoBoard.openFront', 'Open a front')}
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setFrontRound((round) => round + 1)
+                    setOpeningFront(true)
+                  }}
+                >
+                  <Play className="size-3.5" />
+                  {t('arcoBoard.openFront', 'Open a front')}
+                </Button>
+                {selected.session && isSessionOpen(selected.session) ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    title={t(
+                      'arcoBoard.concludeFrontHint',
+                      'Clean and pushed: the front runs its handoff and closes'
+                    )}
+                    onClick={() => void concludeFront(selected.id)}
+                  >
+                    <CircleCheckBig className="size-3.5" />
+                    {t('arcoBoard.concludeFront', 'Conclude front')}
+                  </Button>
+                ) : null}
+              </>
             }
           />
         ) : null}

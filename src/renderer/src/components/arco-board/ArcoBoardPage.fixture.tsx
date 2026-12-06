@@ -105,6 +105,7 @@ function installFakeBoard(): void {
     getAdoPullRequestReview: async () => null,
     onAdoPullRequestReview: () => () => undefined,
     answerApproval: async () => ({ ok: true }),
+    concludeFront: async () => ({ ok: true }),
     onChanged: () => () => undefined
   }
   window.api.arcoBoard = api

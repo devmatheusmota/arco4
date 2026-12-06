@@ -20,6 +20,7 @@ import {
 } from './board-fronts'
 import type { BoardRouteName } from './board-routes'
 import { detachedSessionDirectory } from './board-session-directory'
+import { concludeFront } from './front-conclude'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 import type { BoardRouteResult } from './todo-request-checks'
 
@@ -57,6 +58,7 @@ export async function runBoardRoute(
       : detachedSessionDirectory
   )
   const previousFront = fronts && MIRRORED_ROUTES.has(name) ? (target?.session ?? null) : null
+  const wasDone = target?.status === 'done'
   const answer = board.routes[name](params, {
     callerSessionId: caller.worktreeId?.trim() || null,
     callerPaneKey: caller.paneKey?.trim() || null,
@@ -76,7 +78,37 @@ export async function runBoardRoute(
       })
     }
   }
+  if (answer.ok && name === 'todo/edit' && !wasDone) {
+    concludeOnDone(answer.data, board, caller, call)
+  }
   return answer
+}
+
+/** A task moved to done from outside its own front: that front is concluded. Its own agent setting
+ *  done is already wrapping up (the handoff skill), so it is left to finish. */
+function concludeOnDone(
+  data: unknown,
+  board: ArcoBoard,
+  caller: BoardCaller,
+  call: OrcaRuntimeCall
+): void {
+  const answered = isJsonRecord(data) ? data.todo : null
+  const todo = isJsonRecord(answered) ? board.store.getTodo(String(answered.id)) : null
+  const owner = todo?.session
+  if (!todo || todo.status !== 'done' || !owner?.id) {
+    return
+  }
+  const fromOwnFront =
+    caller.worktreeId?.trim() === owner.id &&
+    (!owner.tabId || Boolean(caller.paneKey?.startsWith(`${owner.tabId}:`)))
+  if (fromOwnFront) {
+    return
+  }
+  void concludeFront(todo, call).then(
+    (result) => console.info(`[arco-board] concluding the front of ${todo.id}: ${result.message}`),
+    (error: unknown) =>
+      console.error(`[arco-board] the front of ${todo.id} was not concluded`, error)
+  )
 }
 
 function sameRepository(a: string, b: string): boolean {

@@ -19,6 +19,7 @@ import { parseAdoPullRequestRef } from './ado-pull-request-review-read'
 import { startAdoPullRequestWatch, type AdoPullRequestWatch } from './ado-pull-request-watch'
 import { parseApprovalDecision } from '../../shared/arco-board/approval-types'
 import { deliverApprovalAnswer, noticeApprovalRequest } from './approval-delivery'
+import { concludeFront } from './front-conclude'
 import { openFrontFromTask } from './arco-board-open-front'
 import { readyArcoBoard, runBoardRoute } from './board-route-runner'
 
@@ -115,6 +116,21 @@ export function registerArcoBoardHandlers(): void {
             ok: true,
             message: 'Resposta registrada, mas a frente que pediu não tem mais o agente aberto.'
           }
+    }
+  )
+
+  ipcMain.handle(
+    'arcoBoard:concludeFront',
+    async (_event, todoId: unknown): Promise<ArcoBoardRouteResult> => {
+      const todo =
+        typeof todoId === 'string' ? (await readyArcoBoard()).store.getTodo(todoId) : null
+      if (!todo) {
+        return { ok: false, message: 'Tarefa não encontrada.' }
+      }
+      return concludeFront(todo).catch((error: unknown) => ({
+        ok: false as const,
+        message: `A frente não foi concluída: ${String(error).slice(0, 160)}`
+      }))
     }
   )
 

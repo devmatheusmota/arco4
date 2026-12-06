@@ -32434,6 +32434,10 @@
     "approvalCancel": "Cancelar",
     "approvalQueue": "Precisa de mim",
     "approvalQueueCount": "Precisa de mim: {{count}}",
-    "approvalAnswerFailed": "A resposta não foi registrada."
+    "approvalAnswerFailed": "A resposta não foi registrada.",
+    "concludeFront": "Concluir frente",
+    "concludeFrontHint": "Limpa e pushada: a frente roda o handoff e fecha",
+    "frontConcluded": "Concluindo a frente",
+    "frontNotConcluded": "A frente não foi concluída."
   }
 }
