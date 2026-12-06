@@ -20,6 +20,7 @@ import type { ArcoBoard } from './arco-board'
 import { readAdoPullRequestReview, readAdoSelfId } from './ado-pull-request-review-read'
 import { frontAgentTerminal, readBoardFronts, readFrontTerminals } from './board-fronts'
 import { pollPaneWatches } from './ado-pr-pane-watch-poll'
+import { linkFrontPullRequests, tasksAwaitingPullRequest } from './front-pr-autolink'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 const POLL_MS = 3 * 60_000
@@ -29,6 +30,8 @@ const MAX_BACKOFF_MS = 30 * 60_000
 const SNAPSHOT_FILE = 'ado-pr-watch.json'
 /** The sidebar's own read reuses a watch read this fresh. */
 const FRESH_MS = 60_000
+/** How often a front's branch is looked up for a PR its task does not list yet. */
+const AUTOLINK_MS = 5 * 60_000
 
 export type AdoPullRequestWatch = {
   /** The newest read, or a fresh one when the cached read is older than a minute. */
@@ -76,6 +79,7 @@ export function startAdoPullRequestWatch(deps: {
   let timer: ReturnType<typeof setTimeout> | null = null
   let running = false
   let failedRounds = 0
+  let lastAutolink = 0
 
   const read = async (ref: ArcoAdoPullRequestRef) => {
     const review = await readAdoPullRequestReview(ref).catch(() => null)
@@ -111,10 +115,22 @@ export function startAdoPullRequestWatch(deps: {
       remove: (id) => deps.board.prWatches.remove(id),
       call
     })
+    const waiting = tasksAwaitingPullRequest(deps.board.store.todos)
+    const autolink = waiting.length > 0 && Date.now() - lastAutolink >= AUTOLINK_MS
+    if (watched.length === 0 && !autolink) {
+      return answered
+    }
+    const fronts = await readBoardFronts(call)
+    if (autolink) {
+      lastAutolink = Date.now()
+      await linkFrontPullRequests(waiting, fronts, call)
+      // A round that only looks for new PRs keeps its pace: there is no read to fail.
+      answered ||= watched.length === 0
+    }
     if (watched.length === 0) {
       return answered
     }
-    const [fronts, terminals] = await Promise.all([readBoardFronts(call), readFrontTerminals(call)])
+    const terminals = await readFrontTerminals(call)
     for (const item of watched) {
       const front = fronts.find((entry) => entry.id === item.owner.id && !entry.isArchived)
       const review = front ? await read(item.ref) : null
@@ -145,7 +161,11 @@ export function startAdoPullRequestWatch(deps: {
   async function round(): Promise<void> {
     timer = null
     const watched = watchedPullRequests(deps.board.store.todos)
-    if ((watched.length === 0 && deps.board.prWatches.list().length === 0) || running) {
+    const idle =
+      watched.length === 0 &&
+      deps.board.prWatches.list().length === 0 &&
+      tasksAwaitingPullRequest(deps.board.store.todos).length === 0
+    if (idle || running) {
       return
     }
     running = true
