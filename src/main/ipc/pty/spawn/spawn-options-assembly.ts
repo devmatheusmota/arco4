@@ -20,6 +20,7 @@ import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/termin
 import { withSpawnTerminalMcpServers } from '../../../mcp-servers/terminal/terminal-mcp-spawn-step'
 import { withArcoBoardContext } from '../../../arco-board/arco-board-agent-context'
 import { planClaudeRootLaunch } from '../../../../shared/agent-launch/permissions/claude-root-bypass-launch'
+import { injectTerminalProjectEnv } from './terminal-project-env'
 
 type TrustInput = Parameters<typeof applyAgentWorkspaceTrustToSpawn>[0]
 
@@ -228,6 +229,15 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
     spawnOptions.sessionId = input.sessionId
   }
   if (!connectionId) {
+    if (input.getSettings?.()?.experimentalRustTerminalHost === true) {
+      spawnOptions.useRustPtyHost = true
+    }
+    await injectTerminalProjectEnv({
+      store: input.store,
+      worktreeId: args.worktreeId,
+      spawnOptions,
+      env
+    })
     // Daemon spawns must honor saved Windows shell preference too.
     if (effectiveShellOverride !== undefined) {
       spawnOptions.shellOverride = effectiveShellOverride
@@ -251,6 +261,8 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
 
 export type PtySpawnSizeSeed = {
   cachedBeforeAttach: { cols: number; rows: number } | undefined
+  /** The request was a default or a hidden placeholder, not a measured grid. */
+  startGridUnmeasured: boolean
   rollback: (options?: { reattachId?: string; exitedBeforeSpawnReply?: boolean }) => void
 }
 
@@ -260,6 +272,7 @@ export function seedPtySpawnSize(input: {
   sessionAppId: string | undefined
   isFreshSessionId: boolean
   requestIsUnmeasured: boolean
+  startGridUnmeasured: boolean
   cols: number
   rows: number
 }): PtySpawnSizeSeed {
@@ -278,6 +291,7 @@ export function seedPtySpawnSize(input: {
   }
   return {
     cachedBeforeAttach,
+    startGridUnmeasured: input.startGridUnmeasured,
     rollback: (options) => {
       if (input.sessionId === undefined || key === options?.reattachId) {
         return

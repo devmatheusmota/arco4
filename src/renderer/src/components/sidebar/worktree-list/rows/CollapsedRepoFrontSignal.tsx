@@ -7,13 +7,19 @@ import StatusIndicator from '../../workspace-card/surface/StatusIndicator'
 import { overlayNewCardUnreadStatus } from '../../workspace-card/surface/WorktreeCardStatusSlot'
 import { selectCollapsedRepoFrontSummary } from './collapsed-repo-front-summary'
 
+const NO_FRONTS: readonly string[] = []
+
 /** A folded repo row's account of its fronts: the cards' status glyph, their unread dot, and how many are open. */
 export function CollapsedRepoFrontSignal({
-  worktreeIds
+  row,
+  shown
 }: {
-  worktreeIds: readonly string[]
+  row: { worktreeIds?: readonly string[] }
+  /** Only a folded repo row shows it; the header decides, so it keeps one line. */
+  shown: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const worktreeIds = shown ? (row.worktreeIds ?? NO_FRONTS) : NO_FRONTS
   const { openCount, status, unread } = useAppStore(
     useShallow((state) => selectCollapsedRepoFrontSummary(state, worktreeIds))
   )

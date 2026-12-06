@@ -30,6 +30,7 @@ import { computerUseErrorRecoveryData } from '../../../../shared/computer/comput
 import { COMPUTER_ERROR_CODES } from '../../../../shared/computer/computer-use-runtime-types'
 import { TerminalSplitOutcomeError } from '../../../../shared/workspace-layout/terminal-topology/terminal-split-outcome'
 import { WslHostWindowsDriveRefusalError } from '../../../../shared/remote-runtime/wsl-hosts/wsl-host-windows-drive-refusal'
+import { StructuredSessionTeardownRefusedError } from '../../../../shared/worktree/removal/structured-session-teardown-refusal'
 import { wslDistroHoldRpcFailure } from '../../../../shared/remote-runtime/wsl-hosts/wsl-distro-stopped-hold'
 import { LINEAR_ERROR_CODES } from '../../../../shared/linear/agent-access'
 import { ARTIFACT_SHARING_DISABLED_CODE } from '../../../../shared/artifacts/artifact-sharing-gate'
@@ -58,7 +59,6 @@ import {
   WORKTREE_CREATE_COLLISION_CODE,
   WORKTREE_CREATE_EXACT_NAME_TAKEN_CODE
 } from '../../../../shared/new-workspace/worktree-create-collision'
-import { WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE } from '../../../../shared/new-workspace/worktree-create-reuse-branch-refusal'
 import {
   parseTerminalSpawnDeferral,
   TERMINAL_SPAWN_DEFERRED_CODE
@@ -90,7 +90,8 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
   ...RECIPE_VM_REFUSAL_CODES,
   WORKTREE_CREATE_COLLISION_CODE,
   WORKTREE_CREATE_EXACT_NAME_TAKEN_CODE,
-  WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE,
+  // Arco 4: WORKTREE_CREATE_REUSE_BRANCH_REFUSED_CODE, inline to keep this file under its line cap.
+  'worktree_create_reuse_branch_refused',
   AGENT_LAUNCH_SURFACE_UNAVAILABLE_CODE,
   'worktree_id_requires_full_path',
   // A workspace selector's choices ride in data; a plain Error('selector_ambiguous') keeps the bare code.
@@ -210,6 +211,7 @@ export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknow
     error instanceof TerminalSplitOutcomeError ||
     error instanceof SparsePresetValidationError ||
     error instanceof WslHostWindowsDriveRefusalError ||
+    error instanceof StructuredSessionTeardownRefusedError ||
     error instanceof BotSessionRefusedError ||
     error instanceof BotFailureError
   ) {

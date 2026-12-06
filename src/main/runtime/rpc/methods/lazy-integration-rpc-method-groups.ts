@@ -6,7 +6,7 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
     async () => (await import('./board/board-route-method')).BOARD_METHODS
   ),
   prefixRpcMethodGroup(
-    ['bots.', 'mcpServers.', 'webhooks.'],
+    ['bots.', 'botShare.', 'sharedBots.', 'mcpServers.', 'webhooks.'],
     async () => (await import('./bot-rpc-methods')).BOT_RPC_METHODS,
     { exactNames: ['worktree.releaseBotHome'] }
   ),

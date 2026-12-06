@@ -42,7 +42,7 @@ it('publishes per-project Claude accounts with every state', async () => {
   expect((await service.getState()).claudeProjectAccounts).toEqual([entry])
 
   const published: RateLimitState[] = []
-  service.onStateChange((state) => published.push(state))
+  service.onStateChange((state) => published.push(state.rateLimits))
   notify()
   await vi.waitFor(() => expect(published.at(-1)?.claudeProjectAccounts).toEqual([entry]))
 })
@@ -70,6 +70,8 @@ it('hands the service stale policy to the reader: a transient failure keeps rece
   service.addUsageViewer()
   service.claudeProjectAccountsChanged()
   const keepLastReading = refresh.mock.calls[0]?.[0].keepLastReading
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.UTC(2026, 5, 1, 12))
   const now = Date.now()
   const previous: ProviderRateLimits = {
     provider: 'claude',
@@ -97,4 +99,5 @@ it('hands the service stale policy to the reader: a transient failure keeps rece
     status: 'error',
     session: { usedPercent: 37 }
   })
+  vi.useRealTimers()
 })

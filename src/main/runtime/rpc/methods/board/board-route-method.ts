@@ -6,6 +6,7 @@ export const BOARD_METHODS = [
   defineMethod({
     name: 'board.route',
     permission: 'workspace',
+    share: 'not-shared',
     params: BoardRoute,
     handler: async ({ route, params, caller }) => {
       const { runBoardRoute } = await import('../../../../arco-board/board-route-runner')
@@ -16,6 +17,7 @@ export const BOARD_METHODS = [
     // `orca front close`: answers first, then main stops the front, the caller's terminal included.
     name: 'board.closeFront',
     permission: 'workspace',
+    share: 'not-shared',
     params: BoardCloseFront,
     handler: async ({ front, force, caller }) => {
       const { closeFront } = await import('../../../../arco-board/front-close')
