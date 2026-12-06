@@ -10,6 +10,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { UsageRosterPanel } from './usage/UsageRosterPanel'
 import { ClaudeProjectAccountUsageRows } from './usage/ClaudeProjectAccountUsageRows'
+import { WithClaudeProjectAccounts } from './usage/ClaudeProjectAccountChips'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
@@ -144,17 +145,27 @@ export function StatusBarUsageArea({
                     </span>
                   ) : null}
                   {showUnitLabel ? <UsageUnitLabel display={usagePercentageDisplay} /> : null}
-                  {shownProviders.map((p) => (
-                    <ClippedRowProviderSegment
-                      key={p.provider}
-                      p={p}
-                      compact={usageCompact}
-                      display={usagePercentageDisplay}
-                      mode={usageMode}
-                      barMode={statusBarUsageMode}
-                      hostLabel={remoteOwner?.label}
-                    />
-                  ))}
+                  {shownProviders.map((p) => {
+                    const chip = (reading: typeof p) => (
+                      <ClippedRowProviderSegment
+                        p={reading}
+                        compact={usageCompact}
+                        display={usagePercentageDisplay}
+                        mode={usageMode}
+                        barMode={statusBarUsageMode}
+                        hostLabel={remoteOwner?.label}
+                      />
+                    )
+                    return (
+                      <WithClaudeProjectAccounts
+                        key={p.provider}
+                        accounts={p.provider === 'claude' ? claudeProjectAccounts : []}
+                        renderReading={chip}
+                      >
+                        {chip(p)}
+                      </WithClaudeProjectAccounts>
+                    )
+                  })}
                   {hiddenProviders.length > 0 ? (
                     <UsageOverflowChip
                       hidden={hiddenProviders}
@@ -297,15 +308,30 @@ export function StatusBarUsageArea({
                 data-measure-level={index}
                 className="inline-flex"
               >
-                <ProviderSegment
-                  p={p}
-                  compact={level.compact}
-                  display={usagePercentageDisplay}
-                  mode={levelMode(index)}
-                  barMode={statusBarUsageMode}
-                  countdownActive={false}
-                  measuring
-                />
+                <WithClaudeProjectAccounts
+                  accounts={p.provider === 'claude' ? claudeProjectAccounts : []}
+                  renderReading={(reading) => (
+                    <ProviderSegment
+                      p={reading}
+                      compact={level.compact}
+                      display={usagePercentageDisplay}
+                      mode={levelMode(index)}
+                      barMode={statusBarUsageMode}
+                      countdownActive={false}
+                      measuring
+                    />
+                  )}
+                >
+                  <ProviderSegment
+                    p={p}
+                    compact={level.compact}
+                    display={usagePercentageDisplay}
+                    mode={levelMode(index)}
+                    barMode={statusBarUsageMode}
+                    countdownActive={false}
+                    measuring
+                  />
+                </WithClaudeProjectAccounts>
               </span>
             ))
           )}
