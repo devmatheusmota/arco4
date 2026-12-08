@@ -13,6 +13,8 @@ export type ArcoBoardSnapshot = {
   projects: BoardProject[]
   /** Ok requests the fronts' agents wait on. */
   approvals: ArcoApprovalRequest[]
+  /** Open task id -> when it entered its current stage (todo-events.jsonl); absent means createdAt. */
+  stageSince?: Record<string, number>
 }
 
 export type ArcoBoardChange = { revision: number }
@@ -37,8 +39,12 @@ export type ArcoBoardOpenFrontRequest = {
   /** `new`: a workspace of its own; `none`: a tab in the project's own folder. */
   worktree: 'new' | 'none'
   prompt: string
-  /** Board project for a task filed without one; the task keeps it afterwards. */
+  /** Board project for a task filed without one; the task stays without it afterwards. */
   projectId?: string
+  /** Opens in his home folder (a tab there, no worktree) instead of a project. */
+  home?: boolean
+  /** `chase`: a session to write the chase message; the task keeps its front and its stage. */
+  purpose?: 'work' | 'chase'
   /** `orca front child`: the new worktree is recorded as a child of this one. */
   parentWorktreeId?: string
 }

@@ -42,6 +42,7 @@ export class BoardStore {
     const journal = new BoardJournal(dir, () => store?.state ?? emptyBoardState())
     const { state, report } = await journal.load()
     store = new BoardStore(dir, journal, state, report)
+    await store.events.load()
     return store
   }
 

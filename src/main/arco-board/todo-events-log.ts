@@ -44,6 +44,8 @@ export function parseTodoEvents(text: string): TodoEvent[] {
 
 export class TodoEventsLog {
   private readonly appender: OrderedFileAppender
+  /** Each task's last transition, so the board can say how long it has sat on its stage. */
+  private readonly lastMove = new Map<string, number>()
 
   constructor(readonly dir: string) {
     this.appender = new OrderedFileAppender(this.path, 'status history')
@@ -53,10 +55,29 @@ export class TodoEventsLog {
     return join(this.dir, TODO_EVENTS_FILE)
   }
 
+  private remember(event: TodoEvent): void {
+    if (typeof event.at === 'number' && event.at >= (this.lastMove.get(event.id) ?? 0)) {
+      this.lastMove.set(event.id, event.at)
+    }
+  }
+
+  /** Reads the history once, at open; appends keep it current afterwards. */
+  async load(): Promise<void> {
+    for (const event of await this.readAll()) {
+      this.remember(event)
+    }
+  }
+
+  /** When the task last changed stage; null when the history has no line for it. */
+  stageSince(todoId: string): number | null {
+    return this.lastMove.get(todoId) ?? null
+  }
+
   append(events: readonly TodoEvent[]): void {
     if (events.length === 0) {
       return
     }
+    events.forEach((event) => this.remember(event))
     // The board already moved; a failed history write is logged, never a reason to fail the edit.
     this.appender.append(events.map(encodeEvent).join(''))
   }

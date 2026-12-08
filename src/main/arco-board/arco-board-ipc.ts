@@ -103,11 +103,19 @@ export function registerArcoBoardHandlers(): void {
 
   ipcMain.handle('arcoBoard:getSnapshot', async (): Promise<ArcoBoardSnapshot> => {
     const board = await readyArcoBoard()
+    const stageSince: Record<string, number> = {}
+    for (const todo of board.store.todos) {
+      const since = todo.completed ? null : board.store.events.stageSince(todo.id)
+      if (since !== null) {
+        stageSince[todo.id] = since
+      }
+    }
     return {
       revision,
       todos: [...board.store.todos],
       projects: [...board.store.projects],
-      approvals: board.approvals.pending
+      approvals: board.approvals.pending,
+      stageSince
     }
   })
 
@@ -190,7 +198,7 @@ function openFrontRequest(value: unknown): ArcoBoardOpenFrontRequest | null {
   if (!isJsonRecord(value)) {
     return null
   }
-  const { todoId, agent, worktree, prompt, projectId } = value
+  const { todoId, agent, worktree, prompt, projectId, home, purpose } = value
   const knownAgent = ARCO_BOARD_FRONT_AGENTS.find((entry) => entry === agent)
   if (typeof todoId !== 'string' || !knownAgent || (worktree !== 'new' && worktree !== 'none')) {
     return null
@@ -200,6 +208,8 @@ function openFrontRequest(value: unknown): ArcoBoardOpenFrontRequest | null {
     agent: knownAgent,
     worktree,
     prompt: typeof prompt === 'string' ? prompt : '',
-    ...(typeof projectId === 'string' && projectId ? { projectId } : {})
+    ...(typeof projectId === 'string' && projectId ? { projectId } : {}),
+    ...(home === true ? { home: true } : {}),
+    ...(purpose === 'chase' ? { purpose: 'chase' as const } : {})
   }
 }

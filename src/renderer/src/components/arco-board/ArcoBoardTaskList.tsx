@@ -1,101 +1,184 @@
 import React from 'react'
-import {
-  ChevronDown,
-  ChevronRight,
-  CornerDownRight,
-  StickyNote,
-  TerminalSquare
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, CornerDownRight, TerminalSquare } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useWindowedCommandVirtualizer } from '@/lib/list-interaction/use-windowed-command-virtualizer'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ArcoBoardRow, ArcoBoardTaskRow } from './arco-board-list-model'
-import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
+import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
+import { dateOfKey, type DateKey } from '../../../../shared/arco-board/business-days'
+import { frontLabel } from '../../../../shared/arco-board/front-label'
+import {
+  arcoDisplayTitle,
+  dayOf,
+  daysBetween,
+  type ArcoBoardRow,
+  type ArcoBoardTaskRow,
+  type ArcoTodayBucket
+} from './arco-board-list-model'
+import { AdoRefs, RowAction, type ArcoBoardRowActions } from './ArcoBoardTaskRowParts'
+import { arcoKindLabel, arcoPriorityLabel, arcoStageLabel } from './arco-board-labels'
 import { ArcoBoardStageDot } from './ArcoBoardStageDot'
 import type { FrontTie } from '../../../../shared/arco-board/front-identity'
 
-const SECTION_HEIGHT = 32
-const TASK_HEIGHT = 36
+export type { ArcoBoardRowActions } from './ArcoBoardTaskRowParts'
+
+const SECTION_HEIGHT = 44
+const TASK_HEIGHT = 44
 const INITIAL_RECT = { width: 800, height: 600 }
 const NO_PADDING = { start: 0, end: 0 }
+/** The board's reading column: wider than this, the eye loses the row between title and button. */
+export const ARCO_BOARD_COLUMN = 'mx-auto w-full max-w-[1120px]'
+
+const WEEKDAY = { weekday: 'long' } as const
+const DAY_MONTH = { day: '2-digit', month: '2-digit' } as const
+
+export const TONE_DOT: Record<ArcoTodayBucket, string> = {
+  working: 'bg-agent-working',
+  ready: 'bg-foreground/80',
+  chase: 'bg-callout-note',
+  waiting: 'bg-muted-foreground/50',
+  paused: 'bg-muted-foreground/50'
+}
+
+function useDueLabel(): (due: DateKey, today: DateKey) => string {
+  const t = useTranslate()
+  return (due, today) => {
+    const ahead = daysBetween(today, due)
+    if (ahead <= 0) {
+      return t('arcoBoard.when.today', 'today')
+    }
+    if (ahead === 1) {
+      return t('arcoBoard.when.tomorrow', 'tomorrow')
+    }
+    const date = dateOfKey(due)
+    return ahead <= 6
+      ? uiDateTimeFormat(WEEKDAY).format(date)
+      : uiDateTimeFormat(DAY_MONTH).format(date)
+  }
+}
+
+/** Tags that only repeat the kind (`#review` on a review) say nothing the kind column does not. */
+function shownTags(row: ArcoBoardTaskRow): string[] {
+  const bucketWord = /^\s*\[([^\]]+)\]/.exec(row.todo.title)?.[1]?.trim().toLowerCase()
+  const hidden = new Set([row.kind, arcoKindLabel(row.kind).toLowerCase(), bucketWord])
+  return row.todo.tags.filter((tag) => !hidden.has(tag.toLowerCase())).slice(0, 2)
+}
 
 function TaskRowContent({
   row,
   showProject,
-  sessionOpen
+  showStage,
+  sessionOpen,
+  today,
+  actions,
+  current,
+  onSelect
 }: {
   row: ArcoBoardTaskRow
   showProject: boolean
+  showStage: boolean
   sessionOpen: boolean
+  today: DateKey
+  actions: ArcoBoardRowActions
+  current: boolean
+  onSelect: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const { todo, kind, status } = row
-  const ado = todo.adoRef
+  const dueLabel = useDueLabel()
+  const { todo, kind, status, bucket } = row
+  const mine = bucket === 'working' || bucket === 'ready'
+  const waiting = bucket === 'chase' || bucket === 'waiting'
+  const quiet = bucket === 'waiting' || bucket === 'paused' || todo.completed
+  const days = daysBetween(dayOf(row.stageSince), today)
+  const age =
+    bucket === 'waiting' && row.followUpDue
+      ? t('arcoBoard.chaseOn', 'chase {{when}}', { when: dueLabel(row.followUpDue, today) })
+      : days <= 0
+        ? t('arcoBoard.when.today', 'today')
+        : t('arcoBoard.daysAgo', '{{count}}d ago', { count: days })
+  const where =
+    row.projectName ??
+    (bucket === 'working' && todo.session
+      ? t('arcoBoard.frontAt', 'front: {{name}}', { name: frontLabel(todo.session) })
+      : null)
   return (
     <>
-      <span
-        aria-hidden
-        className={cn(
-          'absolute top-1.5 bottom-1.5 left-1 w-0.5 rounded-full',
-          todo.priority === 'high' && 'bg-jira-priority-high',
-          todo.priority === 'normal' && 'bg-border'
-        )}
-      />
-      {row.motherTitle ? (
-        <CornerDownRight
-          className="size-3.5 shrink-0 text-muted-foreground"
-          aria-label={t('arcoBoard.childOf', 'Child of {{title}}', { title: row.motherTitle })}
-        >
-          <title>{t('arcoBoard.childOf', 'Child of {{title}}', { title: row.motherTitle })}</title>
-        </CornerDownRight>
-      ) : null}
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate text-[13px]',
-          todo.completed ? 'text-muted-foreground line-through' : 'text-foreground'
-        )}
-      >
-        {todo.title}
+      <span className="w-16 shrink-0 truncate text-xs text-muted-foreground @2xl:w-20">
+        {arcoKindLabel(kind)}
       </span>
-      {sessionOpen ? (
-        <TerminalSquare
-          className="size-3.5 shrink-0 text-agent-working"
-          aria-label={t('arcoBoard.sessionOpen', 'Session open')}
-        />
-      ) : null}
-      {todo.notes ? (
-        <StickyNote
-          className="size-3.5 shrink-0 text-muted-foreground"
-          aria-label={t('arcoBoard.hasNotes', 'Has notes')}
-        />
-      ) : null}
-      {todo.tags.slice(0, 3).map((tag) => (
-        <span key={tag} className="shrink-0 text-2xs text-muted-foreground">
-          #{tag}
-        </span>
-      ))}
-      {ado && ado.workItemId > 0 ? (
-        <span className="shrink-0 font-mono text-2xs text-muted-foreground">#{ado.workItemId}</span>
-      ) : null}
-      {(ado?.prs ?? []).slice(0, 2).map((pr) => (
-        <span key={pr.id} className="shrink-0 font-mono text-2xs text-muted-foreground">
-          !{pr.id}
-        </span>
-      ))}
-      {showProject && row.projectName ? (
-        <span className="max-w-32 shrink-0 truncate text-2xs text-muted-foreground">
-          {row.projectName}
-        </span>
-      ) : null}
-      {kind !== 'general' && !showProject ? (
-        <span className="shrink-0 text-2xs text-muted-foreground">{arcoKindLabel(kind)}</span>
-      ) : null}
-      {status !== 'done' ? (
-        <span className="flex w-36 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <ArcoBoardStageDot status={status} kind={kind} />
+      <span className="flex min-w-24 flex-1 items-center gap-2">
+        {row.motherTitle ? (
+          <CornerDownRight
+            className="size-3.5 shrink-0 text-muted-foreground"
+            aria-label={t('arcoBoard.childOf', 'Child of {{title}}', { title: row.motherTitle })}
+          >
+            <title>
+              {t('arcoBoard.childOf', 'Child of {{title}}', { title: row.motherTitle })}
+            </title>
+          </CornerDownRight>
+        ) : null}
+        {mine && todo.priority === 'high' ? (
+          <span className="shrink-0 rounded-sm bg-jira-priority-high/15 px-1.5 py-px text-2xs font-medium text-jira-priority-high">
+            {arcoPriorityLabel('high')}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          title={todo.title}
+          aria-current={current ? 'true' : undefined}
+          onClick={(event) => {
+            event.stopPropagation()
+            onSelect()
+          }}
+          className={cn(
+            'min-w-0 truncate rounded-sm text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            todo.completed && 'line-through',
+            quiet ? 'text-muted-foreground' : 'text-foreground'
+          )}
+        >
+          {arcoDisplayTitle(todo.title)}
+        </button>
+        {sessionOpen && bucket !== 'working' ? (
+          <TerminalSquare
+            className="size-3.5 shrink-0 text-agent-working"
+            aria-label={t('arcoBoard.sessionOpen', 'Session open')}
+          />
+        ) : null}
+      </span>
+      {showStage && status !== 'done' ? (
+        <span className="hidden max-w-40 shrink-0 items-center gap-1.5 text-xs text-muted-foreground @2xl:flex">
+          <ArcoBoardStageDot status={status} kind={kind} className="size-2" />
           <span className="truncate">{arcoStageLabel(status)}</span>
         </span>
       ) : null}
+      {todo.person ? (
+        <span
+          className={cn(
+            'hidden max-w-36 shrink-0 truncate text-xs @xl:inline',
+            bucket === 'chase' ? 'text-callout-note' : 'text-muted-foreground'
+          )}
+        >
+          {waiting || todo.completed
+            ? todo.person
+            : t('arcoBoard.personFor', 'for {{person}}', { person: todo.person })}
+        </span>
+      ) : null}
+      {showProject && where ? (
+        <span className="hidden max-w-36 shrink-0 truncate text-xs text-muted-foreground @2xl:inline">
+          {where}
+        </span>
+      ) : null}
+      {shownTags(row).map((tag) => (
+        <span key={tag} className="hidden shrink-0 text-xs text-muted-foreground @4xl:inline">
+          #{tag}
+        </span>
+      ))}
+      <AdoRefs row={row} />
+      <span className="w-20 shrink-0 truncate text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums @3xl:w-32">
+        {todo.completed ? '' : age}
+      </span>
+      <span className="flex w-28 shrink-0 justify-end">
+        <RowAction row={row} actions={actions} />
+      </span>
     </>
   )
 }
@@ -106,17 +189,27 @@ export function ArcoBoardTaskList({
   onSelect,
   onToggleSection,
   showProject,
+  showStage,
   isSessionOpen,
-  emptyLabel
+  today,
+  actions,
+  emptyLabel,
+  header
 }: {
   rows: readonly ArcoBoardRow[]
   selectedId: string | null
   onSelect: (todoId: string) => void
   onToggleSection: (sectionKey: string) => void
-  /** Stage grouping names the project on each row; project grouping already heads it. */
+  /** Project grouping already heads the project; the other views name it on each row. */
   showProject: boolean
+  /** Project grouping names the stage on each row; Today and stage grouping head it. */
+  showStage: boolean
   isSessionOpen: (front: FrontTie) => boolean
+  today: DateKey
+  actions: ArcoBoardRowActions
   emptyLabel: string
+  /** Above the rows, in the same column (the Today counts). */
+  header?: React.ReactNode
 }): React.JSX.Element {
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const itemKeys = React.useMemo(() => rows.map((row) => row.key), [rows])
@@ -130,74 +223,105 @@ export function ArcoBoardTaskList({
     initialRect: INITIAL_RECT,
     padding: NO_PADDING
   })
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
-        {emptyLabel}
-      </div>
-    )
-  }
   return (
-    <div
-      ref={scrollRef}
-      role="list"
-      className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto"
-      data-arco-board-list=""
-    >
-      <div className="relative w-full" style={{ height: virtualizer.totalSize }}>
-        {virtualizer.virtualItems.map((item) => {
-          const row = rows[item.index]
-          if (!row) {
-            return null
-          }
-          const style: React.CSSProperties = {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: item.size,
-            transform: `translateY(${item.start}px)`
-          }
-          if (row.type === 'section') {
-            const Chevron = row.collapsed ? ChevronRight : ChevronDown
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      {header ? <div className="px-(--rail-page-gutter) pt-4 pb-1">{header}</div> : null}
+      {rows.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+          {emptyLabel}
+        </div>
+      ) : null}
+      <div
+        ref={scrollRef}
+        role="list"
+        className={cn(
+          'scrollbar-sleek min-h-0 flex-1 overflow-y-auto',
+          rows.length === 0 && 'hidden'
+        )}
+        data-arco-board-list=""
+      >
+        <div className="relative w-full pb-8" style={{ height: virtualizer.totalSize }}>
+          {virtualizer.virtualItems.map((item) => {
+            const row = rows[item.index]
+            if (!row) {
+              return null
+            }
+            const style: React.CSSProperties = {
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: item.size,
+              transform: `translateY(${item.start}px)`
+            }
+            if (row.type === 'section') {
+              const Chevron = row.collapsed ? ChevronRight : ChevronDown
+              return (
+                <div key={item.key} style={style} className="px-(--rail-page-gutter)">
+                  <button
+                    type="button"
+                    onClick={() => onToggleSection(row.key)}
+                    aria-expanded={!row.collapsed}
+                    className={cn(
+                      ARCO_BOARD_COLUMN,
+                      'group/section flex h-full items-end gap-2.5 px-1 pb-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Chevron className="size-3.5 shrink-0 text-muted-foreground group-hover/section:text-foreground" />
+                      {row.tone ? (
+                        <span
+                          aria-hidden
+                          className={cn('size-2 shrink-0 rounded-full', TONE_DOT[row.tone])}
+                        />
+                      ) : null}
+                      <span className="truncate text-sm font-semibold text-foreground">
+                        {row.label}
+                      </span>
+                      <span className="text-sm text-muted-foreground tabular-nums">
+                        {row.count}
+                      </span>
+                      {row.hint ? (
+                        <span className="hidden truncate text-xs text-muted-foreground @xl:inline">
+                          {row.hint}
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                </div>
+              )
+            }
+            const owner = row.todo.session
+            const current = row.todo.id === selectedId
             return (
-              <button
-                key={item.key}
-                type="button"
-                style={style}
-                onClick={() => onToggleSection(row.key)}
-                aria-expanded={!row.collapsed}
-                className="flex items-center gap-1.5 px-(--rail-page-gutter) pt-2 text-left text-2xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-              >
-                <Chevron className="size-3.5 shrink-0" />
-                <span className="truncate">{row.label}</span>
-                <span className="font-medium tabular-nums">{row.count}</span>
-              </button>
+              <div key={item.key} style={style} className="px-(--rail-page-gutter)">
+                <div
+                  role="listitem"
+                  onClick={() => onSelect(row.todo.id)}
+                  data-current={current ? 'true' : undefined}
+                  className={cn(
+                    ARCO_BOARD_COLUMN,
+                    'flex h-full min-w-0 cursor-default items-center gap-2 overflow-hidden border-x border-border px-3 transition-colors hover:bg-accent @2xl:gap-3',
+                    row.first ? 'rounded-t-lg border-t' : 'border-t border-t-border/50',
+                    row.last && 'rounded-b-lg border-b',
+                    current && 'bg-accent'
+                  )}
+                >
+                  <TaskRowContent
+                    row={row}
+                    showProject={showProject}
+                    showStage={showStage}
+                    sessionOpen={owner ? isSessionOpen(owner) : false}
+                    today={today}
+                    actions={actions}
+                    current={current}
+                    onSelect={() => onSelect(row.todo.id)}
+                  />
+                </div>
+              </div>
             )
-          }
-          const owner = row.todo.session
-          return (
-            <button
-              key={item.key}
-              type="button"
-              role="listitem"
-              style={style}
-              onClick={() => onSelect(row.todo.id)}
-              data-current={row.todo.id === selectedId ? 'true' : undefined}
-              aria-current={row.todo.id === selectedId ? 'true' : undefined}
-              className={cn(
-                'relative flex items-center gap-2.5 px-(--rail-page-gutter) text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-                row.todo.id === selectedId && 'bg-accent'
-              )}
-            >
-              <TaskRowContent
-                row={row}
-                showProject={showProject}
-                sessionOpen={owner ? isSessionOpen(owner) : false}
-              />
-            </button>
-          )
-        })}
+          })}
+        </div>
       </div>
     </div>
   )

@@ -41,6 +41,11 @@ const diskProbe: DirectoryProbe = {
   isGitCheckout: async (path) => (await statOrNull(join(path, '.git'))) !== null
 }
 
+/** A folder project has no worktrees: its fronts are tabs on the folder itself. */
+export function isGitCheckout(path: string): Promise<boolean> {
+  return diskProbe.isGitCheckout(path)
+}
+
 export type EnsuredOrcaProject =
   | { ok: true; project: BoardProject; repoId: string; path: string; created: boolean }
   | { ok: false; message: string }
@@ -92,6 +97,36 @@ async function ensure(
     repoId: repo.id,
     path,
     created: true
+  }
+}
+
+export type EnsuredOrcaFolder =
+  | { ok: true; repoId: string; path: string }
+  | { ok: false; message: string }
+
+/** A directory no board project names (his home folder): the Orca repo for it, added once. */
+export async function ensureOrcaFolder(
+  path: string,
+  displayName: string,
+  runtime: OrcaRepoRuntime,
+  probe: DirectoryProbe = diskProbe
+): Promise<EnsuredOrcaFolder> {
+  const known = runtime.listVisibleRepos().find((repo) => sameCwd(repo.path, path))
+  if (known) {
+    return { ok: true, repoId: known.id, path }
+  }
+  if (!(await probe.isDirectory(path))) {
+    return { ok: false, message: `O diretório ${path} não existe neste disco.` }
+  }
+  try {
+    const kind = (await probe.isGitCheckout(path)) ? 'git' : 'folder'
+    const repo = await runtime.addRepo(path, kind, undefined, displayName)
+    return { ok: true, repoId: repo.id, path }
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Não consegui adicionar ${path} ao Arco 4: ${String(error instanceof Error ? error.message : error).slice(0, 160)}`
+    }
   }
 }
 

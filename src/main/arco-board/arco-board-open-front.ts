@@ -2,6 +2,7 @@
 // in a worktree of its own or a tab of the project's folder; then the task is tied to that front
 // (todo/link) and, as Arco 3's task session did, moves to its kind's start stage.
 import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
 import type {
   ArcoBoardOpenFrontRequest,
   ArcoBoardOpenFrontResult
@@ -12,6 +13,7 @@ import type { ArcoBoard } from './arco-board'
 import { boardRepoRuntime } from './arco-board-repo-runtime'
 import { readBoardFronts } from './board-fronts'
 import { runBoardRoute } from './board-route-runner'
+import { ensureOrcaFolder, isGitCheckout } from './orca-project-bridge'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 const FRONT_NAME_MAX = 40
@@ -43,8 +45,11 @@ export async function openFrontFromTask(
   if (!todo) {
     return refusal('A tarefa não está mais no quadro.')
   }
-  const project = todo.projectId ?? request.projectId
-  if (!project) {
+  // A chase only writes a message: the task keeps its front, its stage and its project.
+  const chase = request.purpose === 'chase'
+  const home = request.home === true || (chase && !todo.projectId)
+  const project = home ? null : (todo.projectId ?? request.projectId)
+  if (!home && !project) {
     return refusal('Escolha o projeto onde a frente abre.')
   }
   const repos = boardRepoRuntime()
@@ -52,17 +57,23 @@ export async function openFrontFromTask(
     return refusal('O app ainda não terminou de subir; tente de novo em instantes.')
   }
   // Before anything opens, so a task another open front holds leaves no orphan front behind.
-  const free = await runBoardRoute('todo/link', { ref: todo.id, check: true }, {}, { call })
-  if (!free.ok) {
-    return refusal(free.message)
+  if (!chase) {
+    const free = await runBoardRoute('todo/link', { ref: todo.id, check: true }, {}, { call })
+    if (!free.ok) {
+      return refusal(free.message)
+    }
   }
-  const ensured = await board.ensureOrcaProject(project, repos)
+  const ensured = project
+    ? await board.ensureOrcaProject(project, repos)
+    : await ensureOrcaFolder(homedir(), 'Pasta pessoal', repos)
   if (!ensured.ok) {
     return refusal(ensured.message)
   }
-  const name = frontNameFromTitle(todo.title)
+  const name = frontNameFromTitle(chase ? `Cobrar: ${todo.title}` : todo.title)
   let target: Record<string, unknown>
-  if (request.worktree === 'new') {
+  const ownWorktree =
+    request.worktree === 'new' && !home && !chase && (await isGitCheckout(ensured.path))
+  if (ownWorktree) {
     target = {
       kind: 'create-worktree',
       create: {
@@ -106,6 +117,9 @@ export async function openFrontFromTask(
   }
   const paneKey = launched.outcome.paneKey ?? reserved
   await call('terminal.rename', { terminal: handle, title: name }).catch(() => undefined)
+  if (chase) {
+    return { ok: true, paneKey, worktreeId, todo }
+  }
   const tied = await runBoardRoute(
     'todo/link',
     { ref: todo.id, worktreeId, paneKey, agent: request.agent, force: true },

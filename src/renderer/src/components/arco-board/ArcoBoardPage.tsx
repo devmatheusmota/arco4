@@ -8,22 +8,21 @@ import { RailPageHeader } from '@/components/rail-page/RailPageHeader'
 import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
 import { RailPageToolbar, RailPageViews } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
-import { revealTerminalPane } from '@/lib/workspace/activation/reveal-terminal-pane'
-import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import type { ArcoBoardOpenFrontRequest } from '../../../../shared/arco-board/arco-board-ipc-types'
 import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
 import type { FrontTie } from '../../../../shared/arco-board/front-identity'
-import type { TodoItem, TodoKind } from '../../../../shared/arco-board/task-types'
+import type { TodoKind } from '../../../../shared/arco-board/task-types'
 import {
   buildArcoBoardRows,
   DEFAULT_ARCO_BOARD_FILTERS,
   type ArcoBoardFilters,
   type ArcoBoardGrouping
 } from './arco-board-list-model'
+import { ArcoBoardChaseDialog } from './ArcoBoardChaseDialog'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
-import { frontPaneTarget, isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
+import { isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
+import { bucketHint, bucketLabel, dayMonth, useToday } from './arco-board-today-labels'
 import { ArcoApprovalQueue } from './ArcoApprovalQueue'
 import { ArcoEscutaInbox } from './ArcoEscutaInbox'
 import { useEscutaInbox } from './use-escuta-inbox'
@@ -33,6 +32,8 @@ import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
 import { ArcoBoardSourceSwitch } from './ArcoBoardSourceSwitch'
 import { ArcoBoardTaskDetail, type ArcoBoardTaskEdit } from './ArcoBoardTaskDetail'
 import { ArcoBoardTaskList } from './ArcoBoardTaskList'
+import { ArcoBoardTodaySummary } from './ArcoBoardTodaySummary'
+import { goToFront, useArcoBoardTodayActions } from './use-arco-board-today-actions'
 import { useArcoBoardSnapshot } from './use-arco-board-snapshot'
 
 const ALL = 'all'
@@ -49,20 +50,10 @@ function createdTodoId(data: unknown): string | null {
 }
 
 // Filters and selection outlive the page, so leaving for a session and coming back keeps the place.
-let remembered: { filters: ArcoBoardFilters; selectedId: string | null; collapsed: string[] } = {
+let remembered: { filters: ArcoBoardFilters; selectedId: string | null; toggled: string[] } = {
   filters: DEFAULT_ARCO_BOARD_FILTERS,
   selectedId: null,
-  collapsed: []
-}
-
-/** A task's front, and the pane on it the task was last worked from when that tab is still open. */
-function goToFront(front: FrontTie, links: TodoItem['sessions']): void {
-  const pane = frontPaneTarget(useAppStore.getState().tabsByWorktree, front, links)
-  if (pane) {
-    revealTerminalPane(pane)
-  } else {
-    activateAndRevealWorktree(front.id)
-  }
+  toggled: []
 }
 
 export default function ArcoBoardPage(): React.JSX.Element {
@@ -82,36 +73,54 @@ export default function ArcoBoardPage(): React.JSX.Element {
       setSelectedId(pageData.arcoBoardTaskId)
     }
   }, [pageData])
-  const [collapsed, setCollapsed] = React.useState(() => new Set(remembered.collapsed))
+  const [toggled, setToggled] = React.useState(() => new Set(remembered.toggled))
   const [creating, setCreating] = React.useState(false)
-  const [openingFront, setOpeningFront] = React.useState(false)
-  const [frontRound, setFrontRound] = React.useState(0)
+  const today = useToday()
   const [createRound, setCreateRound] = React.useState(0)
   const searchRef = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => {
-    remembered = { filters, selectedId, collapsed: [...collapsed] }
-  }, [filters, selectedId, collapsed])
+    remembered = { filters, selectedId, toggled: [...toggled] }
+  }, [filters, selectedId, toggled])
 
   const projects = snapshot?.projects ?? []
-  const listed = React.useMemo(
-    () =>
-      buildArcoBoardRows(snapshot?.todos ?? [], snapshot?.projects ?? [], filters, collapsed, {
-        noProject: t('arcoBoard.noProject', 'No project'),
-        done: t('arcoBoard.doneSection', 'Done'),
-        stage: (kind, status, withKind) =>
-          withKind ? `${arcoKindLabel(kind)} · ${arcoStageLabel(status)}` : arcoStageLabel(status)
-      }),
-    [snapshot, filters, collapsed, t]
-  )
-  const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
   const isSessionOpen = React.useCallback(
     (front: FrontTie) => isFrontOpen(frontIdsKey, front),
     [frontIdsKey]
   )
+  const listed = React.useMemo(
+    () =>
+      buildArcoBoardRows(
+        snapshot?.todos ?? [],
+        snapshot?.projects ?? [],
+        filters,
+        toggled,
+        {
+          noProject: t('arcoBoard.noProject', 'No project'),
+          noProjectHint: t('arcoBoard.noProjectHint', 'what lives in no repository'),
+          done: t('arcoBoard.doneSection', 'Done'),
+          stage: (kind, status, withKind) =>
+            withKind
+              ? `${arcoKindLabel(kind)} · ${arcoStageLabel(status)}`
+              : arcoStageLabel(status),
+          bucket: (bucket) => bucketLabel(t, bucket),
+          bucketHint: (bucket) => bucketHint(t, bucket)
+        },
+        {
+          stageSince: snapshot?.stageSince ?? {},
+          today,
+          frontOpen: (todo) => Boolean(todo.session && isSessionOpen(todo.session))
+        }
+      ),
+    [snapshot, filters, toggled, t, today, isSessionOpen]
+  )
+  const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
+  const day = useArcoBoardTodayActions({ t, snapshot, reload, runRoute, isSessionOpen, today })
+  const frontTodo = snapshot?.todos.find((todo) => todo.id === day.frontFor?.todoId) ?? null
+  const chaseTodo = snapshot?.todos.find((todo) => todo.id === day.chaseFor) ?? null
   const setFilter = <K extends keyof ArcoBoardFilters>(key: K, value: ArcoBoardFilters[K]): void =>
     setFilters((current) => ({ ...current, [key]: value }))
   const toggleSection = (key: string): void =>
-    setCollapsed((current) => {
+    setToggled((current) => {
       const next = new Set(current)
       if (next.has(key)) {
         next.delete(key)
@@ -141,7 +150,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
       title: task.title,
       kind: task.kind,
       priority: task.priority,
-      ...(task.project ? { project: task.project } : {}),
+      project: task.project || NO_PROJECT,
       ...(task.notes.trim() ? { notes: task.notes } : {})
     })
     if (!result.ok) {
@@ -149,38 +158,12 @@ export default function ArcoBoardPage(): React.JSX.Element {
     }
     const created = createdTodoId(result.data)
     if (created) {
-      // The route files a task without a project under the active one; "No project" means none.
-      if (!task.project) {
-        await runRoute('todo/edit', { ref: created, project: '' })
-      }
       setSelectedId(created)
     }
     return null
   }
   const filterProject =
     filters.project !== ALL && filters.project !== NO_PROJECT ? filters.project : null
-  const openFront = async (request: ArcoBoardOpenFrontRequest): Promise<string | null> => {
-    const api = window.api.arcoBoard
-    if (!api) {
-      return t('arcoBoard.unavailable', 'The task board is only available in the desktop app.')
-    }
-    const result = await api.openFront(request)
-    if (!result.ok) {
-      return result.message
-    }
-    reload()
-    toast.success(t('arcoBoard.frontOpened', 'Front open'), {
-      description: result.todo?.title,
-      action: {
-        label: t('arcoBoard.focusSession', 'Go to session'),
-        onClick: () =>
-          goToFront({ id: result.worktreeId }, [
-            { projectId: '', terminalId: result.paneKey, agent: '', startedAt: Date.now() }
-          ])
-      }
-    })
-    return null
-  }
 
   return (
     <RailPage
@@ -239,6 +222,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
             value={filters.grouping}
             onValueChange={(grouping) => setFilter('grouping', grouping)}
             items={[
+              { value: 'today', label: t('arcoBoard.viewToday', 'Today') },
               { value: 'project', label: t('arcoBoard.byProject', 'By project') },
               { value: 'stage', label: t('arcoBoard.byStage', 'By stage') }
             ]}
@@ -331,8 +315,12 @@ export default function ArcoBoardPage(): React.JSX.Element {
               selectedId={selectedId}
               onSelect={setSelectedId}
               onToggleSection={toggleSection}
-              showProject={filters.grouping === 'stage'}
+              showProject={filters.grouping !== 'project'}
+              showStage={filters.grouping === 'project'}
               isSessionOpen={isSessionOpen}
+              today={today}
+              actions={day.rowActions}
+              header={<ArcoBoardTodaySummary summary={listed.summary} />}
               emptyLabel={
                 filters.query
                   ? t('arcoBoard.emptySearch', 'No task matches “{{query}}”.', {
@@ -358,13 +346,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
             onSelectTask={setSelectedId}
             actions={
               <>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setFrontRound((round) => round + 1)
-                    setOpeningFront(true)
-                  }}
-                >
+                <Button size="sm" onClick={() => day.openFrontDialog(selected.id, false)}>
                   <Play className="size-3.5" />
                   {t('arcoBoard.openFront', 'Open a front')}
                 </Button>
@@ -386,15 +368,30 @@ export default function ArcoBoardPage(): React.JSX.Element {
             }
           />
         ) : null}
-        {selected ? (
+        {frontTodo && day.frontFor ? (
           <ArcoBoardOpenFrontDialog
             // A fresh form (and prompt from the task as it is now) every time it opens.
-            key={`front:${selected.id}:${frontRound}`}
-            todo={selected}
+            key={`front:${frontTodo.id}:${day.frontRound}`}
+            todo={frontTodo}
             projects={projects}
-            open={openingFront}
-            onOpenChange={setOpeningFront}
-            onOpenFront={openFront}
+            open
+            onOpenChange={(open) => !open && day.closeFrontDialog()}
+            onOpenFront={day.openFront}
+            onMarkWorking={
+              day.frontFor.start && !frontTodo.projectId
+                ? () => day.markWorking(frontTodo.id)
+                : undefined
+            }
+          />
+        ) : null}
+        {chaseTodo ? (
+          <ArcoBoardChaseDialog
+            key={`chase:${chaseTodo.id}`}
+            todo={chaseTodo}
+            nextChase={dayMonth(day.nextChase)}
+            open
+            onOpenChange={(open) => !open && day.closeChaseDialog()}
+            onChase={(mode) => day.chaseTask(chaseTodo, mode)}
           />
         ) : null}
       </RailPageBody>
