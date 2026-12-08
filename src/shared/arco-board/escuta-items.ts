@@ -76,6 +76,12 @@ export function escutaTaskTitle(item: EscutaItem): string {
   return title.length > 120 ? `${title.slice(0, 119)}…` : title
 }
 
+/** The item's id as a whole token in a note, however the note was written (app, skill, by hand). */
+export function notesMentionEscutaItem(notes: string | undefined, itemId: string): boolean {
+  const id = itemId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return Boolean(notes) && new RegExp(`(^|[^\\w-])${id}($|[^\\w-])`).test(notes ?? '')
+}
+
 export function escutaTaskNotes(item: EscutaItem): string {
   const when = [item.day.split('-').toReversed().join('/'), item.time].filter(Boolean).join(' ')
   return [
