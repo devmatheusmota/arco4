@@ -43,8 +43,10 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
                               num repositorio)
       --person <nome>         com quem a tarefa espera, ou a quem voce deve quando
                               a vez e sua
-      --follow-up <AAAA-MM-DD>  quando cobrar a pessoa; vale no lugar dos 3 dias
-                              uteis parada na espera. Data passada falha`,
+      --follow-up <AAAA-MM-DD>  numa etapa de espera, quando cobrar a pessoa (no
+                              lugar dos 3 dias uteis); em paused, o dia em que a
+                              tarefa volta para Pode atacar. Nas outras etapas
+                              da sua vez, e data passada, falha`,
   edit: `  orca todo edit <ref> [opcoes]   edita uma tarefa existente
       --title <texto>         novo titulo
       --tag <tag>...          substitui as tags
@@ -59,9 +61,11 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
       --project <nome>        move a tarefa de projeto; none tira o projeto
       --person <nome>         com quem a tarefa espera, ou a quem voce deve
       --clear-person          tira a pessoa
-      --follow-up <AAAA-MM-DD>  quando cobrar; vale no lugar dos 3 dias uteis. Ao ir
-                              para uma etapa em que a vez e sua, a data cai sozinha
-      --clear-follow-up       tira a data de cobrar
+      --follow-up <AAAA-MM-DD>  numa etapa de espera, quando cobrar (no lugar dos 3
+                              dias uteis); em paused, o dia em que volta para Pode
+                              atacar. Nas outras etapas da sua vez, falha. Mudar
+                              de etapa derruba a data, salvo de espera para espera
+      --clear-follow-up       tira a data de cobrar ou de volta
       --ado <url|id>          liga a um work item ou PR do Azure DevOps
       --clear-ado             remove a ligacao com o Azure DevOps
       --session <frente|current>  amarra a tarefa a uma frente (id, nome ou branch

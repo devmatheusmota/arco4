@@ -62,6 +62,9 @@ export function bucketHint(t: ReturnType<typeof useTranslate>, bucket: ArcoToday
     case 'waiting':
       return t('arcoBoard.bucket.waitingHint', 'with someone, still on time')
     case 'paused':
-      return t('arcoBoard.bucket.pausedHint', 'out of the day until you resume')
+      return t(
+        'arcoBoard.bucket.pausedHint',
+        'out of the day until you resume it or its return date'
+      )
   }
 }

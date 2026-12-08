@@ -1,5 +1,9 @@
 // Board snapshot -> the rows the page shows: filtered, grouped and flattened for one virtual list.
-import { followUpDueDate, type DateKey } from '../../../../shared/arco-board/business-days'
+import {
+  followUpDueDate,
+  parseDateKey,
+  type DateKey
+} from '../../../../shared/arco-board/business-days'
 import { normalizeTodoKind, todoStatusOf } from '../../../../shared/arco-board/task-kinds'
 import type {
   BoardProject,
@@ -178,7 +182,11 @@ export function buildArcoBoardRows(
     }
     const bucket = arcoTodayBucket(todo, status, kind, since, context)
     const due =
-      bucket === 'chase' || bucket === 'waiting' ? followUpDueDate(since, todo.followUpAt) : null
+      bucket === 'chase' || bucket === 'waiting'
+        ? followUpDueDate(since, todo.followUpAt)
+        : bucket === 'paused'
+          ? parseDateKey(todo.followUpAt)
+          : null
     summary[bucket] += 1
     open.push({ todo, kind, status, bucket, since, due })
   }

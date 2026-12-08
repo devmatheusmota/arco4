@@ -33378,13 +33378,14 @@
       "waiting": "Waiting",
       "waitingHint": "with someone, still on time",
       "paused": "Paused",
-      "pausedHint": "out of the day until you resume"
+      "pausedHint": "out of the day until you resume it or its return date"
     },
     "when": {
       "today": "today",
       "tomorrow": "tomorrow"
     },
     "chaseOn": "chase {{when}}",
+    "backOn": "back {{when}}",
     "daysAgo": "{{count}}d ago",
     "frontAt": "front: {{name}}",
     "personFor": "for {{person}}",

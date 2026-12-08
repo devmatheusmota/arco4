@@ -119,6 +119,18 @@ const todos: TodoItem[] = [
     person: 'operadora'
   }),
   task('e5f6a7b8', { title: 'atualizar dotfiles', status: 'paused' }),
+  task('f1a2b3c4', {
+    title: '[TASK] retomar os envios da campanha',
+    kind: 'task',
+    status: 'paused',
+    followUpAt: inDays(0)
+  }),
+  task('f5a6b7c8', {
+    title: '[TASK] renovar o certificado do domínio',
+    kind: 'task',
+    status: 'paused',
+    followUpAt: inDays(9)
+  }),
   task('a7b8c9d0', {
     title: '[TASK] exportar CSV de frequência',
     kind: 'task',
@@ -138,7 +150,9 @@ const stageSince: Record<string, number> = {
   c3d4e5f60000000000000000: daysAgo(10),
   d4e5f6a70000000000000000: daysAgo(2),
   e1f2a3b40000000000000000: daysAgo(0),
-  e5f6a7b80000000000000000: daysAgo(31)
+  e5f6a7b80000000000000000: daysAgo(31),
+  f1a2b3c40000000000000000: daysAgo(6),
+  f5a6b7c80000000000000000: daysAgo(2)
 }
 
 const escutaItems: EscutaItem[] = [

@@ -4,11 +4,13 @@ import { localDateKey, parseDateKey } from '../../shared/arco-board/business-day
 import { sameFront } from '../../shared/arco-board/front-identity'
 import { frontLabel } from '../../shared/arco-board/front-label'
 import {
+  hyphenated,
   parseTodoKind,
   parseTodoStatus,
   resolveTodoStatusForKind,
   spelledStatuses,
   TODO_KINDS,
+  todoDateRole,
   todoKindStatuses
 } from '../../shared/arco-board/task-kinds'
 import { TODO_NOTES_MAX_LENGTH, TODO_PRIORITIES } from '../../shared/arco-board/task-normalization'
@@ -104,6 +106,21 @@ export function followUpChoice(
     }
   }
   return { followUpAt }
+}
+
+/** A new date lands only where the board reads it: a wait (when to chase) or paused (when it returns). */
+export function followUpStageProblem(
+  followUpAt: string | null,
+  status: TodoStatus
+): Refusal | null {
+  if (!followUpAt || todoDateRole(status)) {
+    return null
+  }
+  return {
+    error: failure(
+      `Em ${hyphenated(status)} a vez é sua, e a tela Hoje não lê a data. --follow-up vale numa etapa de espera (quando cobrar a pessoa) ou em paused (o dia em que a tarefa volta para Pode atacar): para "é meu, só a partir de ${followUpAt}", use --status paused --follow-up ${followUpAt}. Nada foi gravado.`
+    )
+  }
 }
 
 /** `--project none` files the task without a project (PDI, health plan, what lives in no repo). */

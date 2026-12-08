@@ -93,7 +93,7 @@ export function formatTodoDetail(todo: PrintableTodo, projectName?: string | nul
     lines.push(['pessoa', todo.person])
   }
   if (typeof todo.followUpAt === 'string' && todo.followUpAt) {
-    lines.push(['cobrar em', todo.followUpAt])
+    lines.push([statusOf(todo) === 'paused' ? 'volta em' : 'cobrar em', todo.followUpAt])
   }
   const createdAt = todo.createdAt
   if (createdAt && (typeof createdAt === 'number' || typeof createdAt === 'string')) {

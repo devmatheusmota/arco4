@@ -61,7 +61,7 @@ describe('orca todo (CLI output contract)', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it('--person, --follow-up and --project none reach the task; a stage of his drops the date', async () => {
+  it('--person, --follow-up and --project none reach the task; the date lives only in a wait or a pause', async () => {
     const followUp = '2099-06-15'
     await run(
       'todo',
@@ -98,6 +98,16 @@ describe('orca todo (CLI output contract)', () => {
     await run('todo', 'edit', id, '--kind', 'review', '--status', 'review-waiting-author')
     expect(store.todos[0].followUpAt).toBe(followUp)
     await run('todo', 'status', id, 'review-rereview')
+    expect(store.todos[0]).not.toHaveProperty('followUpAt')
+
+    // On his move the board reads no date, so it is refused; paused keeps it as the return day.
+    await expect(run('todo', 'edit', id, '--follow-up', followUp)).rejects.toThrow(
+      'Em review-rereview a vez é sua'
+    )
+    expect(store.todos[0]).not.toHaveProperty('followUpAt')
+    await run('todo', 'edit', id, '--status', 'paused', '--follow-up', followUp)
+    expect(await run('todo', 'show', id)).toContain(`volta em    ${followUp}\n`)
+    await run('todo', 'edit', id, '--status', 'review-waiting-author')
     expect(store.todos[0]).not.toHaveProperty('followUpAt')
   })
 

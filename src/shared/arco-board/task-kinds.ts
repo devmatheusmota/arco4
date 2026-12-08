@@ -106,6 +106,15 @@ export function todoHolder(status: TodoStatus): TodoHolder {
   return OTHER.has(status) ? 'other' : 'me'
 }
 
+/** What a task's date means: in a wait, when to chase; paused, when it returns; nothing on his move. */
+export type TodoDateRole = 'chase' | 'return'
+export function todoDateRole(status: TodoStatus): TodoDateRole | null {
+  if (status === 'paused') {
+    return 'return'
+  }
+  return todoHolder(status) === 'me' ? null : 'chase'
+}
+
 /** Every status any kind can hold, shared ones last: the `status` enum of the tools. */
 export const ALL_TODO_STATUSES: readonly TodoStatus[] = [
   ...new Set([...TODO_KINDS.flatMap((kind) => KINDS[kind].stages), ...SHARED])

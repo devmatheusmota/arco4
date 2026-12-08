@@ -23,6 +23,7 @@ import {
   adoRefChoice,
   failure,
   followUpChoice,
+  followUpStageProblem,
   kindChoice,
   NO_PROJECT,
   notesTooLong,
@@ -156,6 +157,15 @@ export function handleTodoAdd(
   if ('error' in followUp) {
     return followUp.error
   }
+  // Arco 3 creates an open task even when asked for `done`: it lands on the first stage.
+  const status =
+    statusPicked.status && statusPicked.status !== 'done'
+      ? statusPicked.status
+      : todoKindInitialStatus(kind)
+  const misplacedDate = followUpStageProblem(followUp.followUpAt, status)
+  if (misplacedDate) {
+    return misplacedDate.error
+  }
   const scope = callerScope(params, ctx, sessions)
   let session: TodoSessionOwner | null = null
   if (text(params.session)) {
@@ -176,7 +186,6 @@ export function handleTodoAdd(
   if (parentId && !store.getTodo(parentId)) {
     return failure('A tarefa mãe não está no quadro.')
   }
-  const status = statusPicked.status
   const todo: TodoItem = {
     id: store.newTaskId(),
     title: normalizeTodoTitle(title),
@@ -184,8 +193,7 @@ export function handleTodoAdd(
     tags: normalizeTodoTags(params.tags ?? []),
     priority: normalizeTodoPriority(params.priority),
     ...(kind !== 'general' ? { kind } : {}),
-    // Arco 3 creates an open task even when asked for `done`: it lands on the first stage.
-    status: status && status !== 'done' ? status : todoKindInitialStatus(kind),
+    status,
     createdAt: Date.now(),
     ...(project.projectId ? { projectId: project.projectId } : {}),
     ...(notes ? { notes } : {}),

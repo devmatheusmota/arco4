@@ -2,6 +2,7 @@
 import {
   followUpDueDate,
   localDateKey,
+  parseDateKey,
   type DateKey
 } from '../../../../shared/arco-board/business-days'
 import {
@@ -13,7 +14,7 @@ import type { TodoItem, TodoKind, TodoStatus } from '../../../../shared/arco-boa
 
 /**
  * Where an open task stands today: his front or his working stage; his move; waiting long enough to
- * chase; waiting within its time; set aside.
+ * chase; waiting within its time; set aside until resumed or its return date.
  */
 export type ArcoTodayBucket = 'working' | 'ready' | 'chase' | 'waiting' | 'paused'
 export const ARCO_TODAY_BUCKETS: readonly ArcoTodayBucket[] = [
@@ -52,7 +53,10 @@ export function arcoTodayBucket(
   context: ArcoBoardContext
 ): ArcoTodayBucket {
   if (status === 'paused') {
-    return 'paused'
+    const back = parseDateKey(todo.followUpAt)
+    if (!back || back > context.today) {
+      return 'paused'
+    }
   }
   if (todoHolder(status) !== 'me') {
     return followUpDueDate(since, todo.followUpAt) <= context.today ? 'chase' : 'waiting'

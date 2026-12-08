@@ -32467,13 +32467,14 @@
       "waiting": "Esperando",
       "waitingHint": "com alguém, ainda no prazo",
       "paused": "Pausadas",
-      "pausedHint": "fora do dia até você retomar"
+      "pausedHint": "fora do dia até você retomar ou chegar a data de volta"
     },
     "when": {
       "today": "hoje",
       "tomorrow": "amanhã"
     },
     "chaseOn": "cobrar {{when}}",
+    "backOn": "volta {{when}}",
     "daysAgo": "há {{count}}d",
     "frontAt": "frente: {{name}}",
     "personFor": "para {{person}}",

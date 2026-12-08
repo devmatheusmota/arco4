@@ -1,5 +1,5 @@
 import { isJsonRecord } from './json-record'
-import { todoHolder } from './task-kinds'
+import { todoDateRole, todoStatusOf } from './task-kinds'
 import type {
   TodoItem,
   TodoPriority,
@@ -108,8 +108,9 @@ export function normalizeTodoSessions(value: unknown): TodoSessionLink[] {
 }
 
 /**
- * `completed` mirrors `done`; leaving done drops completedAt, entering keeps an existing one. A stage
- * where the move is his drops the chase date: it belonged to the wait that just ended.
+ * `completed` mirrors `done`; leaving done drops completedAt, entering keeps an existing one. The date
+ * survives only a move that keeps its meaning (wait to wait, paused to paused): a chase date belonged
+ * to the wait that ended, a return date to the pause.
  */
 export function applyTodoStatus(todo: TodoItem, status: TodoStatus, now = Date.now()): TodoItem {
   const next: TodoItem = { ...todo, status, completed: status === 'done' }
@@ -118,7 +119,8 @@ export function applyTodoStatus(todo: TodoItem, status: TodoStatus, now = Date.n
   } else {
     delete next.completedAt
   }
-  if (todoHolder(status) === 'me') {
+  const role = todoDateRole(status)
+  if (!role || role !== todoDateRole(todoStatusOf(todo))) {
     delete next.followUpAt
   }
   return next

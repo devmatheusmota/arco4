@@ -2,7 +2,13 @@
 // Every field is checked before the first write, so a refusal leaves the task exactly as it was.
 import { mergeAdoRef, normalizeAdoRef } from '../../shared/arco-board/ado-ref'
 import { sameFront } from '../../shared/arco-board/front-identity'
-import { normalizeTodoKind, todoHolder, todoStatusOf } from '../../shared/arco-board/task-kinds'
+import {
+  normalizeTodoKind,
+  statusBelongsToKind,
+  todoDateRole,
+  todoKindInitialStatus,
+  todoStatusOf
+} from '../../shared/arco-board/task-kinds'
 import {
   normalizeTodoNotes,
   normalizeTodoPerson,
@@ -10,7 +16,13 @@ import {
   normalizeTodoTags,
   normalizeTodoTitle
 } from '../../shared/arco-board/task-normalization'
-import type { TodoAdoRef, TodoItem, TodoSessionOwner } from '../../shared/arco-board/task-types'
+import type {
+  TodoAdoRef,
+  TodoItem,
+  TodoKind,
+  TodoSessionOwner,
+  TodoStatus
+} from '../../shared/arco-board/task-types'
 import { findProject } from './board-project-resolution'
 import {
   callerScope,
@@ -24,6 +36,7 @@ import {
   adoRefChoice,
   failure,
   followUpChoice,
+  followUpStageProblem,
   kindChoice,
   NO_PROJECT,
   notesTooLong,
@@ -33,6 +46,22 @@ import {
   statusChoice,
   type BoardRouteResult
 } from './todo-request-checks'
+
+/** Where the edit leaves the task, read before any write: the store's setKind, then setStatus. */
+function landingStatus(
+  todo: TodoItem,
+  kind: TodoKind | null,
+  status: TodoStatus | null
+): TodoStatus {
+  if (status) {
+    return status
+  }
+  const from = todoStatusOf(todo)
+  if (!kind || kind === normalizeTodoKind(todo.kind) || statusBelongsToKind(from, kind)) {
+    return from
+  }
+  return todoKindInitialStatus(kind)
+}
 
 function stringList(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : undefined
@@ -185,6 +214,13 @@ export function handleTodoEdit(
   if ('error' in followUp) {
     return followUp.error
   }
+  const misplacedDate = followUpStageProblem(
+    followUp.followUpAt,
+    landingStatus(todo, kindPicked.kind, statusPicked.status)
+  )
+  if (misplacedDate) {
+    return misplacedDate.error
+  }
   const clearAdo = params.clearAdoRef === true
   const ado = clearAdo
     ? { adoRef: null }
@@ -219,8 +255,9 @@ export function handleTodoEdit(
   const adoRef = normalizeAdoRef(ado.adoRef)
   // A kind change passes through the new kind's first stage; a wait it ends in keeps its date.
   const moved = store.getTodo(todo.id)
+  const role = moved ? todoDateRole(todoStatusOf(moved)) : null
   const carried =
-    params.clearFollowUp !== true && moved && todoHolder(todoStatusOf(moved)) !== 'me'
+    params.clearFollowUp !== true && role && role === todoDateRole(todoStatusOf(todo))
       ? (todo.followUpAt ?? null)
       : null
   store.updateTodo(todo.id, (current) =>

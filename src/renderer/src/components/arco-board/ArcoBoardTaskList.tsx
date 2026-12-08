@@ -92,9 +92,11 @@ function TaskRowContent({
   const age =
     bucket === 'waiting' && row.followUpDue
       ? t('arcoBoard.chaseOn', 'chase {{when}}', { when: dueLabel(row.followUpDue, today) })
-      : days <= 0
-        ? t('arcoBoard.when.today', 'today')
-        : t('arcoBoard.daysAgo', '{{count}}d ago', { count: days })
+      : bucket === 'paused' && row.followUpDue
+        ? t('arcoBoard.backOn', 'back {{when}}', { when: dueLabel(row.followUpDue, today) })
+        : days <= 0
+          ? t('arcoBoard.when.today', 'today')
+          : t('arcoBoard.daysAgo', '{{count}}d ago', { count: days })
   const where =
     row.projectName ??
     (bucket === 'working' && todo.session
