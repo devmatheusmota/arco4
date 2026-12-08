@@ -31,13 +31,20 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
       a tarefa. --force tira a tarefa de outra frente aberta
   orca worktree create --name <nome> --agent claude --prompt <texto> --todo <ref>
       abre uma frente nova ja ligada a tarefa`,
-  add: `  orca todo add <titulo> [--project <nome>] [--tag <tag>]... [--kind <tipo>]
+  add: `  orca todo add <titulo> [--project <nome|none>] [--tag <tag>]... [--kind <tipo>]
                     [--status <status>] [--priority <nivel>] [--notes <texto>]
                     [--ado <url|id>] [--session <frente|current>]
+                    [--person <nome>] [--follow-up <AAAA-MM-DD>]
   orca todo <titulo> [opcoes]     atalho de "add", so para titulo com mais de uma palavra
       --project <nome|id>     projeto da tarefa; sem isso, o do diretorio atual.
                               Um projeto que nao existe falha em vez de cair no
-                              projeto do diretorio: confira com orca todo project list`,
+                              projeto do diretorio: confira com orca todo project list
+      --project none          tarefa sem projeto (PDI, conversa, o que nao mora
+                              num repositorio)
+      --person <nome>         com quem a tarefa espera, ou a quem voce deve quando
+                              a vez e sua
+      --follow-up <AAAA-MM-DD>  quando cobrar a pessoa; vale no lugar dos 3 dias
+                              uteis parada na espera. Data passada falha`,
   edit: `  orca todo edit <ref> [opcoes]   edita uma tarefa existente
       --title <texto>         novo titulo
       --tag <tag>...          substitui as tags
@@ -49,7 +56,12 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
       --priority <nivel>      high | normal | low
       --notes <texto>         substitui as notas
       --append-notes <texto>  adiciona ao final das notas, separadas por linha em branco
-      --project <nome>        move a tarefa de projeto
+      --project <nome>        move a tarefa de projeto; none tira o projeto
+      --person <nome>         com quem a tarefa espera, ou a quem voce deve
+      --clear-person          tira a pessoa
+      --follow-up <AAAA-MM-DD>  quando cobrar; vale no lugar dos 3 dias uteis. Ao ir
+                              para uma etapa em que a vez e sua, a data cai sozinha
+      --clear-follow-up       tira a data de cobrar
       --ado <url|id>          liga a um work item ou PR do Azure DevOps
       --clear-ado             remove a ligacao com o Azure DevOps
       --session <frente|current>  amarra a tarefa a uma frente (id, nome ou branch

@@ -1,4 +1,5 @@
 import { isJsonRecord } from './json-record'
+import { todoHolder } from './task-kinds'
 import type {
   TodoItem,
   TodoPriority,
@@ -14,6 +15,7 @@ export const TODO_TAGS_MAX = 6
 export const TODO_NOTES_MAX_LENGTH = 32_000
 export const TODO_SESSIONS_MAX = 8
 export const TODO_PRIORITIES: readonly TodoPriority[] = ['high', 'normal', 'low']
+export const TODO_PERSON_MAX_LENGTH = 80
 
 export function normalizeTodoTitle(value: unknown): string {
   return typeof value === 'string' ? value.trim().slice(0, TODO_TITLE_MAX_LENGTH) : ''
@@ -24,6 +26,13 @@ export function normalizeTodoNotes(value: unknown): string {
     return ''
   }
   return value.replace(/\r\n/g, '\n').trim().slice(0, TODO_NOTES_MAX_LENGTH)
+}
+
+/** One line: whitespace runs fold to a space. */
+export function normalizeTodoPerson(value: unknown): string {
+  return typeof value === 'string'
+    ? value.replace(/\s+/g, ' ').trim().slice(0, TODO_PERSON_MAX_LENGTH)
+    : ''
 }
 
 export function normalizeTodoPriority(value: unknown): TodoPriority {
@@ -98,13 +107,19 @@ export function normalizeTodoSessions(value: unknown): TodoSessionLink[] {
   return links.sort((a, b) => b.startedAt - a.startedAt).slice(0, TODO_SESSIONS_MAX)
 }
 
-/** `completed` mirrors `done`; leaving done drops completedAt, entering keeps an existing one. */
+/**
+ * `completed` mirrors `done`; leaving done drops completedAt, entering keeps an existing one. A stage
+ * where the move is his drops the chase date: it belonged to the wait that just ended.
+ */
 export function applyTodoStatus(todo: TodoItem, status: TodoStatus, now = Date.now()): TodoItem {
   const next: TodoItem = { ...todo, status, completed: status === 'done' }
   if (next.completed) {
     next.completedAt = todo.completedAt ?? now
   } else {
     delete next.completedAt
+  }
+  if (todoHolder(status) === 'me') {
+    delete next.followUpAt
   }
   return next
 }

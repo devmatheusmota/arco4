@@ -147,6 +147,8 @@ async function runAdd(rest: string[], explicit: boolean, io: TodoCliIo): Promise
     ...(parsed.priority ? { priority: parsed.priority } : {}),
     ...(parsed.notes !== null ? { notes: parsed.notes } : {}),
     ...(parsed.adoRefInput ? { adoRefInput: parsed.adoRefInput } : {}),
+    ...(parsed.person ? { person: parsed.person } : {}),
+    ...(parsed.followUpAt ? { followUpAt: parsed.followUpAt } : {}),
     ...(parsed.session ? { session: parsed.session, force: parsed.force, sessionCwd: io.cwd } : {})
   })
   io.writeOut(formatTodoReceipt('criada', todoOf(answer)))

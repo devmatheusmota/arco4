@@ -3,6 +3,7 @@ import { normalizeAdoRef } from '../../shared/arco-board/ado-ref'
 import { todoKindInitialStatus } from '../../shared/arco-board/task-kinds'
 import {
   normalizeTodoNotes,
+  normalizeTodoPerson,
   normalizeTodoPriority,
   normalizeTodoTags,
   normalizeTodoTitle
@@ -21,7 +22,9 @@ import type { BoardStore } from './board-store'
 import {
   adoRefChoice,
   failure,
+  followUpChoice,
   kindChoice,
+  NO_PROJECT,
   notesTooLong,
   priorityProblem,
   statusChoice,
@@ -93,12 +96,18 @@ export function resolveSessionOwner(
   return 'error' in match ? { error: failure(match.error) } : match
 }
 
-/** Explicit project, else the one owning the caller's directory, else the active one, else the first. */
+/**
+ * Explicit project (`none` for no project), else the one owning the caller's directory, else the
+ * active one, else the first.
+ */
 function projectForNewTask(
   store: BoardStore,
   wanted: string,
   cwd: string
 ): { projectId: string | null } | { error: BoardRouteResult } {
+  if (wanted.toLowerCase() === NO_PROJECT) {
+    return { projectId: null }
+  }
   if (wanted) {
     const found = findProject(store.projects, wanted)
     return 'error' in found ? { error: failure(found.error) } : { projectId: found.project.id }
@@ -143,6 +152,10 @@ export function handleTodoAdd(
   if ('error' in ado) {
     return ado.error
   }
+  const followUp = followUpChoice(params.followUpAt)
+  if ('error' in followUp) {
+    return followUp.error
+  }
   const scope = callerScope(params, ctx, sessions)
   let session: TodoSessionOwner | null = null
   if (text(params.session)) {
@@ -157,6 +170,7 @@ export function handleTodoAdd(
     return project.error
   }
   const notes = normalizeTodoNotes(params.notes)
+  const person = normalizeTodoPerson(params.person)
   const adoRef = normalizeAdoRef(ado.adoRef)
   const parentId = text(params.parentId)
   if (parentId && !store.getTodo(parentId)) {
@@ -177,7 +191,9 @@ export function handleTodoAdd(
     ...(notes ? { notes } : {}),
     ...(adoRef ? { adoRef } : {}),
     ...(session ? { session } : {}),
-    ...(parentId ? { parentId } : {})
+    ...(parentId ? { parentId } : {}),
+    ...(person ? { person } : {}),
+    ...(followUp.followUpAt ? { followUpAt: followUp.followUpAt } : {})
   }
   store.addTodo(todo, ctx.source ?? 'cli')
   return { ok: true, message: 'criada', data: { todo: store.getTodo(todo.id) ?? todo } }

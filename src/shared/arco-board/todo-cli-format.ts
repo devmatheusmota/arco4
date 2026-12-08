@@ -88,6 +88,13 @@ export function formatTodoDetail(todo: PrintableTodo, projectName?: string | nul
     ['ado', formatAdoRef(todo.adoRef) || '-'],
     ['frente', formatSession(todo.session) || '-']
   ]
+  // Only when set, so a task without them prints the lines skills already read.
+  if (typeof todo.person === 'string' && todo.person) {
+    lines.push(['pessoa', todo.person])
+  }
+  if (typeof todo.followUpAt === 'string' && todo.followUpAt) {
+    lines.push(['cobrar em', todo.followUpAt])
+  }
   const createdAt = todo.createdAt
   if (createdAt && (typeof createdAt === 'number' || typeof createdAt === 'string')) {
     lines.push(['criada em', new Date(createdAt).toISOString()])

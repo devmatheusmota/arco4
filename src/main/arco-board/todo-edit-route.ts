@@ -2,9 +2,10 @@
 // Every field is checked before the first write, so a refusal leaves the task exactly as it was.
 import { mergeAdoRef, normalizeAdoRef } from '../../shared/arco-board/ado-ref'
 import { sameFront } from '../../shared/arco-board/front-identity'
-import { normalizeTodoKind } from '../../shared/arco-board/task-kinds'
+import { normalizeTodoKind, todoHolder, todoStatusOf } from '../../shared/arco-board/task-kinds'
 import {
   normalizeTodoNotes,
+  normalizeTodoPerson,
   normalizeTodoPriority,
   normalizeTodoTags,
   normalizeTodoTitle
@@ -22,7 +23,9 @@ import {
 import {
   adoRefChoice,
   failure,
+  followUpChoice,
   kindChoice,
+  NO_PROJECT,
   notesTooLong,
   priorityProblem,
   resolveTodo,
@@ -53,6 +56,7 @@ type ContentChange = {
   projectId: string | null | undefined
   adoRef: TodoAdoRef | null
   owner: TodoSessionOwner | null
+  followUpAt: string | null
 }
 
 function withNotes(todo: TodoItem, notes: string): TodoItem {
@@ -65,10 +69,10 @@ function withNotes(todo: TodoItem, notes: string): TodoItem {
   return next
 }
 
-/** Title, notes, append, priority, project, ADO, session and tags, in Arco 3's order. */
+/** Title, notes, append, priority, project, ADO, session and tags, in Arco 3's order; then Arco 4's. */
 function applyContent(
   todo: TodoItem,
-  { params, projectId, adoRef, owner }: ContentChange
+  { params, projectId, adoRef, owner, followUpAt }: ContentChange
 ): TodoItem {
   let next: TodoItem = { ...todo }
   const title = normalizeTodoTitle(params.title)
@@ -111,6 +115,18 @@ function applyContent(
   if (tags) {
     next.tags = normalizeTodoTags(tags)
   }
+  const person = normalizeTodoPerson(params.person)
+  if (params.clearPerson === true) {
+    delete next.person
+  } else if (person) {
+    next.person = person
+  }
+  // After the status move, so a date given with a new waiting stage survives it.
+  if (params.clearFollowUp === true) {
+    delete next.followUpAt
+  } else if (followUpAt) {
+    next.followUpAt = followUpAt
+  }
   return next
 }
 
@@ -127,7 +143,9 @@ export function handleTodoEdit(
   let projectId: string | null | undefined
   if (typeof params.project === 'string') {
     const wanted = params.project.trim()
-    if (wanted) {
+    if (wanted.toLowerCase() === NO_PROJECT) {
+      projectId = null
+    } else if (wanted) {
       const target = findProject(store.projects, wanted)
       if ('error' in target) {
         return failure(target.error)
@@ -162,6 +180,11 @@ export function handleTodoEdit(
       return failure(problem)
     }
   }
+  const followUp =
+    params.clearFollowUp === true ? { followUpAt: null } : followUpChoice(params.followUpAt)
+  if ('error' in followUp) {
+    return followUp.error
+  }
   const clearAdo = params.clearAdoRef === true
   const ado = clearAdo
     ? { adoRef: null }
@@ -194,8 +217,20 @@ export function handleTodoEdit(
     store.setStatus(todo.id, statusPicked.status, source)
   }
   const adoRef = normalizeAdoRef(ado.adoRef)
+  // A kind change passes through the new kind's first stage; a wait it ends in keeps its date.
+  const moved = store.getTodo(todo.id)
+  const carried =
+    params.clearFollowUp !== true && moved && todoHolder(todoStatusOf(moved)) !== 'me'
+      ? (todo.followUpAt ?? null)
+      : null
   store.updateTodo(todo.id, (current) =>
-    applyContent(current, { params, projectId, adoRef, owner })
+    applyContent(current, {
+      params,
+      projectId,
+      adoRef,
+      owner,
+      followUpAt: followUp.followUpAt ?? carried
+    })
   )
   return { ok: true, message: 'editada', data: { todo: store.getTodo(todo.id) } }
 }

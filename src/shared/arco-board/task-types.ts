@@ -97,6 +97,10 @@ export type TodoItem = {
   adoRef?: TodoAdoRef
   /** Arco 4: the task a child front was opened from (`orca front child`). */
   parentId?: string
+  /** Who the task waits on, or who he owes it to when the move is his (`--person`). */
+  person?: string
+  /** Local date (`YYYY-MM-DD`) to chase the person; replaces the three-business-day rule. */
+  followUpAt?: string
 }
 
 /** A board project: the Arco 3 id, name and directory, plus the Orca repo it maps to once ensured. */

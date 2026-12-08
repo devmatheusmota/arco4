@@ -61,6 +61,46 @@ describe('orca todo (CLI output contract)', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it('--person, --follow-up and --project none reach the task; a stage of his drops the date', async () => {
+    const followUp = '2099-06-15'
+    await run(
+      'todo',
+      'add',
+      '[TASK] cancelar o plano de saude',
+      '--kind',
+      'task',
+      '--status',
+      'task-blocked',
+      '--project',
+      'none',
+      '--person',
+      'operadora',
+      '--follow-up',
+      followUp
+    )
+    const id = store.todos[0].id
+    expect(store.todos[0]).not.toHaveProperty('projectId')
+    expect(store.todos[0]).toMatchObject({ person: 'operadora', followUpAt: followUp })
+    expect(await run('todo', 'show', id)).toContain(
+      `pessoa      operadora\ncobrar em   ${followUp}\n`
+    )
+
+    await expect(run('todo', 'edit', id, '--follow-up', '2026-02-30')).rejects.toThrow(
+      '--follow-up espera uma data AAAA-MM-DD'
+    )
+    await expect(run('todo', 'edit', id, '--follow-up', '2020-01-02')).rejects.toThrow('já passou')
+    await run('todo', 'edit', id, '--project', 'SOA')
+    await run('todo', 'edit', id, '--project', 'none', '--clear-person')
+    expect(store.todos[0]).not.toHaveProperty('projectId')
+    expect(store.todos[0]).not.toHaveProperty('person')
+
+    // Waiting to waiting keeps the date; back to his move, the date belonged to the wait.
+    await run('todo', 'edit', id, '--kind', 'review', '--status', 'review-waiting-author')
+    expect(store.todos[0].followUpAt).toBe(followUp)
+    await run('todo', 'status', id, 'review-rereview')
+    expect(store.todos[0]).not.toHaveProperty('followUpAt')
+  })
+
   it('prints receipts, the table, show and list --json the way skills parse them', async () => {
     const created = await run(
       'todo',

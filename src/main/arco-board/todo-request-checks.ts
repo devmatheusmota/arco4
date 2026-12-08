@@ -1,5 +1,6 @@
 // Checks shared by the todo routes; every message is the Arco 3 cliBridge wording.
 import { parseAdoRef } from '../../shared/arco-board/ado-ref'
+import { localDateKey, parseDateKey } from '../../shared/arco-board/business-days'
 import { sameFront } from '../../shared/arco-board/front-identity'
 import { frontLabel } from '../../shared/arco-board/front-label'
 import {
@@ -82,6 +83,31 @@ export function notesTooLong(text: string, existing = ''): string | null {
   }
   return `Notas grandes demais: ${combined.length} caracteres, o limite e ${TODO_NOTES_MAX_LENGTH}. Nada foi gravado.`
 }
+
+/** `--follow-up`: a real date, today or later; absent leaves the task's as it is. */
+export function followUpChoice(
+  raw: unknown,
+  today = localDateKey(new Date())
+): { followUpAt: string | null } | Refusal {
+  if (raw === undefined || raw === null || raw === '') {
+    return { followUpAt: null }
+  }
+  const followUpAt = parseDateKey(raw)
+  if (!followUpAt) {
+    return { error: failure(`Data de cobrança inválida: ${String(raw)} (use AAAA-MM-DD).`) }
+  }
+  if (followUpAt < today) {
+    return {
+      error: failure(
+        `A data de cobrança ${followUpAt} já passou (hoje é ${today}). Nada foi gravado.`
+      )
+    }
+  }
+  return { followUpAt }
+}
+
+/** `--project none` files the task without a project (PDI, health plan, what lives in no repo). */
+export const NO_PROJECT = 'none'
 
 export type AdoDefaults = { org?: string; project?: string }
 

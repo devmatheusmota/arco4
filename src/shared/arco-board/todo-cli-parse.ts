@@ -1,4 +1,5 @@
 // argv parsing of `orca todo ...` (Arco 3 electron/cli.cjs); messages are pt-BR without accents.
+import { parseDateKey } from './business-days'
 import { ALL_STATUSES_HYPHEN, KIND_STATUSES_HYPHEN, TODO_KINDS } from './task-kinds'
 import { todoUsageError, todoUsageTopic } from './todo-cli-usage'
 
@@ -60,7 +61,21 @@ export type TodoAddArgs = {
   notes: string | null
   adoRefInput: string | null
   session: string | null
+  person: string | null
+  followUpAt: string | null
   force: boolean
+}
+
+/** `--follow-up`'s value, checked here so a typo answers with the usage, not with a route error. */
+function followUpValue(topic: 'add' | 'edit', value: string | undefined): string {
+  const date = parseDateKey(value)
+  if (!date) {
+    throw todoUsageError(
+      topic,
+      `orca todo ${topic}: --follow-up espera uma data AAAA-MM-DD, veio "${value ?? ''}"`
+    )
+  }
+  return date
 }
 
 /** Options first, every other word joined as the title; an unknown `--x` is an error. */
@@ -75,12 +90,14 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     notes: null,
     adoRefInput: null,
     session: null,
+    person: null,
+    followUpAt: null,
     force: false
   }
   const words: string[] = []
   const valueFlags: Record<
     string,
-    'project' | 'kind' | 'status' | 'priority' | 'notes' | 'adoRefInput' | 'session'
+    'project' | 'kind' | 'status' | 'priority' | 'notes' | 'adoRefInput' | 'session' | 'person'
   > = {
     '--project': 'project',
     '--kind': 'kind',
@@ -88,12 +105,15 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     '--priority': 'priority',
     '--notes': 'notes',
     '--ado': 'adoRefInput',
-    '--session': 'session'
+    '--session': 'session',
+    '--person': 'person'
   }
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]
     if (arg === '--tag') {
       parsed.tags.push(args[++index])
+    } else if (arg === '--follow-up') {
+      parsed.followUpAt = followUpValue('add', args[++index])
     } else if (Object.hasOwn(valueFlags, arg)) {
       parsed[valueFlags[arg]] = args[++index]
     } else if (arg === '--force') {
@@ -147,7 +167,8 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
     '--append-notes': 'appendNotes',
     '--project': 'project',
     '--ado': 'adoRefInput',
-    '--session': 'session'
+    '--session': 'session',
+    '--person': 'person'
   }
   const listFlags: Record<string, string> = {
     '--tag': 'tags',
@@ -157,11 +178,15 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
   const switches: Record<string, string> = {
     '--clear-ado': 'clearAdoRef',
     '--clear-session': 'clearSession',
+    '--clear-person': 'clearPerson',
+    '--clear-follow-up': 'clearFollowUp',
     '--force': 'force'
   }
   for (let index = 0; index < rest.length; index += 1) {
     const flag = rest[index]
-    if (Object.hasOwn(valueFlags, flag)) {
+    if (flag === '--follow-up') {
+      payload.followUpAt = followUpValue('edit', rest[++index])
+    } else if (Object.hasOwn(valueFlags, flag)) {
       payload[valueFlags[flag]] = rest[++index]
     } else if (Object.hasOwn(listFlags, flag)) {
       push(listFlags[flag], rest[++index])
@@ -176,6 +201,12 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
   }
   if (Object.keys(payload).length === 1) {
     throw todoUsageError('edit', 'orca todo edit: informe o que mudar')
+  }
+  if (payload.followUpAt && payload.clearFollowUp) {
+    throw todoUsageError('edit', 'orca todo edit: --follow-up e --clear-follow-up juntos se anulam')
+  }
+  if (payload.person && payload.clearPerson) {
+    throw todoUsageError('edit', 'orca todo edit: --person e --clear-person juntos se anulam')
   }
   return payload
 }
