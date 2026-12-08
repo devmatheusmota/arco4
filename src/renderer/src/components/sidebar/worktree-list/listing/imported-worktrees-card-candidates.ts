@@ -4,21 +4,12 @@ import type {
   Repo
 } from '../../../../../../shared/repository/repo-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { getRepoOwnerWorktreeVisibilityDefaults } from '../../../../store/slices/worktrees/listing/worktree-visibility-defaults-by-host'
 import type { DetectedWorktreeListResult, Worktree } from '../../../../../../shared/worktree/types'
-import { getHiddenExternalWorktrees as getHiddenImportedWorktrees } from '../../../../../../shared/worktree/visibility/external-worktree-inbox'
-import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
 import {
   indexHiddenProjects,
-  isRepoHiddenFromProjects,
   withoutHiddenFilterRepoIds
 } from '../../../../../../shared/project/catalog/hidden-projects'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
-import '../../../../../../shared/worktree/visibility/ownership'
-import {
-  effectiveExternalWorktreeVisibility,
-  isLegacyRepoForExternalWorktreeVisibility
-} from '../../../../../../shared/worktree/visibility/external-worktree-visibility'
 import type { ImportedWorktreesCardCandidate } from '../../../../../../shared/sidebar-list/row-types'
 
 /** A filter naming only hidden projects selects nothing listed, so notices ignore it as rows do. */
@@ -31,7 +22,8 @@ export function getExternalWorktreeNoticeFilterRepoIds(
     : withoutHiddenFilterRepoIds(filterRepoIds, indexHiddenProjects(repos, LOCAL_EXECUTION_HOST_ID))
 }
 
-export function buildImportedWorktreesCardCandidates(args: {
+// Arco 4 lists fronts, not git worktrees: worktrees made outside it stay hidden without a notice.
+export function buildImportedWorktreesCardCandidates(_args: {
   repos: readonly Repo[]
   visibleWorktrees?: readonly Worktree[]
   detectedWorktreesByRepo: Readonly<Record<string, DetectedWorktreeListResult | undefined>>
@@ -40,41 +32,5 @@ export function buildImportedWorktreesCardCandidates(args: {
   settings?: Pick<GlobalSettings, 'worktreeVisibilityDefaults'> | null
   visibilityDefaultsByHost?: Partial<Record<ExecutionHostId, WorktreeVisibilityDefaults | null>>
 }): Map<string, ImportedWorktreesCardCandidate> {
-  const visibleRepoIds = args.visibleWorktrees
-    ? new Set(args.visibleWorktrees.map((worktree) => worktree.repoId))
-    : null
-  const filterRepoIds = args.filterRepoIds?.length ? new Set(args.filterRepoIds) : null
-  const candidates = new Map<string, ImportedWorktreesCardCandidate>()
-  for (const repo of args.repos) {
-    if (filterRepoIds && !filterRepoIds.has(repo.id)) {
-      continue
-    }
-    if (visibleRepoIds && !visibleRepoIds.has(repo.id)) {
-      continue
-    }
-    // A hidden project draws nothing in the sidebar, notices included.
-    if (!isGitRepoKind(repo) || isRepoHiddenFromProjects(repo)) {
-      continue
-    }
-    if (typeof repo.externalWorktreeVisibilityPromptDismissedAt === 'number') {
-      continue
-    }
-    const visibility = effectiveExternalWorktreeVisibility(
-      repo,
-      isLegacyRepoForExternalWorktreeVisibility(repo),
-      getRepoOwnerWorktreeVisibilityDefaults(
-        repo,
-        args.settings,
-        args.visibilityDefaultsByHost ?? {}
-      )
-    )
-    if (visibility !== 'hide' && !args.forceVisibleRepoIds?.has(repo.id)) {
-      continue
-    }
-    const hiddenWorktrees = getHiddenImportedWorktrees(args.detectedWorktreesByRepo[repo.id])
-    if (hiddenWorktrees.length > 0) {
-      candidates.set(repo.id, { repo, hiddenWorktrees })
-    }
-  }
-  return candidates
+  return new Map()
 }
