@@ -33,6 +33,8 @@ type TerminalAdoReferenceLinkDeps = {
   getOpenLinkHint: () => string
   /** The pane's routing for a web link, as its http links get it. */
   getHttpLinkDeps: (url: string) => HttpLinkDeps
+  /** False where `#N` names something else (a GitHub repo's own issues and PRs). */
+  allowsWorkItems: () => boolean
 }
 
 // Matches main: an unread or missing item is asked again after this long.
@@ -144,10 +146,11 @@ export function createTerminalAdoReferenceLinkProvider(
         callback(undefined)
         return
       }
+      const allowsWorkItems = deps.allowsWorkItems()
       const links = extractTerminalAdoReferenceLinks(logicalLine.text).flatMap(
         (parsed): ILink[] => {
           const range = rangeForParsedFileLink(logicalLine, parsed.startIndex, parsed.endIndex)
-          if (!range) {
+          if (!range || (parsed.kind === 'workItem' && !allowsWorkItems)) {
             return []
           }
           const ref: ArcoAdoTerminalReference = { kind: parsed.kind, id: parsed.id }

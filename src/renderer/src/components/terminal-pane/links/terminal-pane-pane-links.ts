@@ -17,6 +17,7 @@ import {
 } from './files/terminal-link-handlers'
 import { createTerminalHandleLinkProvider } from './handles/terminal-handle-links'
 import { createTerminalAdoReferenceLinkProvider } from './ado/terminal-ado-reference-links'
+import { isGitHubWorkspace } from './ado/terminal-github-workspace'
 import { installTerminalLinkifierClickPriming } from './gestures/terminal-linkifier-click-priming'
 import { installTerminalLinkPointerGesture } from './gestures/terminal-link-pointer-gesture'
 import { installHttpLinkClickFallback } from './http/terminal-url-link-hit-testing'
@@ -114,7 +115,8 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
             requestOpenLinksInAppPreference,
             linkActionContext: getLinkActionContext(pane.id),
             actionDestinations: getHttpLinkActionDestinations(pane.id, url)
-          })
+          }),
+          allowsWorkItems: () => !isGitHubWorkspace(linkDeps.worktreeId)
         })
       )
     : null
