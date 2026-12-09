@@ -1,4 +1,5 @@
 // Project lookup by name, id or id prefix, and by the directory a caller stands in (Arco 3 rules).
+import { projectArea } from '../../shared/arco-board/board-area'
 import type { BoardProject } from '../../shared/arco-board/task-types'
 
 const COMBINING_MARKS = new RegExp('[\\u0300-\\u036f]', 'g')
@@ -78,6 +79,7 @@ export function projectSnapshot(project: BoardProject, current = false) {
     name: project.name,
     defaultCwd: project.defaultCwd?.trim() || null,
     archived: Boolean(project.archived),
+    area: projectArea(project),
     current
   }
 }

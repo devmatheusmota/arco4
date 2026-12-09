@@ -4,8 +4,10 @@ import {
   parseDateKey,
   type DateKey
 } from '../../../../shared/arco-board/business-days'
+import { todoArea } from '../../../../shared/arco-board/board-area'
 import { normalizeTodoKind, todoStatusOf } from '../../../../shared/arco-board/task-kinds'
 import type {
+  BoardArea,
   BoardProject,
   TodoItem,
   TodoKind,
@@ -36,6 +38,8 @@ export type ArcoBoardGrouping = 'today' | 'project' | 'stage'
 export type ArcoBoardProjectFilter = string
 
 export type ArcoBoardFilters = {
+  /** Work or personal by the task's project; `all` mixes both. */
+  area: BoardArea | 'all'
   project: ArcoBoardProjectFilter
   kind: TodoKind | 'all'
   query: string
@@ -44,6 +48,7 @@ export type ArcoBoardFilters = {
 }
 
 export const DEFAULT_ARCO_BOARD_FILTERS: ArcoBoardFilters = {
+  area: 'all',
   project: 'all',
   kind: 'all',
   query: '',
@@ -152,11 +157,15 @@ export function buildArcoBoardRows(
 ): ArcoBoardRows {
   const matches = arcoBoardQueryMatcher(filters.query)
   const projectName = new Map(projects.map((project) => [project.id, project.name]))
+  const projectById = new Map(projects.map((project) => [project.id, project]))
   const titleOf = new Map(todos.map((todo) => [todo.id, todo.title]))
   const open: Entry[] = []
   const done: Entry[] = []
   const summary = emptySummary()
   for (const todo of todos) {
+    if (filters.area !== 'all' && todoArea(todo, projectById) !== filters.area) {
+      continue
+    }
     if (filters.project === 'none' && todo.projectId && projectName.has(todo.projectId)) {
       continue
     }

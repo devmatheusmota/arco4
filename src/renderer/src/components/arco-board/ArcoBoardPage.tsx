@@ -19,6 +19,12 @@ import {
   type ArcoBoardFilters,
   type ArcoBoardGrouping
 } from './arco-board-list-model'
+import {
+  ArcoBoardAreaSwitch,
+  filtersOnSide,
+  projectFilterOptions,
+  savedArcoBoardArea
+} from './ArcoBoardAreaSwitch'
 import { ArcoBoardChaseDialog } from './ArcoBoardChaseDialog'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
@@ -51,7 +57,7 @@ function createdTodoId(data: unknown): string | null {
 
 // Filters and selection outlive the page, so leaving for a session and coming back keeps the place.
 let remembered: { filters: ArcoBoardFilters; selectedId: string | null; toggled: string[] } = {
-  filters: DEFAULT_ARCO_BOARD_FILTERS,
+  filters: { ...DEFAULT_ARCO_BOARD_FILTERS, area: savedArcoBoardArea() },
   selectedId: null,
   toggled: []
 }
@@ -217,29 +223,32 @@ export default function ArcoBoardPage(): React.JSX.Element {
       />
       <RailPageToolbar
         start={
-          <RailPageViews<ArcoBoardGrouping>
-            label={t('arcoBoard.grouping', 'Group tasks')}
-            value={filters.grouping}
-            onValueChange={(grouping) => setFilter('grouping', grouping)}
-            items={[
-              { value: 'today', label: t('arcoBoard.viewToday', 'Today') },
-              { value: 'project', label: t('arcoBoard.byProject', 'By project') },
-              { value: 'stage', label: t('arcoBoard.byStage', 'By stage') }
-            ]}
-          />
+          <>
+            <RailPageViews<ArcoBoardGrouping>
+              label={t('arcoBoard.grouping', 'Group tasks')}
+              value={filters.grouping}
+              onValueChange={(grouping) => setFilter('grouping', grouping)}
+              items={[
+                { value: 'today', label: t('arcoBoard.viewToday', 'Today') },
+                { value: 'project', label: t('arcoBoard.byProject', 'By project') },
+                { value: 'stage', label: t('arcoBoard.byStage', 'By stage') }
+              ]}
+            />
+            <ArcoBoardAreaSwitch
+              value={filters.area}
+              onChange={(area) => setFilters((current) => filtersOnSide(current, projects, area))}
+            />
+          </>
         }
         end={
           <>
             <ArcoBoardChoice<string>
               value={filters.project}
               label={t('arcoBoard.field.project', 'Project')}
-              options={[
-                { value: ALL, label: t('arcoBoard.allProjects', 'All projects') },
-                { value: NO_PROJECT, label: t('arcoBoard.noProject', 'No project') },
-                ...projects
-                  .filter((project) => !project.archived)
-                  .map((project) => ({ value: project.id, label: project.name }))
-              ]}
+              options={projectFilterOptions(projects, filters.area, {
+                all: t('arcoBoard.allProjects', 'All projects'),
+                none: t('arcoBoard.noProject', 'No project')
+              })}
               onChange={(project) => setFilter('project', project)}
               className="max-w-44"
             />

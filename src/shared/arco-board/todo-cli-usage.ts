@@ -93,10 +93,14 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
       para automacao que so fala quando entra algo (o sync agendado). O titulo
       padrao e a tarefa desta frente; clicar no aviso traz o app`,
   project: `  orca todo project list [--json]
-      os projetos do quadro: id curto, nome e diretorio. * marca o projeto
-      que recebe o que for criado neste diretorio sem --project
-  orca todo project add [<nome>] --cwd <dir> [--json]
-      cadastra um projeto; sem nome, usa o nome da pasta`
+      os projetos do quadro: id curto, nome e diretorio, e [trabalho] nos de
+      trabalho. * marca o projeto que recebe o que for criado neste
+      diretorio sem --project
+  orca todo project add [<nome>] --cwd <dir> [--area <work|personal>] [--json]
+      cadastra um projeto; sem nome, usa o nome da pasta; sem --area, personal
+  orca todo project edit <projeto> --area <work|personal> [--json]
+      muda o lado do projeto na chave Trabalho | Pessoal do quadro. Tarefa
+      sem projeto conta como personal`
 }
 
 /** The topics whose flags take a kind or a status: their help ends with the kinds table. */

@@ -2,6 +2,7 @@
 // Each route answers `{ ok, message?, data? }` exactly as Arco 3's cliBridge did.
 import { basename } from 'node:path'
 import { BOARD_ROUTE_NAMES, type BoardRouteName } from '../../shared/arco-board/board-route-names'
+import { BOARD_AREAS, isBoardArea } from '../../shared/arco-board/board-area'
 import type { BoardProject } from '../../shared/arco-board/task-types'
 import {
   describeProject,
@@ -92,8 +93,13 @@ function isAbsolutePath(path: string): boolean {
   return path.startsWith('/') || /^[a-z]:[\\/]/i.test(path) || path.startsWith('\\\\')
 }
 
+const AREA_HINT = `Use ${BOARD_AREAS.join(' ou ')}.`
+
 /** Duplicates of directory or name are refused, never reused. */
 function handleProjectAdd(params: RouteParams, { store }: BoardRouteDeps): BoardRouteResult {
+  if (params.area !== undefined && !isBoardArea(params.area)) {
+    return failure(`Área desconhecida: ${String(params.area)}. ${AREA_HINT}`)
+  }
   const cwd = text(params.cwd)
   if (!cwd) {
     return failure('Informe o diretório do projeto.')
@@ -126,10 +132,27 @@ function handleProjectAdd(params: RouteParams, { store }: BoardRouteDeps): Board
     id: createTaskId((shortId) => taken.has(shortId)),
     name,
     defaultCwd: cwd,
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    ...(isBoardArea(params.area) ? { area: params.area } : {})
   }
   store.putProject(project)
   return { ok: true, message: 'criado', data: { project: projectSnapshot(project) } }
+}
+
+function handleProjectEdit(params: RouteParams, { store }: BoardRouteDeps): BoardRouteResult {
+  const wanted = text(params.project)
+  if (!wanted) {
+    return failure('Informe o projeto: nome, id ou prefixo do id.')
+  }
+  if (!isBoardArea(params.area)) {
+    return failure(`Informe a área com --area. ${AREA_HINT}`)
+  }
+  const found = findProject(store.projects, wanted)
+  if ('error' in found) {
+    return failure(found.error)
+  }
+  const project = store.putProject({ ...found.project, area: params.area })
+  return { ok: true, message: 'editado', data: { project: projectSnapshot(project) } }
 }
 
 /** Builds the table; a handler that throws still answers, as Arco 3's `answer()` did. */
@@ -153,6 +176,7 @@ export function createBoardRoutes(deps: BoardRouteDeps): Record<BoardRouteName, 
     'todo/link': guarded((params, ctx) => handleTodoLink(params, ctx, deps)),
     'project/list': guarded((params, ctx) => handleProjectList(params, ctx, deps)),
     'project/add': guarded((params) => handleProjectAdd(params, deps)),
+    'project/edit': guarded((params) => handleProjectEdit(params, deps)),
     'approval/ask': guarded((params, ctx) => handleApprovalAsk(params, ctx, deps)),
     'approval/list': guarded((_params, ctx) => handleApprovalList(ctx, deps)),
     'approval/withdraw': guarded((params) => handleApprovalWithdraw(params, deps)),

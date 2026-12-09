@@ -103,6 +103,9 @@ export type TodoItem = {
   followUpAt?: string
 }
 
+/** Which side of his day a project belongs to; the board's switch shows one side at a time. */
+export type BoardArea = 'work' | 'personal'
+
 /** A board project: the Arco 3 id, name and directory, plus the Orca repo it maps to once ensured. */
 export type BoardProject = {
   id: string
@@ -112,6 +115,8 @@ export type BoardProject = {
   archived?: boolean
   color?: string
   orcaRepoId?: string
+  /** Unset reads as personal: a project is work only when marked so. */
+  area?: BoardArea
 }
 
 export type TodoEventSource = 'ui' | 'cli'

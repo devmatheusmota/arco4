@@ -139,7 +139,7 @@ export function shortProjectId(id: unknown): string {
     .slice(0, 8)
 }
 
-/** `[*] <id8>  <nome>  <diretorio>[  [arquivado]]`; `*` marks the project of the current folder. */
+/** `[*] <id8>  <nome>  <diretorio>[  [trabalho]][  [arquivado]]`; `*` marks the current folder's. */
 export function formatProjectTable(projects: readonly Row[]): string {
   if (projects.length === 0) {
     return 'nenhum projeto\n'
@@ -149,7 +149,9 @@ export function formatProjectTable(projects: readonly Row[]): string {
     id: shortProjectId(project.id),
     name: cell(project.name),
     dir: cell(project.defaultCwd) || '-',
-    archived: project.archived ? '[arquivado]' : ''
+    marks: [project.area === 'work' ? '[trabalho]' : '', project.archived ? '[arquivado]' : '']
+      .filter(Boolean)
+      .join('  ')
   }))
   const width = (key: 'here' | 'id' | 'name'): number =>
     Math.max(...rows.map((row) => row[key].length))
@@ -159,7 +161,7 @@ export function formatProjectTable(projects: readonly Row[]): string {
   const lines = rows.map((row) =>
     `${here ? `${row.here.padEnd(here)} ` : ''}${row.id.padEnd(id)}  ${row.name.padEnd(name)}  ${
       row.dir
-    }${row.archived ? `  ${row.archived}` : ''}`.trimEnd()
+    }${row.marks ? `  ${row.marks}` : ''}`.trimEnd()
   )
   return `${lines.join('\n')}\n`
 }

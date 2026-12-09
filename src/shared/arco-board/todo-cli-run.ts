@@ -157,11 +157,14 @@ async function runAdd(rest: string[], explicit: boolean, io: TodoCliIo): Promise
 async function runProjectAdd(args: readonly string[], io: TodoCliIo): Promise<void> {
   const words: string[] = []
   let cwd: string | null = null
+  let area: string | null = null
   let json = false
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]!
     if (arg === '--cwd' || arg === '--dir') {
       cwd = args[++index] ?? ''
+    } else if (arg === '--area') {
+      area = projectAreaArg('add', args[++index])
     } else if (arg === '--json') {
       json = true
     } else if (arg.startsWith('--')) {
@@ -178,7 +181,11 @@ async function runProjectAdd(args: readonly string[], io: TodoCliIo): Promise<vo
   }
   const dir = io.resolveProjectDir(cwd)
   const name = words.join(' ').trim()
-  const answer = await io.post('project/add', { ...(name ? { name } : {}), cwd: dir })
+  const answer = await io.post('project/add', {
+    ...(name ? { name } : {}),
+    cwd: dir,
+    ...(area ? { area } : {})
+  })
   const project = dataOf(answer).project
   const created = isJsonRecord(project) ? project : {}
   if (json) {
@@ -189,6 +196,47 @@ async function runProjectAdd(args: readonly string[], io: TodoCliIo): Promise<vo
   io.writeOut(
     `criado  ${id}  ${String(created.name ?? name)}  ${String(created.defaultCwd ?? dir)}\n`
   )
+}
+
+function projectAreaArg(verb: string, value: string | undefined): string {
+  if (value !== 'work' && value !== 'personal') {
+    throw todoUsageError('project', `orca todo project ${verb}: --area pede work ou personal`)
+  }
+  return value
+}
+
+async function runProjectEdit(args: readonly string[], io: TodoCliIo): Promise<void> {
+  const words: string[] = []
+  let area: string | null = null
+  let json = false
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]!
+    if (arg === '--area') {
+      area = projectAreaArg('edit', args[++index])
+    } else if (arg === '--json') {
+      json = true
+    } else if (arg.startsWith('--')) {
+      throw todoUsageError('project', `orca todo project edit: opcao desconhecida: ${arg}`)
+    } else {
+      words.push(arg)
+    }
+  }
+  const project = words.join(' ').trim()
+  if (!project) {
+    throw todoUsageError('project', 'orca todo project edit: informe o projeto')
+  }
+  if (!area) {
+    throw todoUsageError('project', 'orca todo project edit: informe a area com --area')
+  }
+  const answer = await io.post('project/edit', { project, area })
+  const edited = dataOf(answer).project
+  const row = isJsonRecord(edited) ? edited : {}
+  if (json) {
+    io.writeOut(`${JSON.stringify(row)}\n`)
+    return
+  }
+  const id = typeof row.id === 'string' ? row.id.slice(0, 8) : ''
+  io.writeOut(`editado  ${id}  ${String(row.name ?? project)}  ${String(row.area ?? area)}\n`)
 }
 
 async function runProject(args: readonly string[], io: TodoCliIo): Promise<void> {
@@ -205,6 +253,9 @@ async function runProject(args: readonly string[], io: TodoCliIo): Promise<void>
   }
   if (verb === 'add' || verb === 'new' || verb === 'create') {
     return runProjectAdd(rest, io)
+  }
+  if (verb === 'edit') {
+    return runProjectEdit(rest, io)
   }
   throw todoUsageError('project', `orca todo project: subcomando desconhecido: ${verb ?? ''}`)
 }

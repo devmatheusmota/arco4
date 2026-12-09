@@ -9,6 +9,7 @@ export const BOARD_ROUTE_NAMES = [
   'todo/link',
   'project/list',
   'project/add',
+  'project/edit',
   'approval/ask',
   'approval/list',
   'approval/withdraw',
