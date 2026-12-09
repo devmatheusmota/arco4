@@ -12,6 +12,7 @@ export const arcoBoardApi = {
   runRoute: (route, params) => ipcRenderer.invoke('arcoBoard:runRoute', route, params),
   openFront: (request) => ipcRenderer.invoke('arcoBoard:openFront', request),
   getAdoWorkItem: (ref) => ipcRenderer.invoke('arcoBoard:getAdoWorkItem', ref),
+  resolveAdoReference: (ref) => ipcRenderer.invoke('arcoBoard:resolveAdoReference', ref),
   answerApproval: (decision) => ipcRenderer.invoke('arcoBoard:answerApproval', decision),
   concludeFront: (todoId) => ipcRenderer.invoke('arcoBoard:concludeFront', todoId),
   getEscutaInbox: () => ipcRenderer.invoke('arcoBoard:getEscutaInbox'),

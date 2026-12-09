@@ -55,6 +55,16 @@ export type ArcoAdoWorkItemRef = { org: string; project: string; id: number }
 /** What Azure DevOps answers for a work item, read with the token Orca uses for PRs. */
 export type ArcoAdoWorkItem = { id: number; type: string; title: string; state: string }
 
+/** `#25464` (work item) or `!12639` (pull request) printed in a terminal. */
+export type ArcoAdoTerminalReference = { kind: 'workItem' | 'pullRequest'; id: number }
+
+export type ArcoAdoTerminalReferenceTarget = {
+  /** Null: nothing to open (not found, a PR that could not be read, no org on the board). */
+  url: string | null
+  /** Type and title, for the link tooltip; null when unread. */
+  label: string | null
+}
+
 export type ArcoBoardOpenFrontResult =
   | { ok: true; paneKey: string; worktreeId: string; todo: TodoItem | null }
   | { ok: false; message: string }

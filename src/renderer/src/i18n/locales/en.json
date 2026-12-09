@@ -33413,6 +33413,7 @@
     "chaseDoneHelp": "Only records that you chased. The task goes back to Waiting, next chase on {{date}}.",
     "chaseWriteConfirm": "Write",
     "chaseDoneConfirm": "Record",
-    "chasedNote": "Chased {{person}} on {{date}}."
+    "chasedNote": "Chased {{person}} on {{date}}.",
+    "adoReferenceNotFound": "Couldn't find {{reference}} in Azure DevOps"
   }
 }

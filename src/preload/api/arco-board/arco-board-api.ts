@@ -9,6 +9,8 @@ import type {
   EscutaItemActionResult
 } from '../../../shared/arco-board/escuta-items'
 import type {
+  ArcoAdoTerminalReference,
+  ArcoAdoTerminalReferenceTarget,
   ArcoAdoWorkItem,
   ArcoAdoWorkItemRef,
   ArcoBoardChange,
@@ -29,6 +31,8 @@ export type ArcoBoardApi = {
   openFront: (request: ArcoBoardOpenFrontRequest) => Promise<ArcoBoardOpenFrontResult>
   /** Null without an Azure DevOps token, or when the read fails. */
   getAdoWorkItem: (ref: ArcoAdoWorkItemRef) => Promise<ArcoAdoWorkItem | null>
+  /** A terminal's `#id`/`!id` in the board's org: its page and title, read once per session. */
+  resolveAdoReference: (ref: ArcoAdoTerminalReference) => Promise<ArcoAdoTerminalReferenceTarget>
   /** Reviewers, votes and open threads; null without a token, or when the read fails. */
   getAdoPullRequestReview: (ref: ArcoAdoPullRequestRef) => Promise<ArcoAdoPullRequestReview | null>
   onAdoPullRequestReview: (callback: (review: ArcoAdoPullRequestReview) => void) => () => void

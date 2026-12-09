@@ -2,6 +2,7 @@ import type {
   HttpLinkActionDestinations as TerminalHttpLinkActionDestinations,
   HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester
 } from '@/lib/browser/navigation/http-link-destinations'
+import type { Terminal } from '@xterm/xterm'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { HttpLinkSourceOwner } from '@/lib/browser/navigation/http-link-routing'
@@ -15,6 +16,7 @@ import {
   installFilePathLinkClickFallback
 } from './files/terminal-link-handlers'
 import { createTerminalHandleLinkProvider } from './handles/terminal-handle-links'
+import { createTerminalAdoReferenceLinkProvider } from './ado/terminal-ado-reference-links'
 import { installTerminalLinkifierClickPriming } from './gestures/terminal-linkifier-click-priming'
 import { installTerminalLinkPointerGesture } from './gestures/terminal-link-pointer-gesture'
 import { installHttpLinkClickFallback } from './http/terminal-url-link-hit-testing'
@@ -88,19 +90,40 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
       createFilePathLinkProvider(pane.id, linkDeps, pane.linkTooltip, fileOpenLinkHint)
     )
   )
-  refs.terminalHandleLinkDisposablesRef.current.set(
-    pane.id,
-    pane.terminal.registerLinkProvider(
-      createTerminalHandleLinkProvider({
-        getTerminal: () =>
-          managerRef.current?.getPanes().find((candidate) => candidate.id === pane.id)?.terminal ??
-          null,
-        getRuntimeEnvironmentId: () => linkDeps.getRuntimeEnvironmentIdForPane?.(pane.id) ?? null,
-        linkTooltip: pane.linkTooltip,
-        getLinkActionContext: () => getLinkActionContext(pane.id)
-      })
-    )
+  const getPaneTerminal = (): Terminal | null =>
+    managerRef.current?.getPanes().find((candidate) => candidate.id === pane.id)?.terminal ?? null
+  const handleLinks = pane.terminal.registerLinkProvider(
+    createTerminalHandleLinkProvider({
+      getTerminal: getPaneTerminal,
+      getRuntimeEnvironmentId: () => linkDeps.getRuntimeEnvironmentIdForPane?.(pane.id) ?? null,
+      linkTooltip: pane.linkTooltip,
+      getLinkActionContext: () => getLinkActionContext(pane.id)
+    })
   )
+  // Arco 4's board resolves #id/!id in its Azure DevOps org; the web client has no board.
+  const adoReferenceLinks = window.api.arcoBoard
+    ? pane.terminal.registerLinkProvider(
+        createTerminalAdoReferenceLinkProvider({
+          getTerminal: getPaneTerminal,
+          linkTooltip: pane.linkTooltip,
+          getOpenLinkHint: () => getUrlOpenLinkHint(pane.id),
+          getHttpLinkDeps: (url) => ({
+            worktreeId: linkDeps.worktreeId,
+            sourceTabId: linkDeps.sourceTabId,
+            sourceOwner: getHttpLinkSourceOwnerForPane(pane.id),
+            requestOpenLinksInAppPreference,
+            linkActionContext: getLinkActionContext(pane.id),
+            actionDestinations: getHttpLinkActionDestinations(pane.id, url)
+          })
+        })
+      )
+    : null
+  refs.terminalHandleLinkDisposablesRef.current.set(pane.id, {
+    dispose: () => {
+      handleLinks.dispose()
+      adoReferenceLinks?.dispose()
+    }
+  })
   refs.linkifierClickPrimingDisposablesRef.current.set(
     pane.id,
     installTerminalLinkifierClickPriming(pane.terminal)

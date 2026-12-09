@@ -6,6 +6,7 @@ import {
   ARCO_BOARD_ADO_REVIEW_CHANNEL,
   ARCO_BOARD_CHANGED_CHANNEL,
   ARCO_BOARD_FRONT_AGENTS,
+  type ArcoAdoTerminalReferenceTarget,
   type ArcoBoardChange,
   type ArcoBoardOpenFrontRequest,
   type ArcoBoardOpenFrontResult,
@@ -15,6 +16,11 @@ import {
 } from '../../shared/arco-board/arco-board-ipc-types'
 import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { parseAdoWorkItemRef, readAdoWorkItem } from './ado-work-item-read'
+import {
+  boardAdoOrg,
+  parseAdoTerminalReference,
+  resolveAdoTerminalReference
+} from './ado-terminal-reference'
 import { parseAdoPullRequestRef } from './ado-pull-request-review-read'
 import { startAdoPullRequestWatch, type AdoPullRequestWatch } from './ado-pull-request-watch'
 import {
@@ -133,6 +139,16 @@ export function registerArcoBoardHandlers(): void {
     const ref = parseAdoWorkItemRef(request)
     return ref ? readAdoWorkItem(ref) : null
   })
+
+  ipcMain.handle(
+    'arcoBoard:resolveAdoReference',
+    async (_event, request: unknown): Promise<ArcoAdoTerminalReferenceTarget> => {
+      const ref = parseAdoTerminalReference(request)
+      const { store } = await readyArcoBoard()
+      const org = boardAdoOrg(store.meta, store.todos)
+      return ref && org ? resolveAdoTerminalReference(ref, org) : { url: null, label: null }
+    }
+  )
 
   ipcMain.handle(
     'arcoBoard:answerApproval',

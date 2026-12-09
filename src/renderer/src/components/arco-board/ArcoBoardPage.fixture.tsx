@@ -196,6 +196,7 @@ function installFakeBoard(): void {
     runRoute: async () => ({ ok: true }),
     openFront: async (): Promise<ArcoBoardOpenFrontResult> => ({ ok: false, message: 'fixture' }),
     getAdoWorkItem: async () => null,
+    resolveAdoReference: async () => ({ url: null, label: null }),
     getAdoPullRequestReview: async () => null,
     onAdoPullRequestReview: () => () => undefined,
     answerApproval: async () => ({ ok: true }),

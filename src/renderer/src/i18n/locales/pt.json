@@ -32502,6 +32502,7 @@
     "chaseDoneHelp": "Só registra que você cobrou. A tarefa volta para Esperando, com a próxima cobrança em {{date}}.",
     "chaseWriteConfirm": "Escrever",
     "chaseDoneConfirm": "Registrar",
-    "chasedNote": "Cobrei {{person}} em {{date}}."
+    "chasedNote": "Cobrei {{person}} em {{date}}.",
+    "adoReferenceNotFound": "Não achei {{reference}} no Azure DevOps"
   }
 }
