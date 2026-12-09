@@ -67,6 +67,11 @@ export function arcoKindLabel(kind: TodoKind): string {
   return kindLabels()[kind]
 }
 
+/** A row's kind word: a re-review is its own job, so it never reads as the review already done. */
+export function arcoRowKindLabel(kind: TodoKind, status: TodoStatus): string {
+  return status === 'review_rereview' ? stageLabels()[status] : kindLabels()[kind]
+}
+
 export function arcoPriorityLabel(priority: TodoPriority): string {
   return priorityLabels()[priority]
 }

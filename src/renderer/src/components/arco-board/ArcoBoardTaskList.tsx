@@ -15,7 +15,12 @@ import {
   type ArcoTodayBucket
 } from './arco-board-list-model'
 import { AdoRefs, RowAction, type ArcoBoardRowActions } from './ArcoBoardTaskRowParts'
-import { arcoKindLabel, arcoPriorityLabel, arcoStageLabel } from './arco-board-labels'
+import {
+  arcoKindLabel,
+  arcoPriorityLabel,
+  arcoRowKindLabel,
+  arcoStageLabel
+} from './arco-board-labels'
 import { ArcoBoardStageDot } from './ArcoBoardStageDot'
 import type { FrontTie } from '../../../../shared/arco-board/front-identity'
 
@@ -105,7 +110,7 @@ function TaskRowContent({
   return (
     <>
       <span className="w-16 shrink-0 truncate text-xs text-muted-foreground @2xl:w-20">
-        {arcoKindLabel(kind)}
+        {arcoRowKindLabel(kind, status)}
       </span>
       <span className="flex min-w-24 flex-1 items-center gap-2">
         {row.motherTitle ? (
