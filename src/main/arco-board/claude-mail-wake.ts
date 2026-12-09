@@ -4,8 +4,13 @@ import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/
 import type { OrchestrationMailboxTerminal } from '../runtime/orchestration/mailbox/routing/mailbox-owner'
 
 type StatusRows = () => readonly AgentStatusIpcPayload[]
+type Waiter = { claudeSession: string; seenAt: number }
 
-const wakingSessionByPane = new Map<string, string>()
+// A live waiter checks in at least once a minute; past this, a resting pane gets the typed notice
+// again, so mail never waits on a waiter that died or outlived its hook.
+const WAITER_SILENCE_MS = 3 * 60_000
+
+const waiterByPane = new Map<string, Waiter>()
 let readStatusRows: StatusRows | null = null
 
 /** Registers the waiter; false once the pane runs another agent or session, so that waiter quits. */
@@ -20,21 +25,27 @@ export function noteClaudeMailWake(
   if (row && (row.agentType !== 'claude' || (session !== undefined && session !== claudeSession))) {
     return { live: false }
   }
-  wakingSessionByPane.set(paneKey, claudeSession)
+  waiterByPane.set(paneKey, { claudeSession, seenAt: Date.now() })
   return { live: true }
 }
 
-/** True while the pane's live agent is the very Claude session that registered its hook waiter. */
+/** True while the pane's live agent is the Claude session whose hook waiter checked in lately, or
+ *  is mid-turn: a turn the waiter woke runs until its Stop arms the next waiter. */
 export function claudeWakesOnMail(paneKeys: readonly string[]): boolean {
-  const registered = paneKeys.filter((paneKey) => wakingSessionByPane.has(paneKey))
+  const registered = paneKeys.filter((paneKey) => waiterByPane.has(paneKey))
   if (registered.length === 0 || !readStatusRows) {
     return false
   }
   const rows = readStatusRows()
+  const now = Date.now()
   return registered.some((paneKey) => {
+    const waiter = waiterByPane.get(paneKey)
     const row = rows.find((entry) => entry.paneKey === paneKey)
     return (
-      row?.agentType === 'claude' && row.providerSession?.id === wakingSessionByPane.get(paneKey)
+      waiter !== undefined &&
+      row?.agentType === 'claude' &&
+      row.providerSession?.id === waiter.claudeSession &&
+      (now - waiter.seenAt < WAITER_SILENCE_MS || row.state === 'working')
     )
   })
 }
