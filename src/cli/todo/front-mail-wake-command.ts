@@ -51,8 +51,10 @@ async function waitForFreshMail(
   seenFile: string
 ): Promise<number> {
   const deadline = Date.now() + LIFETIME_MS
+  // The hook execs this from Claude: a new parent means that Claude is gone.
+  const claudePid = process.ppid
   let recheck = 0
-  while (Date.now() < deadline) {
+  while (Date.now() < deadline && process.ppid === claudePid) {
     const registered = await client
       .call<{ live: boolean }>('board.mailWake', {
         paneKey: waiter.paneKey,
