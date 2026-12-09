@@ -1,16 +1,23 @@
 import { runProcessSync, spawnProcess } from '@orca/process-host'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { availableParallelism, totalmem } from 'node:os'
+import { availableParallelism } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   readPinnedBunVersion,
   resolvePinnedBunExecutable
 } from '../../tool-invocation/pinned-bun-executable.mjs'
+import {
+  admissibleHeapGib,
+  createMemoryAdmission,
+  readAvailableMemoryBytes,
+  supportsMemoryScope,
+  withMemoryScope
+} from './typecheck-memory-guard.mjs'
 import { resolveTsrsTypecheckCommand, supportsTsrs } from './tsrs-typecheck-compiler.mjs'
 
-const BYTES_PER_GIB = 1024 ** 3
+export { admissibleHeapGib }
 
 // Admit by measured peak tsc heap, not cores alone: node+web exceed 16GB runners and OOM looks like lost runner rather than type error.
 export const TYPECHECK_PROJECTS = [
@@ -27,11 +34,6 @@ export const MOBILE_TYPECHECK_PROJECTS = [
   { config: 'mobile/tsconfig.json', heapGib: 2 },
   { config: 'mobile/tsconfig.test.json', heapGib: 3 }
 ]
-
-// The OS, node itself, and the runner agent need their share; the rest is what tsc may hold.
-export function admissibleHeapGib(totalBytes) {
-  return Math.max(1, (totalBytes / BYTES_PER_GIB) * 0.75)
-}
 
 // Schedule heaviest first within core/memory budgets; oversized project runs alone so small hosts still progress.
 export function planTypecheckBatches(projects, { budgetGib, parallelism }) {
@@ -226,12 +228,19 @@ export function resolveTypecheckCommand(
 }
 
 function checkProject(
-  config,
-  { compiler, bunExecutable, bunThreads, checkers, root, spawnCompiler }
+  { config, heapGib },
+  { compiler, bunExecutable, bunThreads, checkers, root, spawnCompiler, memoryScope }
 ) {
   return new Promise((resolve, reject) => {
+    const command = resolveTypecheckCommand(config, {
+      compiler,
+      bunExecutable,
+      bunThreads,
+      checkers,
+      root
+    })
     const child = spawnCompiler({
-      ...resolveTypecheckCommand(config, { compiler, bunExecutable, bunThreads, checkers, root }),
+      ...(memoryScope ? withMemoryScope(command, heapGib) : command),
       stdio: 'inherit'
     })
     child.on('error', reject)
@@ -256,30 +265,37 @@ export async function runTypecheckProjects({
   root = repoRoot,
   projects = TYPECHECK_PROJECTS,
   spawnCompiler = spawnProcess,
-  memoryBytes = totalmem(),
+  readAvailableMemory = readAvailableMemoryBytes,
+  memoryBytes = readAvailableMemory(),
+  memoryScope = supportsMemoryScope(),
   parallelism = availableParallelism()
 } = {}) {
   const batches = typecheckBatches(projects, { compiler, bunConcurrency, memoryBytes, parallelism })
   if (compiler === 'bun' || compiler === 'tsrs') {
-    // Keep a freed compiler slot busy while its peer finishes.
+    // Keep a freed compiler slot busy while its peer finishes, if memory freed meanwhile still fits it.
     const pending = batches.flat()
+    const admission = createMemoryAdmission({ readAvailableMemory })
     const failures = []
     let next = 0
     await Promise.all(
       Array.from({ length: Math.max(0, ...batches.map((batch) => batch.length)) }, async () => {
         while (next < pending.length) {
           const index = next++
+          await admission.acquire(pending[index])
           try {
-            await checkProject(pending[index].config, {
+            await checkProject(pending[index], {
               compiler,
               bunExecutable,
               bunThreads,
               checkers,
               root,
-              spawnCompiler
+              spawnCompiler,
+              memoryScope
             })
           } catch (reason) {
             failures.push({ index, reason })
+          } finally {
+            admission.release(pending[index])
           }
         }
       })
@@ -291,13 +307,14 @@ export async function runTypecheckProjects({
   for (const batch of batches) {
     const results = await Promise.allSettled(
       batch.map((project) =>
-        checkProject(project.config, {
+        checkProject(project, {
           compiler,
           bunExecutable,
           bunThreads,
           checkers,
           root,
-          spawnCompiler
+          spawnCompiler,
+          memoryScope
         })
       )
     )

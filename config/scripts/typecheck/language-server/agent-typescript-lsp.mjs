@@ -10,8 +10,8 @@ import { createServerSession } from './typescript-server-session.mjs'
 
 const PULL_DEBOUNCE_MS = 100
 const BRIDGE_ID_PREFIX = 'orca-diagnostics-'
-// Agents sit idle for hours; a stopped server frees its memory and file watches and restarts on the next request.
-const IDLE_MINUTES = 10
+// Agents sit idle for hours and each worktree's tsrs server holds about 2 GB; a stopped one restarts on the next request.
+const IDLE_MINUTES = 3
 // setTimeout fires at once past 2^31-1 ms, so longer periods mean "never stop".
 const MAX_IDLE_MS = 2 ** 31 - 1
 
