@@ -73,5 +73,16 @@ export const TODO_COMMAND_SPECS: CommandSpec[] = [
       'Presets live in front-presets.json in the board folder: a list of { name, project?, skill?, brief?, kind?, agent? }. The command prints the file path.'
     ],
     examples: ['orca front presets', 'orca front presets --json']
+  },
+  {
+    path: ['front', 'mail-wake'],
+    summary: "Wake this pane's Claude session on orchestration mail (run by Arco's Claude hook)",
+    usage: 'orca front mail-wake',
+    allowedFlags: [...GLOBAL_FLAGS],
+    notes: [
+      "Arco's Claude plugin runs it from SessionStart and Stop with asyncRewake. It peeks the pane's mail without reading it, and for mail not announced yet exits 2 with the orchestration notice, which wakes Claude without typing into its prompt.",
+      'While it waits, the mailbox no longer types that notice into this pane; other agents still get it typed.'
+    ],
+    examples: ['orca front mail-wake']
   }
 ]

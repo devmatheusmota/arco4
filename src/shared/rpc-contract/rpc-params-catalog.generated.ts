@@ -168,6 +168,7 @@ import {
 import {
   BoardCloseFront,
   BoardFrontPresets,
+  BoardMailWake,
   BoardOpenChildFront,
   BoardRoute,
   BoardWatchAdoPr
@@ -1395,6 +1396,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bitbucket.status': null,
   'board.closeFront': BoardCloseFront,
   'board.frontPresets': BoardFrontPresets,
+  'board.mailWake': BoardMailWake,
   'board.openChildFront': BoardOpenChildFront,
   'board.route': BoardRoute,
   'board.watchAdoPr': BoardWatchAdoPr,

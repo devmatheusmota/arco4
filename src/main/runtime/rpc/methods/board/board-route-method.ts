@@ -1,6 +1,7 @@
 import {
   BoardCloseFront,
   BoardFrontPresets,
+  BoardMailWake,
   BoardOpenChildFront,
   BoardRoute,
   BoardWatchAdoPr
@@ -56,6 +57,21 @@ export const BOARD_METHODS = [
         presets: await readFrontPresets(board.dir),
         file: `${board.dir}/${FRONT_PRESETS_FILE}`
       }
+    }
+  }),
+  defineMethod({
+    // `orca front mail-wake`: from then on this pane's Claude session learns of mail through its hook.
+    name: 'board.mailWake',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BoardMailWake,
+    handler: async ({ paneKey, claudeSession }, { runtime }) => {
+      const { noteClaudeMailWake } = await import('../../../../arco-board/claude-mail-wake')
+      return noteClaudeMailWake(
+        paneKey,
+        claudeSession,
+        () => runtime.getAgentStatusSnapshotFn?.() ?? []
+      )
     }
   }),
   defineMethod({

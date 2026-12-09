@@ -55,6 +55,14 @@ export const BoardOpenChildFront = lazyZodSchema(() =>
 /** `orca front presets`: the saved child-front presets. */
 export const BoardFrontPresets = lazyZodSchema(() => z.object({}))
 
+/** `orca front mail-wake`: the Claude session in this pane wakes on its own mail, through its hook. */
+export const BoardMailWake = lazyZodSchema(() =>
+  z.object({
+    paneKey: z.string().min(1),
+    claudeSession: z.string().min(1)
+  })
+)
+
 /** `orca automations watch-pr <Azure DevOps PR link>`: a one-shot wait for the calling pane. */
 export const BoardWatchAdoPr = lazyZodSchema(() =>
   z.object({

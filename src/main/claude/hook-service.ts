@@ -54,6 +54,7 @@ import {
   type ClaudeCompatibleHookSettings
 } from './hooks/hook-settings'
 import { claudeAcceptsExecFormHooks } from './cli-capabilities/claude-hook-event-versions'
+import { withClaudeMailWake } from './hooks/claude-mail-wake-hook'
 import {
   getInstalledManagedEventHookForms,
   getManagedEventHook,
@@ -246,8 +247,11 @@ export class ClaudeHookService {
     if (!ownsConfig) {
       const merged = nextConfig.hooks ?? {}
       publishClaudeHookPlugin(this.options.agent, () =>
-        Object.fromEntries(
-          plan.install.map(({ eventName }) => [eventName, merged[eventName].slice(-1)])
+        withClaudeMailWake(
+          Object.fromEntries(
+            plan.install.map(({ eventName }) => [eventName, merged[eventName].slice(-1)])
+          ),
+          options.claudeVersion
         )
       )
       // The plugin is written asynchronously; report what was just queued instead of racing the write.

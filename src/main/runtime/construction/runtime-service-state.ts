@@ -33,7 +33,7 @@ import { RuntimeTerminalAgentStatusQuery } from '../terminal/query/runtime-termi
 import type { OrchestrationDb } from '../orchestration/db/orchestration-db'
 import { OrchestrationMailboxOwner } from '../orchestration/mailbox/routing/mailbox-owner'
 import { OrchestrationMailboxDeliveryTarget } from '../orchestration/mailbox/routing/mailbox-delivery-target'
-import { OrchestrationMailboxPointerDelivery } from '../orchestration/mailbox/terminal-pointer/mailbox-pointer-delivery'
+import { ArcoMailboxPointerDelivery } from '../../arco-board/arco-mailbox-pointer-delivery'
 import { OrchestrationMailboxNotificationCoordinator } from '../orchestration/mailbox/notifications/mailbox-notification-coordinator'
 import { RuntimeMessageWaiters } from '../orchestration/mailbox/runtime-message-waiters'
 import type { RuntimeMessageWaiter } from '../orchestration/mailbox/runtime-message-waiters'
@@ -230,7 +230,7 @@ export abstract class OrcaRuntimeWithStopRequestedPtyIds extends OrcaRuntimeWith
     foregroundShellProbe: (ptyId) => this.mailForegroundShellProbe(ptyId)
   })
 
-  protected readonly orchestrationMailboxPointerDelivery = new OrchestrationMailboxPointerDelivery({
+  protected readonly orchestrationMailboxPointerDelivery = new ArcoMailboxPointerDelivery({
     wakeSleepingRecipient: this.requestSleptMailboxWake.bind(this),
     mailboxOwner: this.orchestrationMailboxOwner,
     deliveryTarget: this.orchestrationMailboxDeliveryTarget,

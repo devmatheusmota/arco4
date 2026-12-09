@@ -27,6 +27,7 @@ import { isMailboxTerminalTakingInput } from '../../orchestration/mailbox/routin
 import type { MailboxDeliveryHold } from '../../orchestration/mailbox/delivery-hold/mailbox-delivery-hold'
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { receiptMailboxOwnershipHold } from '../../orchestration/mailbox/delivery-hold/receipt-mailbox-ownership'
+import { claudeWakesOnMailbox } from '../../../arco-board/claude-mail-wake'
 
 const DIALOG_HOLD_RECHECK_MS = 2000
 type Reserved = DeferredReservedTypesByMailbox
@@ -233,6 +234,10 @@ export abstract class OrcaRuntimeWithResolveExitWaiters extends OrcaRuntimeWithB
   readTerminalMailHold(mailbox: string): MailboxDeliveryHold | null {
     const terminal = this.orchestrationMailboxDeliveryTarget.resolveTerminal(mailbox)
     if (!terminal) {
+      return null
+    }
+    // Arco: a hook-woken Claude holds nothing in its prompt; screen holds don't delay its mail.
+    if (claudeWakesOnMailbox(terminal, mailbox, this.orchestrationMailboxOwner)) {
       return null
     }
     const db = this._orchestrationDb
