@@ -1,6 +1,16 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import type { ArcoApprovalRequest } from '../../../../shared/arco-board/approval-types'
+import { makeRepo, makeWorktree } from '../worktree-jump/worktree-jump-palette-test-fixtures'
 import { ArcoApprovalCard, ArcoApprovalQueue } from './ArcoApprovalQueue'
+
+const EGA = 'repo-1::/abs/ega'
+const EGA_LEAF = '0f8b6a52-3c1d-4e7a-9b2f-5d4c3e2a1b0c'
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the origin line reads only these fields.
+const store = {
+  repos: [{ ...makeRepo(), displayName: 'EGA 2.0' }],
+  worktreesByRepo: { 'repo-1': [makeWorktree(EGA, 'main', { path: '/abs/ega' })] },
+  tabsByWorktree: { [EGA]: [{ id: 'tab2', worktreeId: EGA, title: 'Leitor em HML (#24455)' }] }
+} as never
 
 const base: ArcoApprovalRequest = {
   id: 'pD3xQ9aLmN2bV7cR1tYuZ',
@@ -23,6 +33,9 @@ const requests: ArcoApprovalRequest[] = [
   {
     ...base,
     id: 'kQ8wE2rT5yU1iO9pA3sDf',
+    front: { worktreeId: EGA, paneKey: `tab2:${EGA_LEAF}` },
+    taskId: null,
+    taskTitle: null,
     action: 'Comentário no card 24180',
     destination: 'Azure DevOps',
     copyable: false,
@@ -32,6 +45,7 @@ const requests: ArcoApprovalRequest[] = [
 
 export const queue = defineFixture({
   width: 900,
+  store,
   render: () => (
     <div className="bg-background">
       <ArcoApprovalQueue requests={requests} />

@@ -32425,6 +32425,8 @@
     "adoOpenThreads": "Threads abertas: {{count}}",
     "adoMoreThreads": "Mais no PR: {{count}}",
     "approvalTo": "Para {{destination}}",
+    "approvalFrom": "De {{front}}",
+    "approvalGoToFront": "Ir para a sessão que pediu",
     "approvalEditLabel": "Texto a enviar",
     "approvalRefuseNote": "Por quê (opcional)",
     "approvalApprove": "Aprovar",

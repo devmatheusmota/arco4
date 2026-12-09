@@ -10,6 +10,7 @@ import type {
   ArcoApprovalDecision,
   ArcoApprovalRequest
 } from '../../../../shared/arco-board/approval-types'
+import { ArcoApprovalOrigin } from './ArcoApprovalOrigin'
 
 type Mode = 'view' | 'edit' | 'refuse'
 
@@ -61,6 +62,7 @@ export function ArcoApprovalCard({
         <span className="truncate text-xs text-muted-foreground">
           {t('arcoBoard.approvalTo', 'To {{destination}}', { destination: request.destination })}
         </span>
+        {compact ? null : <ArcoApprovalOrigin front={request.front} />}
         {!compact && request.taskTitle ? (
           <span className="truncate text-2xs text-muted-foreground">{request.taskTitle}</span>
         ) : null}
