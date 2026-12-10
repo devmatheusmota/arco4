@@ -32456,6 +32456,7 @@
     "escutaInfo": "Info",
     "escutaDue": "prazo {{day}}",
     "escutaToTask": "Virar tarefa",
+    "escutaDone": "Resolvido",
     "escutaDiscard": "Descartar",
     "escutaFailed": "A escuta não respondeu.",
     "approvalCopy": "Copiar",

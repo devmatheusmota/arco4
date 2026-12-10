@@ -1,5 +1,6 @@
 // The escuta's open items (`escuta itens --json`): what was asked of him, what he promised, what he
-// asked others, a decision or a note to remember. The board turns one into a task or discards it.
+// asked others, a decision or a note to remember. The board turns one into a task, marks it done or
+// discards it.
 import { isJsonRecord } from './json-record'
 
 export const ESCUTA_ITEM_KINDS = ['me_pediram', 'prometi', 'eu_pedi', 'decisao', 'info'] as const
@@ -19,7 +20,10 @@ export type EscutaItem = {
 /** `available: false`: no escuta on this machine, so the board shows no box. */
 export type EscutaInbox = { available: boolean; items: EscutaItem[]; error?: string }
 
-export type EscutaItemAction = 'task' | 'discard'
+export type EscutaItemAction = 'task' | 'done' | 'discard'
+
+export const isEscutaItemAction = (raw: unknown): raw is EscutaItemAction =>
+  raw === 'task' || raw === 'done' || raw === 'discard'
 
 export type EscutaItemActionResult = { ok: true; todoId?: string } | { ok: false; message: string }
 

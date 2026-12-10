@@ -1,9 +1,10 @@
 // The board's "From escuta" box: the escuta's open items, and turning one into a task (filed here,
-// then marked `tarefa` in the escuta with the task id) or discarding it.
+// then marked `tarefa` in the escuta with the task id), marking it done or discarding it.
 import { ipcMain } from 'electron'
 import {
   escutaTaskNotes,
   escutaTaskTitle,
+  isEscutaItemAction,
   isEscutaItemId,
   notesMentionEscutaItem,
   type EscutaInbox,
@@ -63,11 +64,11 @@ export function registerArcoBoardEscutaHandlers(): void {
   ipcMain.handle(
     'arcoBoard:actOnEscutaItem',
     async (_event, itemId: unknown, action: unknown): Promise<EscutaItemActionResult> => {
-      if (!isEscutaItemId(itemId) || (action !== 'task' && action !== 'discard')) {
+      if (!isEscutaItemId(itemId) || !isEscutaItemAction(action)) {
         return { ok: false, message: 'Pedido inválido.' }
       }
       try {
-        return action === 'task' ? await fileTask(itemId) : await markEscutaItem(itemId, 'discard')
+        return action === 'task' ? await fileTask(itemId) : await markEscutaItem(itemId, action)
       } catch (error) {
         return { ok: false, message: String(error).slice(0, 200) }
       }

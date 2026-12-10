@@ -1,4 +1,4 @@
-// The escuta CLI on this machine: its open items, and marking one as a task or discarded through
+// The escuta CLI on this machine: its open items, and marking one as a task, done or discarded through
 // its own `escuta item` command, so the escuta keeps owning its store.
 import { access, constants } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -11,6 +11,12 @@ import {
 } from '../../shared/arco-board/escuta-items'
 
 const TIMEOUT_MS = 20_000
+
+const ESCUTA_VERB: Record<EscutaItemAction, string> = {
+  task: 'tarefa',
+  done: 'feito',
+  discard: 'descartar'
+}
 
 /** The app's PATH often lacks ~/.local/bin, where the escuta installs itself. */
 async function escutaProgram(): Promise<string | null> {
@@ -69,11 +75,6 @@ export async function markEscutaItem(
   action: EscutaItemAction,
   note?: string
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const run = await runEscuta([
-    'item',
-    id,
-    action === 'task' ? 'tarefa' : 'descartar',
-    ...(note ? ['--nota', note] : [])
-  ])
+  const run = await runEscuta(['item', id, ESCUTA_VERB[action], ...(note ? ['--nota', note] : [])])
   return run.ok ? { ok: true } : { ok: false, message: `A escuta recusou: ${run.error}` }
 }

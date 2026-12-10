@@ -1,5 +1,5 @@
 import React from 'react'
-import { ChevronDown, ChevronRight, ListPlus, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, ListPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -61,6 +61,10 @@ function EscutaRow({
         <ListPlus className="size-3" />
         {t('arcoBoard.escutaToTask', 'Make a task')}
       </Button>
+      <Button variant="outline" size="xs" disabled={busy} onClick={() => void act('done')}>
+        <Check className="size-3" />
+        {t('arcoBoard.escutaDone', 'Done')}
+      </Button>
       <Button
         variant="ghost"
         size="xs"
@@ -75,8 +79,8 @@ function EscutaRow({
   )
 }
 
-/** The escuta's open items above the list: each becomes a task or is discarded, through the
- *  escuta's own commands. Hidden where the escuta is not installed or has nothing open. */
+/** The escuta's open items above the list: each becomes a task, is marked done or is discarded,
+ *  through the escuta's own commands. Hidden where the escuta is not installed or has nothing open. */
 export function ArcoEscutaInbox({
   inbox,
   onChanged,

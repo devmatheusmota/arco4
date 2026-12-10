@@ -33367,6 +33367,7 @@
     "escutaInfo": "Note",
     "escutaDue": "due {{day}}",
     "escutaToTask": "Make a task",
+    "escutaDone": "Done",
     "escutaDiscard": "Discard",
     "escutaFailed": "The escuta did not answer.",
     "approvalCopy": "Copy",
