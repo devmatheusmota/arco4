@@ -40,6 +40,25 @@ export function getProjectGroupHeaderPaddingLeft(depth: number): number {
   )
 }
 
+// Project headers lead with their fold chevron, so they start in the gutter the old icon inset left.
+const PROJECT_HEADER_CHEVRON_PULLBACK = 6
+// Chevron column (16) + gap (6) + half the 20px mark: the rail drops from the mark's center.
+const PROJECT_HEADER_MARK_CENTER = 32
+
+export function getProjectHeaderPaddingLeft(depth: number): number {
+  return getProjectGroupHeaderPaddingLeft(depth) - PROJECT_HEADER_CHEVRON_PULLBACK
+}
+
+/** The 1px rail tying a project's workspaces to its header. */
+export function getProjectChildRailLeft(groupDepth: number): number {
+  return getProjectHeaderPaddingLeft(groupDepth) + PROJECT_HEADER_MARK_CENTER
+}
+
+/** A project's workspaces start past its rail, which lands their titles under the project name. */
+export function getProjectChildSurfaceInset(groupDepth: number): number {
+  return getProjectChildRailLeft(groupDepth) + 1
+}
+
 export function getWorktreeCardContentIndentDirect(
   isGrouped: boolean,
   groupDepth: number,

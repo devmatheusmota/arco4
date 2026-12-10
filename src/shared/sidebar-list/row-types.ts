@@ -50,6 +50,8 @@ export type GroupHeaderRow = {
   hostWorktreeCounts?: ReadonlyMap<ExecutionHostId, number>
   hostWorktreeIds?: ReadonlyMap<ExecutionHostId, readonly string[]>
   worktreeIds?: readonly string[]
+  /** A project's main checkout, drawn as the header itself instead of a row under it. */
+  mainWorktree?: Worktree
 }
 
 export type WorktreeRow = {
@@ -153,6 +155,6 @@ export function isSingleHostProjectHeader(row: GroupHeaderRow): boolean {
   return (
     row.repo !== undefined &&
     row.hostRepos === undefined &&
-    (row.hostId !== undefined || row.count > 0)
+    (row.hostId !== undefined || row.count > 0 || row.mainWorktree !== undefined)
   )
 }

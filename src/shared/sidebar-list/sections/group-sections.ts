@@ -140,6 +140,9 @@ export function appendOrderedGroups(
         // A folded header still answers for its fronts (open count, loudest state, unread).
         worktreeIds: group.items.map((worktree) => worktree.id)
       }
+      if (group.mainWorktree) {
+        header.mainWorktree = group.mainWorktree
+      }
       if (hostScope) {
         header.hostRepos = hostScope.hostRepos
         header.hostWorktreeCounts = hostScope.hostWorktreeCounts

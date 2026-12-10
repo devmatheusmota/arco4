@@ -3,15 +3,17 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { handleRepoHeaderCollapseAffordancePointerDown } from './header-event-guards'
 
-/** Collapse chevron for sidebar section headers; inline beside Pinned or inside trailing actions. */
+/** Collapse chevron for sidebar section headers: leading a project header, inline beside Pinned, or in trailing actions. */
 export function SectionHeaderCollapseAffordance({
   collapsed,
   highlightOnRowHover = false,
-  onToggle
+  onToggle,
+  className
 }: {
   collapsed: boolean
   highlightOnRowHover?: boolean
   onToggle: (event: React.MouseEvent<HTMLDivElement>) => void
+  className?: string
 }): React.JSX.Element {
   return (
     <div
@@ -22,7 +24,8 @@ export function SectionHeaderCollapseAffordance({
         // section keeps it visible so users can still tell content is folded away.
         highlightOnRowHover &&
           !collapsed &&
-          'can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100'
+          'can-hover:opacity-0 can-hover:group-hover:opacity-100 can-hover:group-focus-within:opacity-100',
+        className
       )}
       data-repo-header-collapse-affordance=""
       aria-hidden

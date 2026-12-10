@@ -33,6 +33,8 @@ export type WorktreeOccurrenceSection<Row> = {
 export type WorktreeOccurrencePlan<Row> = {
   bySection: ReadonlyMap<string, readonly WorktreeOccurrence<Row>[]>
   preferredByIdentity: ReadonlyMap<string, WorktreeOccurrence<Row>>
+  /** Rows a section header draws instead of a row of their own, with the path enclosing that header. */
+  headerRowPathByIdentity?: ReadonlyMap<string, OccurrenceSectionPath | undefined>
 }
 
 /** Compute placement/disclosure before collapse removes occurrences. */

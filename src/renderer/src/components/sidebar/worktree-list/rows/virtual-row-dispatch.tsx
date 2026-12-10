@@ -13,9 +13,12 @@ import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-
 import {
   getVirtualRowTransform,
   getWorktreeVirtualRowTransform,
+  shouldDrawProjectHeaderDivider,
   shouldUseHeaderTopSpacing
 } from '../viewport/virtual-rows'
 import type { LineageRowProjection } from '../listing/lineage-row-projection'
+import { isProjectChildRow } from '../listing/project-child-row'
+import { getProjectChildRailLeft } from './indentation'
 import { getRenderRowKey, type RenderRow } from '../listing/render-row'
 import type { ImportedWorktreeCardActionState } from '../listing/imported-worktrees-card-actions'
 import type { NewExternalWorktreesInboxActionState } from '../listing/new-external-worktrees-inbox-actions'
@@ -144,6 +147,11 @@ export function renderWorktreeVirtualRow(
           index: vItem.index,
           firstHeaderIndex: ctx.firstHeaderIndex
         }),
+        hasProjectHeaderDivider: shouldDrawProjectHeaderDivider({
+          rows: ctx.renderRows,
+          index: vItem.index,
+          firstHeaderIndex: ctx.firstHeaderIndex
+        }),
         collapsibleHeaderKeys: getCollapsibleSectionHeaderKeys(ctx.renderRows),
         measureVirtualRowElement: ctx.measureVirtualRowElement
       },
@@ -241,6 +249,15 @@ export function renderWorktreeVirtualRow(
         data-worktree-lineage-row={frame.guides ? '' : undefined}
         style={{ paddingTop: frame.before, paddingBottom: frame.closing + frame.after }}
       >
+        {!folder && isProjectChildRow(row, ctx.groupBy) ? (
+          // One segment per row, so the rows stack into a single rail down from the project's mark.
+          <span
+            aria-hidden="true"
+            data-project-child-rail=""
+            className="pointer-events-none absolute inset-y-0 w-px bg-worktree-sidebar-border"
+            style={{ left: getProjectChildRailLeft(row.groupDepth) }}
+          />
+        ) : null}
         {frame.guides && (
           <LineageGuides
             guides={frame.guides}

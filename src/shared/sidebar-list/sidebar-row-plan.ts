@@ -26,6 +26,7 @@ import {
 } from './sections/project-section-grouping'
 import { createProjectGroupHostLookup } from './hosts/project-group-host-ids'
 import { buildWorktreeOccurrencePlan } from './lineage/worktree-occurrence-plan'
+import { withHeaderRowPaths } from './sections/project-main-worktree'
 import { getWorktreeHostIdentity } from '../worktree/host-qualified-identity'
 import type { OrderedGroupEntry } from './sections/worktree-group-entry'
 
@@ -35,7 +36,11 @@ import {
 } from './sections/project-group-sections'
 import { getSidebarLineageChildren } from './lineage/pinned-section-worktrees'
 import { emitPinnedGroup } from './sections/pinned-group-rows'
-import { appendWorktreeRows, buildPendingCreationRow } from './sections/row-builders'
+import {
+  appendWorktreeRows,
+  buildPendingCreationRow,
+  groupPendingCreationsByRepo
+} from './sections/row-builders'
 import { getRenderableFolderWorkspaces } from './folders/folder-workspace-lanes'
 import {
   getSidebarFolderOccurrences,
@@ -89,9 +94,10 @@ export type SidebarRowPlanInputs = {
   filterRepoIds: readonly string[]
   /** A hidden project's rows reach the plan only under a folder workspace; they never make its section. */
   hiddenProjects?: HiddenProjects
+  /** Project grouping only: a project header stands for its main checkout instead of listing it. */
+  fuseMainWorktreeIntoProjectHeader?: boolean
 }
 
-const EMPTY_PENDING_BY_REPO = new Map<string, PendingCreationRef[]>()
 const EMPTY_LINEAGE_CHILDREN = new Map<string, Worktree[]>()
 
 /** Plans the sidebar's sections once; `render` emits rows for a collapse state. */
@@ -132,18 +138,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
   const repoOf = repoOfWorktree ?? ((worktree: Worktree) => repoMap.get(worktree.repoId))
   // Resolve folder membership before groupBy; every mode renders the same set (#15362).
   const renderableFolderWorkspaces = getRenderableFolderWorkspaces(folderWorkspaces, projectGroups)
-  let pendingByRepo = EMPTY_PENDING_BY_REPO
-  if (pendingCreations.length > 0) {
-    pendingByRepo = new Map<string, PendingCreationRef[]>()
-    for (const creation of pendingCreations) {
-      const list = pendingByRepo.get(creation.repoId)
-      if (list) {
-        list.push(creation)
-      } else {
-        pendingByRepo.set(creation.repoId, [creation])
-      }
-    }
-  }
+  const pendingByRepo = groupPendingCreationsByRepo(pendingCreations)
 
   const projectGroupPaths = getProjectGroupOccurrencePaths(projectGroups)
   // Folder rows are occurrences too, so a folder parent nests its children like any other row.
@@ -187,7 +182,10 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         repoOrder,
         projectOrderBy,
         renderableFolderWorkspaces,
-        projectGroupPaths
+        projectGroupPaths,
+        fuseMainWorktree: inputs.fuseMainWorktreeIntoProjectHeader
+          ? { repoOf, defaultHostId }
+          : undefined
       })
   })
   const pinnedSectionWorktrees =
@@ -318,5 +316,5 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
   }
   // Only host sections read it, to place an empty group; built once per plan, on first use.
   const getProjectGroupHostIds = createProjectGroupHostLookup(repos, projectGroups, defaultHostId)
-  return { occurrencePlan, render, getProjectGroupHostIds }
+  return { occurrencePlan: withHeaderRowPaths(occurrencePlan), render, getProjectGroupHostIds }
 }

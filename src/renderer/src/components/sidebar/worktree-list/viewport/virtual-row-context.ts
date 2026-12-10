@@ -105,7 +105,10 @@ export function buildWorktreeVirtualRowContext(args: BuildArgs): WorktreeVirtual
       onWorkspaceStatusDragLeave: statusDrag.handleWorkspaceStatusDragLeave,
       onWorkspacePinDragOver: statusDrag.handleWorkspacePinDragOver,
       onWorkspacePinDragLeave: statusDrag.handleWorkspacePinDragLeave,
-      onWorkspaceStatusDrop: statusDrag.handleWorkspaceStatusDrop
+      onWorkspaceStatusDrop: statusDrag.handleWorkspaceStatusDrop,
+      activeWorktreeId: props.activeWorktreeId,
+      activeWorkspaceExecutionHostId: props.activeWorkspaceExecutionHostId,
+      onWorktreeCardClick: props.onWorktreeCardClick
     },
     item: {
       settings: args.settings,

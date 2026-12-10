@@ -137,12 +137,30 @@ function useSlotAgentSignals(agents: DashboardAgentRow[]): SlotAgentSignals {
  * Computes the card's rolled-up status once, for the status lane, the title and the title's
  * right-hand slot: rows mount by the hundreds, so the three must not each subscribe.
  */
+/** What the roll-up reads off a card; a project header builds it for its main checkout. */
+export type TitleStatusCard = Pick<
+  WorktreeCardController,
+  | 'worktree'
+  | 'repo'
+  | 'showStatus'
+  | 'showInlineAgentList'
+  | 'lineageCollapsed'
+  | 'lineageDescendantIdentities'
+  | 'lineageChildWorktreeIds'
+  | 'showLineageChildChip'
+  | 'newCardStyleV2'
+  | 'inlineAgentRows'
+  | 'isRuntimeDisconnected'
+  | 'isSshDisconnected'
+  | 'agentActivityDisplayMode'
+>
+
 export function WorktreeCardTitleStatusProvider({
   card,
   sleeping,
   children
 }: {
-  card: WorktreeCardController
+  card: TitleStatusCard
   sleeping: boolean
   children: React.ReactNode
 }): React.JSX.Element {

@@ -59,6 +59,22 @@ function itemMatchesWorktree(
   )
 }
 
+/** A project header that draws this workspace (its main checkout) in place of a row. */
+function headerDrawsWorktree(
+  row: RenderRow,
+  worktreeId: string,
+  executionHostId?: ExecutionHostId
+): boolean {
+  const main = row.type === 'header' ? row.mainWorktree : undefined
+  return (
+    main !== undefined &&
+    main.id === worktreeId &&
+    (executionHostId === undefined ||
+      getWorktreeExecutionHostId(main, row.type === 'header' ? row.repo : undefined) ===
+        executionHostId)
+  )
+}
+
 export function renderRowContainsWorktree(
   row: RenderRow,
   worktreeId: string | null,
@@ -66,6 +82,9 @@ export function renderRowContainsWorktree(
 ): boolean {
   if (worktreeId === null) {
     return false
+  }
+  if (row.type === 'header') {
+    return headerDrawsWorktree(row, worktreeId, executionHostId)
   }
   if (row.type === 'folder-workspace') {
     return (
@@ -129,6 +148,16 @@ export function findPreferredRenderRowIndexForWorktreeIdentity(
       return index
     }
     if (row.type === 'folder-workspace') {
+      continue
+    }
+    if (
+      row.type === 'header' &&
+      row.mainWorktree &&
+      getWorktreeHostIdentity(row.mainWorktree) === identity
+    ) {
+      if (fallbackIndex === -1) {
+        fallbackIndex = index
+      }
       continue
     }
     const itemRows = row.type === 'item' ? [row] : []

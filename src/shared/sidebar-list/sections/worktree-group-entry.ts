@@ -7,4 +7,6 @@ export type OrderedGroupEntry = [string, WorktreeGroupEntry]
 export type WorktreeGroupEntry = ProjectSectionEntry<Worktree> & {
   /** Folder rows need their owning group even outside repo grouping. */
   folderWorkspaces?: RenderableFolderWorkspace[]
+  /** The main checkout the project header stands for; it is no longer one of `items`. */
+  mainWorktree?: Worktree
 }

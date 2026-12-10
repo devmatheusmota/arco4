@@ -2,10 +2,12 @@ import type { Repo } from '../../repository/repo-types'
 import type { ProjectOrderBy } from '../../ui-chrome/ui-chrome-types'
 import type { WorkspaceSortBy } from '../../workspace-view/workspace-row-sort'
 import type { WorkspaceStatusDefinition, Worktree } from '../../worktree/types'
+import type { ExecutionHostId } from '../../execution-host/execution-host'
 import type {
   ImportedWorktreesCardCandidate,
   NewExternalWorktreesInboxCandidate,
   PendingCreationRef,
+  RepoOfWorktree,
   SidebarPRGroupReader,
   WorktreeGroupBy
 } from '../row-types'
@@ -18,6 +20,7 @@ import type { WorktreeOccurrenceSection } from '../lineage/worktree-occurrence-p
 import { ALL_GROUP_KEY, PINNED_GROUP_KEY } from './group-keys'
 import type { getProjectGroupOccurrencePaths } from './project-group-sections'
 import type { ProjectGroupingIndex } from './project-section-grouping'
+import { getFusableProjectMainWorktree } from './project-main-worktree'
 import { orderMainWorktreeFirst } from './section-order'
 import type { OrderedGroupEntry, WorktreeGroupEntry } from './worktree-group-entry'
 import { buildOrderedGroups } from './worktree-grouping'
@@ -46,6 +49,8 @@ export function buildSidebarOccurrenceSections(args: {
   projectOrderBy: ProjectOrderBy
   renderableFolderWorkspaces: readonly RenderableFolderWorkspace[]
   projectGroupPaths: ReturnType<typeof getProjectGroupOccurrencePaths>
+  /** Set when project headers stand for their main checkout instead of listing it. */
+  fuseMainWorktree?: { repoOf: RepoOfWorktree; defaultHostId: ExecutionHostId }
 }): SidebarOccurrenceSection[] {
   const {
     groupBy,
@@ -66,7 +71,8 @@ export function buildSidebarOccurrenceSections(args: {
     repoOrder,
     projectOrderBy,
     renderableFolderWorkspaces,
-    projectGroupPaths
+    projectGroupPaths,
+    fuseMainWorktree
   } = args
   const folderBound =
     groupBy === 'repo'
@@ -99,7 +105,25 @@ export function buildSidebarOccurrenceSections(args: {
   const boundSet = folderBound && folderBound.bound.size > 0 ? folderBound.bound : null
   const sections: SidebarOccurrenceSection[] = []
   for (let i = 0; i < groups.length; i += 1) {
-    const [key, group] = groups[i]
+    const [key, sourceGroup] = groups[i]
+    const fusableMain =
+      fuseMainWorktree && groupBy === 'repo' && key !== PINNED_GROUP_KEY
+        ? getFusableProjectMainWorktree(
+            sourceGroup,
+            fuseMainWorktree.repoOf,
+            fuseMainWorktree.defaultHostId
+          )
+        : undefined
+    // A main drawn under a folder lane keeps that row.
+    const mainWorktree = fusableMain && !boundSet?.has(fusableMain) ? fusableMain : undefined
+    // Ordering already ran on the full group; only the listed rows drop the main.
+    const group = mainWorktree
+      ? {
+          ...sourceGroup,
+          items: sourceGroup.items.filter((row) => row !== mainWorktree),
+          mainWorktree
+        }
+      : sourceGroup
     const revealPath =
       groupBy === 'repo' && key !== PINNED_GROUP_KEY && group.repo?.projectGroupId
         ? projectGroupPaths.get(group.repo.projectGroupId)

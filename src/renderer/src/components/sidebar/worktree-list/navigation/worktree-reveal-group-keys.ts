@@ -11,7 +11,10 @@ import { getHostSectionCollapseKey } from '../../../../../../shared/sidebar-list
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import { getWorktreeLineageGroupKey } from '../../../../../../shared/sidebar-list/sections/group-keys'
 import type { ProjectGroupingModel } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
-import type { WorktreeOccurrencePlan } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
+import type {
+  OccurrenceSectionPath,
+  WorktreeOccurrencePlan
+} from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
 import type {
   PinnedWorktreeDisplayPolicy,
   WorktreeGroupBy
@@ -70,19 +73,25 @@ export function getWorktreeRevealCollapsedGroupKeys(args: {
       folderWorkspaces: [],
       defaultHostId: args.defaultHostId,
       pinnedDisplayPolicy: args.pinnedDisplayPolicy,
-      filterRepoIds: args.filterRepoIds ?? []
+      filterRepoIds: args.filterRepoIds ?? [],
+      fuseMainWorktreeIntoProjectHeader: true
     }).occurrencePlan
-  const occurrence = plan.preferredByIdentity.get(getWorktreeHostIdentity(args.worktree))
-  if (!occurrence) {
+  const identity = getWorktreeHostIdentity(args.worktree)
+  const occurrence = plan.preferredByIdentity.get(identity)
+  // A main drawn as its project header shows even while the project is folded.
+  const headerRow = !occurrence && plan.headerRowPathByIdentity?.has(identity)
+  if (!occurrence && !headerRow) {
     return []
   }
   const keys = [`host:${hostId}`]
-  let ancestor = occurrence.parent
+  let ancestor = occurrence?.parent
   while (ancestor) {
     keys.push(getWorktreeLineageGroupKey(ancestor.row))
     ancestor = ancestor.parent
   }
-  let path: typeof occurrence.sectionPath | undefined = occurrence.sectionPath
+  let path: OccurrenceSectionPath | undefined = occurrence
+    ? occurrence.sectionPath
+    : plan.headerRowPathByIdentity?.get(identity)
   while (path) {
     keys.push(args.hostScopedGroups ? getHostSectionCollapseKey(path.key, hostId) : path.key)
     path = path.parent

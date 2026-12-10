@@ -51,6 +51,23 @@ export function getPreferredWorktreeRows(
 
 export type RenderedWorkspaceRow = Pick<WorktreeRow, 'worktree' | 'repo' | 'rowKey'>
 
+function getProjectHeaderMainRow(
+  header: Extract<HostSectionRow, { type: 'header' }>,
+  worktree: Worktree
+): WorktreeRow {
+  return {
+    type: 'item',
+    rowKey: header.key,
+    sectionKey: header.key,
+    worktree,
+    repo: header.repo,
+    depth: 0,
+    groupDepth: header.projectGroupDepth ?? 0,
+    isLastLineageChild: false,
+    lineageChildCount: 0
+  }
+}
+
 function forEachRenderedWorkspaceRow(
   rows: readonly HostSectionRow[],
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy,
@@ -78,6 +95,15 @@ function forEachRenderedWorkspaceRow(
 
   const emitted = new Set<string>()
   for (const row of rows) {
+    // A project header drawing its main checkout is that workspace's place in the order.
+    if (row.type === 'header' && row.mainWorktree) {
+      const identity = getWorktreeHostIdentity(row.mainWorktree)
+      if (!emitted.has(identity)) {
+        emitted.add(identity)
+        visitItem(getProjectHeaderMainRow(row, row.mainWorktree))
+      }
+      continue
+    }
     if (row.type === 'item') {
       const identity = getWorktreeHostIdentity(row.worktree)
       if (

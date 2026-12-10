@@ -1,4 +1,4 @@
-import { GROUP_HEADER_ROW_HEIGHT, HOST_STICKY_PINNED_HEIGHT } from '../viewport/virtual-rows'
+import { HOST_STICKY_PINNED_HEIGHT, PROJECT_HEADER_ROW_HEIGHT } from '../viewport/virtual-rows'
 import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
 import {
   requestVirtualizedScrollAnchorRecord,
@@ -6,8 +6,9 @@ import {
 } from '@/lib/list-interaction/virtualized-scrolling/requestVirtualizedScrollAnchorRecord'
 
 const WORKTREE_REVEAL_TOP_CLEARANCE = 6
+// The tallest sticky group header: a project header.
 export const WORKTREE_SIDEBAR_REVEAL_TOP_INSET =
-  GROUP_HEADER_ROW_HEIGHT + WORKTREE_REVEAL_TOP_CLEARANCE
+  PROJECT_HEADER_ROW_HEIGHT + WORKTREE_REVEAL_TOP_CLEARANCE
 
 // Why: with host sections the group pins beneath the pinned host card, so the inset must clear both tiers.
 export function getWorktreeSidebarRevealTopInset(hasHostHeaders: boolean): number {

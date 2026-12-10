@@ -9,10 +9,9 @@ import {
 } from '../../../../../../shared/worktree/host-qualified-identity'
 import { getFolderWorkspaceHostIdentity } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
+import { getRootWorkspaceRowGeometry } from './project-child-row'
 import {
   getFolderWorkspaceRowGeometry,
-  getWorktreeCardContentIndentDirect,
-  getWorktreeCardSurfaceInsetDirect,
   FLUSH_CARD_CONTENT_PULLBACK,
   NEW_CARD_STYLE_STATUS_LANE_EXTRA_PULLBACK,
   FLUSH_CARD_MIN_CONTENT_INSET,
@@ -68,7 +67,7 @@ export function buildLineageRowProjection(
   // `v2`: Minimal (v2) cards, which have no leading status lane and wider inner padding.
   { compactLine = false, v2 = false }: { compactLine?: boolean; v2?: boolean } = {}
 ) {
-  const rowGap = compactLine ? 0 : 6
+  const rowGap = compactLine ? 0 : 2
   const frames: LineageRowFrame[] = []
   const stack: number[] = []
   const isGrouped = groupBy !== 'none'
@@ -127,12 +126,9 @@ export function buildLineageRowProjection(
         left = geometry.surfaceInset
         contentIndent = Math.max(0, geometry.cardContentIndent)
       } else {
-        const surfaceInset = getWorktreeCardSurfaceInsetDirect(isGrouped, row.groupDepth)
-        left = surfaceInset
-        contentIndent = Math.max(
-          0,
-          getWorktreeCardContentIndentDirect(isGrouped, row.groupDepth, row.depth) - surfaceInset
-        )
+        const rootGeometry = getRootWorkspaceRowGeometry(row, groupBy)
+        left = rootGeometry.left
+        contentIndent = rootGeometry.contentIndent
       }
     }
     frames.push({

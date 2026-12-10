@@ -73,7 +73,9 @@ function glyphTileStyle(color: string): React.CSSProperties {
 const MARK_SIZES = {
   // Why: emoji glyphs scale with font size (0.9em), so the text size pins them to the icon box.
   sm: { box: 'size-4 rounded-[4px] text-xs', icon: 'size-3.5' },
-  md: { box: 'size-4 rounded-[4px] text-xs', icon: 'size-3.5' }
+  md: { box: 'size-4 rounded-[4px] text-xs', icon: 'size-3.5' },
+  // Project section headers.
+  lg: { box: 'size-5 rounded-[5px] text-sm', icon: 'size-4' }
 } as const
 
 export function RepoMarkView({

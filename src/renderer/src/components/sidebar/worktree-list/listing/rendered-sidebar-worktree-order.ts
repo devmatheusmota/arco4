@@ -134,7 +134,8 @@ export function computeRenderedSidebarRows(
     defaultHostId,
     pinnedDisplayPolicy,
     filterRepoIds: state.filterRepoIds,
-    hiddenProjects
+    hiddenProjects,
+    fuseMainWorktreeIntoProjectHeader: true
   })
 
   // Build the host registry only when sections may affect order; zero/one-host cases still safely no-op.
