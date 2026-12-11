@@ -37,10 +37,12 @@ const WEEKDAY = { weekday: 'long' } as const
 const DAY_MONTH = { day: '2-digit', month: '2-digit' } as const
 
 export const TONE_DOT: Record<ArcoTodayBucket, string> = {
+  now: 'bg-jira-priority-high',
   working: 'bg-agent-working',
   ready: 'bg-foreground/80',
   chase: 'bg-callout-note',
-  waiting: 'bg-muted-foreground/50',
+  later: 'bg-muted-foreground/50',
+  parked: 'bg-muted-foreground/50',
   paused: 'bg-muted-foreground/50'
 }
 
@@ -59,6 +61,20 @@ function useDueLabel(): (due: DateKey, today: DateKey) => string {
       ? uiDateTimeFormat(WEEKDAY).format(date)
       : uiDateTimeFormat(DAY_MONTH).format(date)
   }
+}
+
+/** What a parked row waits on, when that is not a person: another item, or an outside event. */
+function useHeldLabel(row: ArcoBoardTaskRow): string | null {
+  const t = useTranslate()
+  if (row.bucket !== 'parked' || !row.wait || row.wait.on === 'answer') {
+    return null
+  }
+  if (row.wait.on === 'event') {
+    return row.wait.what
+  }
+  return t('arcoBoard.afterItem', 'after {{item}}', {
+    item: row.waitItemTitle ? arcoDisplayTitle(row.waitItemTitle) : row.wait.ref
+  })
 }
 
 /** Tags that only repeat the kind (`#review` on a review) say nothing the kind column does not. */
@@ -90,18 +106,23 @@ function TaskRowContent({
   const t = useTranslate()
   const dueLabel = useDueLabel()
   const { todo, kind, status, bucket } = row
-  const mine = bucket === 'working' || bucket === 'ready'
-  const waiting = bucket === 'chase' || bucket === 'waiting'
-  const quiet = bucket === 'waiting' || bucket === 'paused' || todo.completed
+  const mine = bucket === 'now' || bucket === 'working' || bucket === 'ready'
+  const waiting = bucket === 'chase' || bucket === 'parked'
+  const quiet = bucket === 'later' || bucket === 'parked' || bucket === 'paused' || todo.completed
   const days = daysBetween(dayOf(row.stageSince), today)
   const age =
-    bucket === 'waiting' && row.followUpDue
-      ? t('arcoBoard.chaseOn', 'chase {{when}}', { when: dueLabel(row.followUpDue, today) })
-      : bucket === 'paused' && row.followUpDue
-        ? t('arcoBoard.backOn', 'back {{when}}', { when: dueLabel(row.followUpDue, today) })
-        : days <= 0
-          ? t('arcoBoard.when.today', 'today')
-          : t('arcoBoard.daysAgo', '{{count}}d ago', { count: days })
+    bucket === 'now' && row.followUpDue
+      ? row.followUpDue < today
+        ? t('arcoBoard.overdue', 'overdue')
+        : t('arcoBoard.dueToday', 'due today')
+      : bucket === 'parked' && todo.person && row.followUpDue
+        ? t('arcoBoard.chaseOn', 'chase {{when}}', { when: dueLabel(row.followUpDue, today) })
+        : bucket === 'paused' && row.followUpDue
+          ? t('arcoBoard.backOn', 'back {{when}}', { when: dueLabel(row.followUpDue, today) })
+          : days <= 0
+            ? t('arcoBoard.when.today', 'today')
+            : t('arcoBoard.daysAgo', '{{count}}d ago', { count: days })
+  const held = useHeldLabel(row)
   const where =
     row.projectName ??
     (bucket === 'working' && todo.session
@@ -142,8 +163,13 @@ function TaskRowContent({
             quiet ? 'text-muted-foreground' : 'text-foreground'
           )}
         >
-          {arcoDisplayTitle(todo.title)}
+          {todo.step || arcoDisplayTitle(todo.title)}
         </button>
+        {todo.step ? (
+          <span className="hidden min-w-0 truncate text-xs text-muted-foreground @2xl:inline">
+            {arcoDisplayTitle(todo.title)}
+          </span>
+        ) : null}
         {sessionOpen && bucket !== 'working' ? (
           <TerminalSquare
             className="size-3.5 shrink-0 text-agent-working"
@@ -157,7 +183,14 @@ function TaskRowContent({
           <span className="truncate">{arcoStageLabel(status)}</span>
         </span>
       ) : null}
-      {todo.person ? (
+      {held ? (
+        <span
+          title={held}
+          className="hidden max-w-44 shrink-0 truncate text-xs text-muted-foreground @xl:inline"
+        >
+          {held}
+        </span>
+      ) : todo.person ? (
         <span
           className={cn(
             'hidden max-w-36 shrink-0 truncate text-xs @xl:inline',

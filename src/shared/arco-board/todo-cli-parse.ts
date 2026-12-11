@@ -1,6 +1,5 @@
 // argv parsing of `orca todo ...` (Arco 3 electron/cli.cjs); messages are pt-BR without accents.
 import { parseDateKey } from './business-days'
-import { ALL_STATUSES_HYPHEN, KIND_STATUSES_HYPHEN, TODO_KINDS } from './task-kinds'
 import { todoUsageError, todoUsageTopic } from './todo-cli-usage'
 
 /** Words that read as a subcommand: `orca todo show abc` must not become a task named "show abc". */
@@ -38,6 +37,7 @@ export const TODO_SUBCOMMANDS = new Set([
   'projects',
   'ask',
   'notify',
+  'plan',
   'help'
 ])
 
@@ -63,16 +63,21 @@ export type TodoAddArgs = {
   session: string | null
   person: string | null
   followUpAt: string | null
+  step: string | null
+  dueAt: string | null
+  waitAnswer: boolean
+  waitItem: string | null
+  waitEvent: string | null
   force: boolean
 }
 
-/** `--follow-up`'s value, checked here so a typo answers with the usage, not with a route error. */
-function followUpValue(topic: 'add' | 'edit', value: string | undefined): string {
+/** A date flag's value, checked here so a typo answers with the usage, not with a route error. */
+function dateValue(topic: 'add' | 'edit', flag: string, value: string | undefined): string {
   const date = parseDateKey(value)
   if (!date) {
     throw todoUsageError(
       topic,
-      `orca todo ${topic}: --follow-up espera uma data AAAA-MM-DD, veio "${value ?? ''}"`
+      `orca todo ${topic}: ${flag} espera uma data AAAA-MM-DD, veio "${value ?? ''}"`
     )
   }
   return date
@@ -92,12 +97,27 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     session: null,
     person: null,
     followUpAt: null,
+    step: null,
+    dueAt: null,
+    waitAnswer: false,
+    waitItem: null,
+    waitEvent: null,
     force: false
   }
   const words: string[] = []
   const valueFlags: Record<
     string,
-    'project' | 'kind' | 'status' | 'priority' | 'notes' | 'adoRefInput' | 'session' | 'person'
+    | 'project'
+    | 'kind'
+    | 'status'
+    | 'priority'
+    | 'notes'
+    | 'adoRefInput'
+    | 'session'
+    | 'person'
+    | 'step'
+    | 'waitItem'
+    | 'waitEvent'
   > = {
     '--project': 'project',
     '--kind': 'kind',
@@ -106,14 +126,21 @@ export function parseTodo(args: readonly string[]): TodoAddArgs {
     '--notes': 'notes',
     '--ado': 'adoRefInput',
     '--session': 'session',
-    '--person': 'person'
+    '--person': 'person',
+    '--step': 'step',
+    '--wait-item': 'waitItem',
+    '--wait-event': 'waitEvent'
   }
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]
     if (arg === '--tag') {
       parsed.tags.push(args[++index])
     } else if (arg === '--follow-up') {
-      parsed.followUpAt = followUpValue('add', args[++index])
+      parsed.followUpAt = dateValue('add', arg, args[++index])
+    } else if (arg === '--due') {
+      parsed.dueAt = dateValue('add', arg, args[++index])
+    } else if (arg === '--wait-answer') {
+      parsed.waitAnswer = true
     } else if (Object.hasOwn(valueFlags, arg)) {
       parsed[valueFlags[arg]] = args[++index]
     } else if (arg === '--force') {
@@ -168,7 +195,10 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
     '--project': 'project',
     '--ado': 'adoRefInput',
     '--session': 'session',
-    '--person': 'person'
+    '--person': 'person',
+    '--step': 'step',
+    '--wait-item': 'waitItem',
+    '--wait-event': 'waitEvent'
   }
   const listFlags: Record<string, string> = {
     '--tag': 'tags',
@@ -180,12 +210,18 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
     '--clear-session': 'clearSession',
     '--clear-person': 'clearPerson',
     '--clear-follow-up': 'clearFollowUp',
+    '--clear-step': 'clearStep',
+    '--clear-due': 'clearDue',
+    '--wait-answer': 'waitAnswer',
+    '--clear-wait': 'clearWait',
     '--force': 'force'
   }
   for (let index = 0; index < rest.length; index += 1) {
     const flag = rest[index]
     if (flag === '--follow-up') {
-      payload.followUpAt = followUpValue('edit', rest[++index])
+      payload.followUpAt = dateValue('edit', flag, rest[++index])
+    } else if (flag === '--due') {
+      payload.dueAt = dateValue('edit', flag, rest[++index])
     } else if (Object.hasOwn(valueFlags, flag)) {
       payload[valueFlags[flag]] = rest[++index]
     } else if (Object.hasOwn(listFlags, flag)) {
@@ -208,60 +244,13 @@ export function parseTodoEdit(args: readonly string[]): Record<string, unknown> 
   if (payload.person && payload.clearPerson) {
     throw todoUsageError('edit', 'orca todo edit: --person e --clear-person juntos se anulam')
   }
+  if (payload.step && payload.clearStep) {
+    throw todoUsageError('edit', 'orca todo edit: --step e --clear-step juntos se anulam')
+  }
+  if (payload.dueAt && payload.clearDue) {
+    throw todoUsageError('edit', 'orca todo edit: --due e --clear-due juntos se anulam')
+  }
   return payload
-}
-
-export type TodoListArgs = {
-  json: boolean
-  kind: string | null
-  status: string | null
-  project: string | null
-}
-
-/** Unknown options, stray words and impossible statuses are refused, not ignored. */
-export function parseTodoList(args: readonly string[]): TodoListArgs {
-  const request: TodoListArgs = { json: false, kind: null, status: null, project: null }
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index]
-    if (arg === '--json') {
-      request.json = true
-    } else if (arg === '--kind' || arg === '--status' || arg === '--project') {
-      const value = (args[++index] ?? '').trim()
-      if (!value || value.startsWith('--')) {
-        throw todoUsageError('list', `orca todo list: ${arg} sem valor`)
-      }
-      if (arg === '--kind') {
-        request.kind = value
-      } else if (arg === '--status') {
-        request.status = value
-      } else {
-        request.project = value
-      }
-    } else if (arg.startsWith('-')) {
-      throw todoUsageError('list', `orca todo list: opcao desconhecida: ${arg}`)
-    } else {
-      throw todoUsageError('list', `orca todo list: argumento a mais: ${arg}`)
-    }
-  }
-  const kind = TODO_KINDS.find((entry) => entry === request.kind)
-  if (request.kind && !kind) {
-    throw todoUsageError(
-      'list',
-      `orca todo list: tipo desconhecido: ${request.kind} (use: ${TODO_KINDS.join(' | ')})`
-    )
-  }
-  if (request.status) {
-    const status = request.status.replace(/_/g, '-')
-    const known = kind ? [...KIND_STATUSES_HYPHEN[kind], 'paused', 'done'] : ALL_STATUSES_HYPHEN
-    if (!known.includes(status)) {
-      throw todoUsageError(
-        'list',
-        `orca todo list: status desconhecido: ${request.status} (use: ${known.join(' | ')})`
-      )
-    }
-    request.status = status
-  }
-  return request
 }
 
 /** One-task commands: leftovers are refused; only `--` marks an option (a short id may start with -). */

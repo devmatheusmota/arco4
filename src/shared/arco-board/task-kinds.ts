@@ -1,4 +1,5 @@
-import type { TodoItem, TodoKind, TodoStatus } from './task-types'
+import { isJsonRecord } from './json-record'
+import type { TodoItem, TodoKind, TodoStatus, TodoWait } from './task-types'
 
 type KindDefinition = {
   stages: TodoStatus[]
@@ -108,11 +109,47 @@ export function todoHolder(status: TodoStatus): TodoHolder {
 
 /** What a task's date means: in a wait, when to chase; paused, when it returns; nothing on his move. */
 export type TodoDateRole = 'chase' | 'return'
-export function todoDateRole(status: TodoStatus): TodoDateRole | null {
+export function todoDateRole(status: TodoStatus, wait?: TodoWait | null): TodoDateRole | null {
   if (status === 'paused') {
     return 'return'
   }
+  if (wait) {
+    return wait.on === 'answer' ? 'chase' : null
+  }
   return todoHolder(status) === 'me' ? null : 'chase'
+}
+
+/** The stored wait, read defensively: board.json keeps tasks raw. */
+export function todoWaitOf(todo: Pick<TodoItem, 'wait'>): TodoWait | null {
+  const raw: unknown = todo.wait
+  if (!isJsonRecord(raw)) {
+    return null
+  }
+  const since = typeof raw.since === 'number' ? raw.since : 0
+  if (raw.on === 'answer') {
+    return { on: 'answer', since }
+  }
+  if (raw.on === 'item' && typeof raw.ref === 'string' && raw.ref.trim()) {
+    return { on: 'item', ref: raw.ref.trim(), since }
+  }
+  if (raw.on === 'event' && typeof raw.what === 'string' && raw.what.trim()) {
+    return { on: 'event', what: raw.what.trim(), since }
+  }
+  return null
+}
+
+/** Same wait whatever its start: rewriting it keeps the clock (the sync rewrites every run). */
+export function sameWait(a: TodoWait | null, b: TodoWait | null): boolean {
+  if (!a || !b || a.on !== b.on) {
+    return false
+  }
+  if (a.on === 'item' && b.on === 'item') {
+    return a.ref === b.ref
+  }
+  if (a.on === 'event' && b.on === 'event') {
+    return a.what === b.what
+  }
+  return true
 }
 
 /** Every status any kind can hold, shared ones last: the `status` enum of the tools. */

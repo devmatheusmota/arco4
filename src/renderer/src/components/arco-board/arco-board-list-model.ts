@@ -1,17 +1,18 @@
 // Board snapshot -> the rows the page shows: filtered, grouped and flattened for one virtual list.
-import {
-  followUpDueDate,
-  parseDateKey,
-  type DateKey
-} from '../../../../shared/arco-board/business-days'
+import { parseDateKey, type DateKey } from '../../../../shared/arco-board/business-days'
 import { todoArea } from '../../../../shared/arco-board/board-area'
-import { normalizeTodoKind, todoStatusOf } from '../../../../shared/arco-board/task-kinds'
+import {
+  normalizeTodoKind,
+  todoStatusOf,
+  todoWaitOf
+} from '../../../../shared/arco-board/task-kinds'
 import type {
   BoardArea,
   BoardProject,
   TodoItem,
   TodoKind,
-  TodoStatus
+  TodoStatus,
+  TodoWait
 } from '../../../../shared/arco-board/task-types'
 import {
   besideMother,
@@ -19,9 +20,17 @@ import {
   groupByStage,
   groupByToday,
   recentFirst,
+  stepOrder,
   type Entry
 } from './arco-board-list-groups'
-import { arcoTodayBucket, type ArcoBoardContext, type ArcoTodayBucket } from './arco-board-today'
+import {
+  activeWait,
+  arcoChaseDue,
+  arcoTodayBucket,
+  UNPLANNED_STEPS,
+  type ArcoBoardContext,
+  type ArcoTodayBucket
+} from './arco-board-today'
 
 export {
   ARCO_TODAY_BUCKETS,
@@ -78,11 +87,15 @@ export type ArcoBoardTaskRow = {
   bucket: ArcoTodayBucket | null
   /** When the task entered its current stage. */
   stageSince: number
-  /** Waiting on someone: the day it is due a chase. */
+  /** Waiting on someone: the day it is due a chase; paused: the day it returns; due: its date. */
   followUpDue: DateKey | null
   projectName: string | null
   /** The task its child front was opened from, when it is still on the board. */
   motherTitle: string | null
+  /** What still holds it; a closed board task holds nothing. */
+  wait: TodoWait | null
+  /** The board task it waits on, by title, when it is still on the board. */
+  waitItemTitle: string | null
   /** First and last row of its section, which the list frames as one box. */
   first: boolean
   last: boolean
@@ -96,7 +109,8 @@ export type ArcoBoardSectionLabels = {
   done: string
   stage: (kind: TodoKind, status: TodoStatus, withKind: boolean) => string
   bucket: (bucket: ArcoTodayBucket) => string
-  bucketHint: (bucket: ArcoTodayBucket) => string
+  /** `planned`: the morning set today's steps, so the hint names the plan, not the first few. */
+  bucketHint: (bucket: ArcoTodayBucket, planned: boolean) => string
 }
 
 export type ArcoBoardRows = {
@@ -106,6 +120,8 @@ export type ArcoBoardRows = {
   matched: number
   /** Open tasks that pass the filters, per Today section. */
   summary: Record<ArcoTodayBucket, number>
+  /** Today's steps come from the morning's plan. */
+  planned: boolean
 }
 
 export const DONE_SECTION_KEY = 'done'
@@ -117,7 +133,7 @@ function fold(text: string): string {
     .toLowerCase()
 }
 
-/** Every term must appear in the title, a tag, the id, the person or an ADO number (`#123`, `!45`). */
+/** Every term must appear in the title, the step, a tag, the id, the person or an ADO number. */
 export function arcoBoardQueryMatcher(query: string): ((todo: TodoItem) => boolean) | null {
   const terms = fold(query).split(/\s+/).filter(Boolean)
   if (terms.length === 0) {
@@ -128,6 +144,7 @@ export function arcoBoardQueryMatcher(query: string): ((todo: TodoItem) => boole
     const haystack = fold(
       [
         todo.title,
+        todo.step ?? '',
         todo.id,
         todo.person ?? '',
         ...todo.tags.map((tag) => `#${tag}`),
@@ -140,7 +157,47 @@ export function arcoBoardQueryMatcher(query: string): ((todo: TodoItem) => boole
 }
 
 function emptySummary(): Record<ArcoTodayBucket, number> {
-  return { working: 0, ready: 0, chase: 0, waiting: 0, paused: 0 }
+  return { now: 0, working: 0, ready: 0, chase: 0, later: 0, parked: 0, paused: 0 }
+}
+
+function waitItemTitle(todo: TodoItem, titleOf: ReadonlyMap<string, string>): string | null {
+  const wait = todoWaitOf(todo)
+  return wait?.on === 'item' ? (titleOf.get(wait.ref) ?? null) : null
+}
+
+function dueOf(entry: Entry): DateKey | null {
+  const { todo, bucket } = entry
+  const wait = todoWaitOf(todo)
+  const chased = !wait || wait.on === 'answer'
+  if (bucket === 'chase' || (bucket === 'parked' && todo.person && chased)) {
+    return arcoChaseDue(todo, entry.since)
+  }
+  if (bucket === 'parked') {
+    return null
+  }
+  if (bucket === 'paused') {
+    return parseDateKey(todo.followUpAt)
+  }
+  return parseDateKey(todo.dueAt)
+}
+
+/**
+ * His steps against the day: with a plan, the planned ones stay and the rest go to later; without,
+ * the first few in Today's order stay. Read over the whole side of the board he is on, so a filter
+ * narrows what he sees, never what the day holds.
+ */
+function cutTheDay(entries: Entry[], today: DateKey): boolean {
+  const ready = entries.filter((entry) => entry.bucket === 'ready')
+  const planned = entries.some((entry) => entry.todo.plannedFor === today)
+  const kept = planned
+    ? new Set(ready.filter((entry) => entry.todo.plannedFor === today))
+    : new Set([...ready].sort(stepOrder).slice(0, UNPLANNED_STEPS))
+  for (const entry of ready) {
+    if (!kept.has(entry)) {
+      entry.bucket = 'later'
+    }
+  }
+  return planned
 }
 
 /**
@@ -162,6 +219,22 @@ export function buildArcoBoardRows(
   const open: Entry[] = []
   const done: Entry[] = []
   const summary = emptySummary()
+  const day: Entry[] = []
+  for (const todo of todos) {
+    if (todo.completed) {
+      continue
+    }
+    if (filters.area !== 'all' && todoArea(todo, projectById) !== filters.area) {
+      continue
+    }
+    const kind = normalizeTodoKind(todo.kind)
+    const status = todoStatusOf(todo)
+    const since = context.stageSince[todo.id] ?? todo.createdAt
+    const bucket = arcoTodayBucket(todo, status, kind, since, context)
+    day.push({ todo, kind, status, bucket, since, due: null })
+  }
+  const planned = cutTheDay(day, context.today)
+  const placed = new Map(day.map((entry) => [entry.todo.id, entry]))
   for (const todo of todos) {
     if (filters.area !== 'all' && todoArea(todo, projectById) !== filters.area) {
       continue
@@ -189,19 +262,17 @@ export function buildArcoBoardRows(
       done.push({ todo, kind, status, bucket: null, since, due: null })
       continue
     }
-    const bucket = arcoTodayBucket(todo, status, kind, since, context)
-    const due =
-      bucket === 'chase' || bucket === 'waiting'
-        ? followUpDueDate(since, todo.followUpAt)
-        : bucket === 'paused'
-          ? parseDateKey(todo.followUpAt)
-          : null
-    summary[bucket] += 1
-    open.push({ todo, kind, status, bucket, since, due })
+    const entry = placed.get(todo.id)
+    if (!entry?.bucket) {
+      continue
+    }
+    entry.due = dueOf(entry)
+    summary[entry.bucket] += 1
+    open.push(entry)
   }
   const groups =
     filters.grouping === 'today'
-      ? groupByToday(open, labels)
+      ? groupByToday(open, labels, planned)
       : filters.grouping === 'stage'
         ? groupByStage(open, filters.kind, labels)
         : groupByProject(open, projects, labels)
@@ -244,6 +315,8 @@ export function buildArcoBoardRows(
         followUpDue: entry.due,
         projectName: todo.projectId ? (projectName.get(todo.projectId) ?? null) : null,
         motherTitle: todo.parentId ? (titleOf.get(todo.parentId) ?? null) : null,
+        wait: entry.bucket ? activeWait(todo, context) : null,
+        waitItemTitle: waitItemTitle(todo, titleOf),
         first: index === 0,
         last: index === ordered.length - 1
       })
@@ -253,6 +326,7 @@ export function buildArcoBoardRows(
     rows,
     hiddenDone: filters.showDone ? 0 : done.length,
     matched: open.length + (filters.showDone ? done.length : 0),
-    summary
+    summary,
+    planned
   }
 }

@@ -111,6 +111,39 @@ describe('orca todo (CLI output contract)', () => {
     expect(store.todos[0]).not.toHaveProperty('followUpAt')
   })
 
+  it('a wait the sync rewrites keeps its clock; only an owed answer keeps a chase date', async () => {
+    await run('todo', 'add', '[SPEC] agendar aplicacao impressa', '--kind', 'refinement')
+    await run('todo', 'add', '[TASK] spike da IA de Ensino', '--kind', 'task')
+    const [spec, spike] = store.todos
+    await expect(run('todo', 'edit', spec.id, '--wait-answer')).rejects.toThrow('--person')
+
+    await run(
+      'todo',
+      'edit',
+      spec.id,
+      '--wait-answer',
+      '--person',
+      'Erika',
+      '--follow-up',
+      '2099-01-05'
+    )
+    const since = store.getTodo(spec.id)?.wait?.since
+    await run('todo', 'edit', spec.id, '--wait-answer', '--person', 'Erika')
+    expect(store.getTodo(spec.id)?.wait).toEqual({ on: 'answer', since })
+    expect(store.getTodo(spec.id)?.followUpAt).toBe('2099-01-05')
+
+    await run('todo', 'edit', spec.id, '--wait-item', spike.id.slice(0, 8))
+    expect(store.getTodo(spec.id)?.wait).toMatchObject({ on: 'item', ref: spike.id })
+    expect(store.getTodo(spec.id)).not.toHaveProperty('followUpAt')
+    await expect(run('todo', 'edit', spec.id, '--follow-up', '2099-01-05')).rejects.toThrow(
+      'isso não se cobra'
+    )
+    await expect(run('todo', 'edit', spec.id, '--wait-item', spec.id)).rejects.toThrow('ela mesma')
+    await run('todo', 'edit', spec.id, '--wait-event', 'tag PAUSADO sair do #24532')
+    await run('todo', 'edit', spec.id, '--clear-wait')
+    expect(store.getTodo(spec.id)).not.toHaveProperty('wait')
+  })
+
   it('prints receipts, the table, show and list --json the way skills parse them', async () => {
     const created = await run(
       'todo',

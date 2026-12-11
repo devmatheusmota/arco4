@@ -101,7 +101,25 @@ export type TodoItem = {
   person?: string
   /** Local date (`YYYY-MM-DD`) to chase the person; replaces the three-business-day rule. */
   followUpAt?: string
+  /** His next move, written as a verb ("rodar /research 24522"); the Today row leads with it. */
+  step?: string
+  /** What has to happen before he can move; absent, the move is his. */
+  wait?: TodoWait
+  /** Local date the task is due: due today or overdue, it heads the day under Now. */
+  dueAt?: string
+  /** Local date the morning put the task in the day; on that date it is one of his steps. */
+  plannedFor?: string
 }
+
+/**
+ * What unblocks a task he cannot move: an answer someone owes him (the person is `person`, the
+ * chase date `followUpAt`), another item (a board task id, or `#123` / `!45` in Azure DevOps), or
+ * an outside event (a tag that has to leave a card). Only an owed answer is ever chased.
+ */
+export type TodoWait =
+  | { on: 'answer'; since: number }
+  | { on: 'item'; ref: string; since: number }
+  | { on: 'event'; what: string; since: number }
 
 /** Which side of his day a project belongs to; the board's switch shows one side at a time. */
 export type BoardArea = 'work' | 'personal'

@@ -5,7 +5,7 @@ import type {
   ArcoBoardSnapshot
 } from '../../../../shared/arco-board/arco-board-ipc-types'
 import type { BoardProject, TodoItem } from '../../../../shared/arco-board/task-types'
-import type { EscutaItem } from '../../../../shared/arco-board/escuta-items'
+import { escutaItems } from './arco-board-fixture-escuta'
 import type { ArcoBoardApi } from '../../../../preload/api/arco-board/arco-board-api'
 import ArcoBoardPage from './ArcoBoardPage'
 
@@ -85,7 +85,56 @@ const todos: TodoItem[] = [
     title: '[TASK] revisar o PDI e marcar a conversa com o gestor',
     kind: 'task',
     status: 'task_todo',
-    person: 'gestor'
+    person: 'gestor',
+    step: 'mandar ao gestor o horário da conversa'
+  }),
+  task('c5d6e7f8', {
+    title: '[TASK] responder o pedido de acesso ao relatório',
+    kind: 'task',
+    status: 'task_todo',
+    projectId: 'p-soa',
+    person: 'Lucca',
+    step: 'responder o Lucca no Teams',
+    dueAt: inDays(0)
+  }),
+  task('c7d8e9f0', {
+    title: '[RESEARCH] HU22 gerar questões com IA',
+    kind: 'refinement',
+    status: 'refinement_waiting_pm',
+    projectId: 'p-ega',
+    person: 'PM',
+    wait: { on: 'item', ref: '#25457', since: daysAgo(8) },
+    adoRef: { org: 'emr', project: 'EGA', workItemId: 24522 }
+  }),
+  task('c9d0e1f2', {
+    title: '[SPEC] HU40 agendar aplicação impressa',
+    kind: 'refinement',
+    status: 'refinement_waiting_pm',
+    projectId: 'p-ega',
+    wait: { on: 'event', what: 'tag PAUSADO sair do card', since: daysAgo(20) }
+  }),
+  task('d1e2f3a4', {
+    title: '[SPEC] HU07 visualizar prova',
+    kind: 'refinement',
+    status: 'refinement_waiting_pm',
+    projectId: 'p-ega',
+    person: 'PM',
+    wait: { on: 'answer', since: daysAgo(6) },
+    step: 'cobrar a PM na pergunta da justificativa'
+  }),
+  task('d3e4f5a6', {
+    title: '[TASK] limpar os simulados de fixação',
+    kind: 'task',
+    status: 'task_todo',
+    priority: 'low',
+    projectId: 'p-soa'
+  }),
+  task('d5e6f7a8', {
+    title: '[TASKS] quebrar o card de notificações',
+    kind: 'refinement',
+    status: 'refinement_ready',
+    projectId: 'p-ega',
+    step: 'rodar /tasks-sp no card de notificações'
   }),
   task('f6a7b8c9', {
     title: '[INVESTIGAR] 500 no endpoint de notas',
@@ -150,43 +199,16 @@ const stageSince: Record<string, number> = {
   c3d4e5f60000000000000000: daysAgo(10),
   d4e5f6a70000000000000000: daysAgo(2),
   e1f2a3b40000000000000000: daysAgo(0),
+  c5d6e7f80000000000000000: daysAgo(1),
+  c7d8e9f00000000000000000: daysAgo(8),
+  c9d0e1f20000000000000000: daysAgo(20),
+  d1e2f3a40000000000000000: daysAgo(6),
+  d3e4f5a60000000000000000: daysAgo(12),
+  d5e6f7a80000000000000000: daysAgo(2),
   e5f6a7b80000000000000000: daysAgo(31),
   f1a2b3c40000000000000000: daysAgo(6),
   f5a6b7c80000000000000000: daysAgo(2)
 }
-
-const escutaItems: EscutaItem[] = [
-  {
-    id: '2026-12-04-3',
-    day: '2026-12-04',
-    kind: 'me_pediram',
-    text: 'Revisar o PR do relatório de assiduidade antes da daily',
-    who: 'Lucca',
-    time: '10:12',
-    due: '2026-12-08',
-    evidence: null
-  },
-  {
-    id: '2026-12-04-5',
-    day: '2026-12-04',
-    kind: 'prometi',
-    text: 'Mandar para a Bel o print do leitor por empresa',
-    who: 'Bel',
-    time: '15:40',
-    due: null,
-    evidence: null
-  },
-  {
-    id: '2026-12-05-1',
-    day: '2026-12-05',
-    kind: 'decisao',
-    text: 'Migration do leitor sai junto com a release de terça',
-    who: null,
-    time: '09:30',
-    due: null,
-    evidence: null
-  }
-]
 
 const snapshot: ArcoBoardSnapshot = { revision: 1, todos, projects, approvals: [], stageSince }
 
@@ -300,7 +322,7 @@ function clickText(root: ParentNode, selector: string, text: string): boolean {
   return Boolean(target)
 }
 
-/** Hoje in Portuguese, the folded sections open. */
+/** Hoje in Portuguese, the folded sections open and the day's own folded to make room. */
 export const todayOpen = defineFixture({
   width: 1280,
   store: inPortuguese,
@@ -312,7 +334,10 @@ export const todayOpen = defineFixture({
   ),
   interact: async (frame) => {
     await showView(frame, 'Hoje')
-    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Esperando')
+    clickText(frame, '[data-arco-board-list] button[aria-expanded="true"]', 'Tocando')
+    clickText(frame, '[data-arco-board-list] button[aria-expanded="true"]', 'Seus passos')
+    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Depois')
+    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Parados')
     await waitFor(() =>
       [...frame.querySelectorAll('[role="listitem"]')].find((item) =>
         item.textContent?.includes('plano de saúde')

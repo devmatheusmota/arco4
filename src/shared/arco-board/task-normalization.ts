@@ -1,5 +1,5 @@
 import { isJsonRecord } from './json-record'
-import { todoDateRole, todoStatusOf } from './task-kinds'
+import { todoDateRole, todoStatusOf, todoWaitOf } from './task-kinds'
 import type {
   TodoItem,
   TodoPriority,
@@ -16,6 +16,7 @@ export const TODO_NOTES_MAX_LENGTH = 32_000
 export const TODO_SESSIONS_MAX = 8
 export const TODO_PRIORITIES: readonly TodoPriority[] = ['high', 'normal', 'low']
 export const TODO_PERSON_MAX_LENGTH = 80
+export const TODO_STEP_MAX_LENGTH = 200
 
 export function normalizeTodoTitle(value: unknown): string {
   return typeof value === 'string' ? value.trim().slice(0, TODO_TITLE_MAX_LENGTH) : ''
@@ -119,11 +120,19 @@ export function applyTodoStatus(todo: TodoItem, status: TodoStatus, now = Date.n
   } else {
     delete next.completedAt
   }
-  const role = todoDateRole(status)
-  if (!role || role !== todoDateRole(todoStatusOf(todo))) {
+  const wait = todoWaitOf(todo)
+  const role = todoDateRole(status, wait)
+  if (!role || role !== todoDateRole(todoStatusOf(todo), wait)) {
     delete next.followUpAt
   }
   return next
+}
+
+/** One line, like the person. */
+export function normalizeTodoStep(value: unknown): string {
+  return typeof value === 'string'
+    ? value.replace(/\s+/g, ' ').trim().slice(0, TODO_STEP_MAX_LENGTH)
+    : ''
 }
 
 /** Finished tasks sink to the bottom; reopened ones return just above the finished block. */

@@ -14,6 +14,19 @@ export type TodoUsageTopic =
   | 'project'
   | 'ask'
   | 'notify'
+  | 'plan'
+
+const STEP_AND_WAIT = `      --step <texto>          o proximo passo dele, com verbo ("rodar /research
+                              24522"); a linha da tela Hoje abre com ele
+      --due <AAAA-MM-DD>      prazo; no dia ou vencido, a tarefa vai para Agora
+      --wait-answer           espera a resposta de uma pergunta ou pedido dele
+                              (pede --person): so isso vira Cobrar, depois de 3
+                              dias uteis ou do --follow-up
+      --wait-item <ref>       espera outro item: tarefa do quadro, #id ou !id do
+                              Azure DevOps. Sai do dia; volta sozinha quando a
+                              tarefa do quadro fecha (o ADO, o sync confere)
+      --wait-event <texto>    espera algo de fora ("tag PAUSADO sair do #24532").
+                              Sai do dia ate alguem tirar a espera`
 
 const SECTIONS: Record<TodoUsageTopic, string> = {
   list: `  orca todo list [--json] [--kind <tipo>] [--status <status>] [--project <nome|id>]
@@ -35,6 +48,8 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
                     [--status <status>] [--priority <nivel>] [--notes <texto>]
                     [--ado <url|id>] [--session <frente|current>]
                     [--person <nome>] [--follow-up <AAAA-MM-DD>]
+                    [--step <texto>] [--due <AAAA-MM-DD>]
+                    [--wait-answer | --wait-item <ref> | --wait-event <texto>]
   orca todo <titulo> [opcoes]     atalho de "add", so para titulo com mais de uma palavra
       --project <nome|id>     projeto da tarefa; sem isso, o do diretorio atual.
                               Um projeto que nao existe falha em vez de cair no
@@ -45,8 +60,9 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
                               a vez e sua
       --follow-up <AAAA-MM-DD>  numa etapa de espera, quando cobrar a pessoa (no
                               lugar dos 3 dias uteis); em paused, o dia em que a
-                              tarefa volta para Pode atacar. Nas outras etapas
-                              da sua vez, e data passada, falha`,
+                              tarefa volta para o dia. Nas outras etapas da sua
+                              vez, e data passada, falha
+${STEP_AND_WAIT}`,
   edit: `  orca todo edit <ref> [opcoes]   edita uma tarefa existente
       --title <texto>         novo titulo
       --tag <tag>...          substitui as tags
@@ -66,6 +82,8 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
                               atacar. Nas outras etapas da sua vez, falha. Mudar
                               de etapa derruba a data, salvo de espera para espera
       --clear-follow-up       tira a data de cobrar ou de volta
+${STEP_AND_WAIT}
+      --clear-step | --clear-due | --clear-wait   tira o passo, o prazo ou a espera
       --ado <url|id>          liga a um work item ou PR do Azure DevOps
       --clear-ado             remove a ligacao com o Azure DevOps
       --session <frente|current>  amarra a tarefa a uma frente (id, nome ou branch
@@ -88,6 +106,14 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
                               para o clipboard junto com o texto
   orca todo ask list [--json]      os pedidos desta frente que esperam resposta
   orca todo ask cancel <id>        retira um pedido que nao vale mais`,
+  plan: `  orca todo plan [<ref>...] [--add | --remove | --clear] [--json]
+      o dia que a morning montou: so essas tarefas aparecem em Seus passos, e o
+      resto do que e dele fica em Depois. Sem plano, entram as 5 primeiras
+      <ref>...                monta o dia de hoje com estas tarefas (troca o plano)
+      --add <ref>...          poe no dia
+      --remove <ref>...       tira do dia
+      --clear                 desfaz o plano de hoje
+      sem argumento, mostra o dia`,
   notify: `  orca todo notify <texto> [--title <titulo>] [--json]
       avisa ele no desktop, mesmo com as notificacoes desta frente silenciadas:
       para automacao que so fala quando entra algo (o sync agendado). O titulo
@@ -133,7 +159,8 @@ const TOPIC_OF: Record<string, TodoUsageTopic> = {
   project: 'project',
   projects: 'project',
   ask: 'ask',
-  notify: 'notify'
+  notify: 'notify',
+  plan: 'plan'
 }
 
 export function todoUsageTopic(word: string | undefined): TodoUsageTopic | null {

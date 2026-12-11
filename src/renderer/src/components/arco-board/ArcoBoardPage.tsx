@@ -93,32 +93,30 @@ export default function ArcoBoardPage(): React.JSX.Element {
     (front: FrontTie) => isFrontOpen(frontIdsKey, front),
     [frontIdsKey]
   )
-  const listed = React.useMemo(
-    () =>
-      buildArcoBoardRows(
-        snapshot?.todos ?? [],
-        snapshot?.projects ?? [],
-        filters,
-        toggled,
-        {
-          noProject: t('arcoBoard.noProject', 'No project'),
-          noProjectHint: t('arcoBoard.noProjectHint', 'what lives in no repository'),
-          done: t('arcoBoard.doneSection', 'Done'),
-          stage: (kind, status, withKind) =>
-            withKind
-              ? `${arcoKindLabel(kind)} · ${arcoStageLabel(status)}`
-              : arcoStageLabel(status),
-          bucket: (bucket) => bucketLabel(t, bucket),
-          bucketHint: (bucket) => bucketHint(t, bucket)
-        },
-        {
-          stageSince: snapshot?.stageSince ?? {},
-          today,
-          frontOpen: (todo) => Boolean(todo.session && isSessionOpen(todo.session))
-        }
-      ),
-    [snapshot, filters, toggled, t, today, isSessionOpen]
-  )
+  const listed = React.useMemo(() => {
+    const completed = new Map((snapshot?.todos ?? []).map((todo) => [todo.id, todo.completed]))
+    return buildArcoBoardRows(
+      snapshot?.todos ?? [],
+      snapshot?.projects ?? [],
+      filters,
+      toggled,
+      {
+        noProject: t('arcoBoard.noProject', 'No project'),
+        noProjectHint: t('arcoBoard.noProjectHint', 'what lives in no repository'),
+        done: t('arcoBoard.doneSection', 'Done'),
+        stage: (kind, status, withKind) =>
+          withKind ? `${arcoKindLabel(kind)} · ${arcoStageLabel(status)}` : arcoStageLabel(status),
+        bucket: (bucket) => bucketLabel(t, bucket),
+        bucketHint: (bucket, planned) => bucketHint(t, bucket, planned)
+      },
+      {
+        stageSince: snapshot?.stageSince ?? {},
+        today,
+        frontOpen: (todo) => Boolean(todo.session && isSessionOpen(todo.session)),
+        itemDone: (ref) => completed.get(ref) ?? true
+      }
+    )
+  }, [snapshot, filters, toggled, t, today, isSessionOpen])
   const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
   const day = useArcoBoardTodayActions({ t, snapshot, reload, runRoute, isSessionOpen, today })
   const frontTodo = snapshot?.todos.find((todo) => todo.id === day.frontFor?.todoId) ?? null

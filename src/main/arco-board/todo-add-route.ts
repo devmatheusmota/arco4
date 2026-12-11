@@ -5,6 +5,7 @@ import {
   normalizeTodoNotes,
   normalizeTodoPerson,
   normalizeTodoPriority,
+  normalizeTodoStep,
   normalizeTodoTags,
   normalizeTodoTitle
 } from '../../shared/arco-board/task-normalization'
@@ -21,6 +22,8 @@ import type { AdoPrPaneWatches } from './ado-pr-pane-watches'
 import type { BoardStore } from './board-store'
 import {
   adoRefChoice,
+  ANSWER_NEEDS_PERSON,
+  dueChoice,
   failure,
   followUpChoice,
   followUpStageProblem,
@@ -29,6 +32,7 @@ import {
   notesTooLong,
   priorityProblem,
   statusChoice,
+  waitChoice,
   type BoardRouteResult
 } from './todo-request-checks'
 
@@ -157,12 +161,24 @@ export function handleTodoAdd(
   if ('error' in followUp) {
     return followUp.error
   }
+  const due = dueChoice(params.dueAt)
+  if ('error' in due) {
+    return due.error
+  }
+  const waitPicked = waitChoice(params, store, null)
+  if ('error' in waitPicked) {
+    return waitPicked.error
+  }
+  const person = normalizeTodoPerson(params.person)
+  if (waitPicked.wait?.on === 'answer' && !person) {
+    return failure(ANSWER_NEEDS_PERSON)
+  }
   // Arco 3 creates an open task even when asked for `done`: it lands on the first stage.
   const status =
     statusPicked.status && statusPicked.status !== 'done'
       ? statusPicked.status
       : todoKindInitialStatus(kind)
-  const misplacedDate = followUpStageProblem(followUp.followUpAt, status)
+  const misplacedDate = followUpStageProblem(followUp.followUpAt, status, waitPicked.wait)
   if (misplacedDate) {
     return misplacedDate.error
   }
@@ -180,7 +196,7 @@ export function handleTodoAdd(
     return project.error
   }
   const notes = normalizeTodoNotes(params.notes)
-  const person = normalizeTodoPerson(params.person)
+  const step = normalizeTodoStep(params.step)
   const adoRef = normalizeAdoRef(ado.adoRef)
   const parentId = text(params.parentId)
   if (parentId && !store.getTodo(parentId)) {
@@ -201,7 +217,10 @@ export function handleTodoAdd(
     ...(session ? { session } : {}),
     ...(parentId ? { parentId } : {}),
     ...(person ? { person } : {}),
-    ...(followUp.followUpAt ? { followUpAt: followUp.followUpAt } : {})
+    ...(followUp.followUpAt ? { followUpAt: followUp.followUpAt } : {}),
+    ...(step ? { step } : {}),
+    ...(waitPicked.wait ? { wait: waitPicked.wait } : {}),
+    ...(due.dueAt ? { dueAt: due.dueAt } : {})
   }
   store.addTodo(todo, ctx.source ?? 'cli')
   return { ok: true, message: 'criada', data: { todo: store.getTodo(todo.id) ?? todo } }

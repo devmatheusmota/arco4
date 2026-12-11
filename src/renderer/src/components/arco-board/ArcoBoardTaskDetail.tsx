@@ -9,7 +9,8 @@ import {
   normalizeTodoKind,
   TODO_KINDS,
   todoKindStatuses,
-  todoStatusOf
+  todoStatusOf,
+  todoWaitOf
 } from '../../../../shared/arco-board/task-kinds'
 import { TODO_PRIORITIES } from '../../../../shared/arco-board/task-normalization'
 import type {
@@ -20,6 +21,7 @@ import type {
   TodoStatus
 } from '../../../../shared/arco-board/task-types'
 import { arcoAdoLinks } from './arco-board-ado-links'
+import { arcoDisplayTitle } from './arco-board-today'
 import { arcoKindLabel, arcoPriorityLabel, arcoStageLabel } from './arco-board-labels'
 import { ArcoBoardStageDot } from './ArcoBoardStageDot'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
@@ -66,6 +68,9 @@ export function ArcoBoardTaskDetail({
   const status = todoStatusOf(todo)
   const project = projects.find((entry) => entry.id === todo.projectId) ?? null
   const links = arcoAdoLinks(todo.adoRef)
+  const wait = todoWaitOf(todo)
+  const waitItemTitle =
+    wait?.on === 'item' ? (todos.find((item) => item.id === wait.ref)?.title ?? null) : null
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
   const edit = onEdit
     ? async (change: ArcoBoardTaskEdit): Promise<boolean> => {
@@ -175,6 +180,33 @@ export function ArcoBoardTaskDetail({
             (project?.name ?? t('arcoBoard.noProject', 'No project'))
           )}
         </Field>
+        <Field label={t('arcoBoard.field.step', 'Next step')}>
+          <ArcoBoardEditableText
+            value={todo.step ?? ''}
+            placeholder={t('arcoBoard.noStep', 'No step written')}
+            label={t('arcoBoard.editStep', 'Edit the next step')}
+            maxLength={200}
+            onSave={
+              edit ? (text) => edit(text.trim() ? { step: text } : { clearStep: true }) : undefined
+            }
+            className="text-[13px]"
+          />
+        </Field>
+        {wait ? (
+          <Field label={t('arcoBoard.field.wait', 'Waits on')}>
+            <span className="text-[13px] text-muted-foreground">
+              {wait.on === 'answer'
+                ? t('arcoBoard.waitAnswer', 'an answer from {{person}}', {
+                    person: todo.person ?? '?'
+                  })
+                : wait.on === 'item'
+                  ? t('arcoBoard.afterItem', 'after {{item}}', {
+                      item: waitItemTitle ? arcoDisplayTitle(waitItemTitle) : wait.ref
+                    })
+                  : wait.what}
+            </span>
+          </Field>
+        ) : null}
         <Field label={t('arcoBoard.field.tags', 'Tags')}>
           <ArcoBoardEditableText
             value={todo.tags.map((tag) => `#${tag}`).join(' ')}

@@ -9,7 +9,7 @@ import {
   localDateKey,
   type DateKey
 } from '../../../../shared/arco-board/business-days'
-import type { ArcoTodayBucket } from './arco-board-today'
+import { UNPLANNED_STEPS, type ArcoTodayBucket } from './arco-board-today'
 
 const DAY_MONTH = { day: '2-digit', month: '2-digit' } as const
 
@@ -34,33 +34,52 @@ export function useToday(): DateKey {
 
 export function bucketLabel(t: ReturnType<typeof useTranslate>, bucket: ArcoTodayBucket): string {
   switch (bucket) {
+    case 'now':
+      return t('arcoBoard.bucket.now', 'Now')
     case 'working':
       return t('arcoBoard.bucket.working', 'Working')
     case 'ready':
-      return t('arcoBoard.bucket.ready', 'Ready to tackle')
+      return t('arcoBoard.bucket.ready', 'Your steps')
     case 'chase':
       return t('arcoBoard.bucket.chase', 'Chase today')
-    case 'waiting':
-      return t('arcoBoard.bucket.waiting', 'Waiting')
+    case 'later':
+      return t('arcoBoard.bucket.later', 'Later')
+    case 'parked':
+      return t('arcoBoard.bucket.parked', 'Parked')
     case 'paused':
       return t('arcoBoard.bucket.paused', 'Paused')
   }
 }
 
-export function bucketHint(t: ReturnType<typeof useTranslate>, bucket: ArcoTodayBucket): string {
+export function bucketHint(
+  t: ReturnType<typeof useTranslate>,
+  bucket: ArcoTodayBucket,
+  planned: boolean
+): string {
   switch (bucket) {
+    case 'now':
+      return t('arcoBoard.bucket.nowHint', 'due today or overdue')
     case 'working':
       return t('arcoBoard.bucket.workingHint', 'a front is open: where you are')
     case 'ready':
-      return t('arcoBoard.bucket.readyHint', 'only depends on you · high first, then the oldest')
+      return planned
+        ? t('arcoBoard.bucket.readyPlannedHint', 'the day the morning set')
+        : t('arcoBoard.bucket.readyHint', 'no plan for today: the first {{count}}, high first', {
+            count: UNPLANNED_STEPS
+          })
     case 'chase':
       return t(
         'arcoBoard.bucket.chaseHint',
-        '{{days}} business days waiting, or the chase date arrived',
+        'an answer owed to you for {{days}} business days, or the chase date arrived',
         { days: FOLLOW_UP_BUSINESS_DAYS }
       )
-    case 'waiting':
-      return t('arcoBoard.bucket.waitingHint', 'with someone, still on time')
+    case 'later':
+      return t('arcoBoard.bucket.laterHint', 'yours, outside today')
+    case 'parked':
+      return t(
+        'arcoBoard.bucket.parkedHint',
+        'none waits on you: each comes back when what holds it moves'
+      )
     case 'paused':
       return t(
         'arcoBoard.bucket.pausedHint',

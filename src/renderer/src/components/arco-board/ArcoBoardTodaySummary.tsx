@@ -13,7 +13,7 @@ export function ArcoBoardTodaySummary({
   const t = useTranslate()
   return (
     <div className={cn(ARCO_BOARD_COLUMN, 'flex flex-wrap gap-2')}>
-      {ARCO_TODAY_BUCKETS.map((bucket) => (
+      {ARCO_TODAY_BUCKETS.filter((bucket) => bucket !== 'now' || summary.now > 0).map((bucket) => (
         <span
           key={bucket}
           className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground"

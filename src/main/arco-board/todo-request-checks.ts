@@ -8,10 +8,12 @@ import {
   parseTodoKind,
   parseTodoStatus,
   resolveTodoStatusForKind,
+  sameWait,
   spelledStatuses,
   TODO_KINDS,
   todoDateRole,
-  todoKindStatuses
+  todoKindStatuses,
+  todoWaitOf
 } from '../../shared/arco-board/task-kinds'
 import { TODO_NOTES_MAX_LENGTH, TODO_PRIORITIES } from '../../shared/arco-board/task-normalization'
 import type {
@@ -19,7 +21,8 @@ import type {
   TodoItem,
   TodoKind,
   TodoSessionOwner,
-  TodoStatus
+  TodoStatus,
+  TodoWait
 } from '../../shared/arco-board/task-types'
 import { findTodoByRef } from '../../shared/arco-board/todo-ref-match'
 import type { BoardSessionDirectory } from './board-session-directory'
@@ -111,16 +114,104 @@ export function followUpChoice(
 /** A new date lands only where the board reads it: a wait (when to chase) or paused (when it returns). */
 export function followUpStageProblem(
   followUpAt: string | null,
-  status: TodoStatus
+  status: TodoStatus,
+  wait: TodoWait | null = null
 ): Refusal | null {
-  if (!followUpAt || todoDateRole(status)) {
+  if (!followUpAt || todoDateRole(status, wait)) {
     return null
+  }
+  if (wait) {
+    return {
+      error: failure(
+        `A tarefa espera ${wait.on === 'item' ? 'outro item' : 'um evento'}, e isso não se cobra: ela volta sozinha quando destravar. --follow-up vale com --wait-answer (quando cobrar a resposta) ou em paused. Nada foi gravado.`
+      )
+    }
   }
   return {
     error: failure(
-      `Em ${hyphenated(status)} a vez é sua, e a tela Hoje não lê a data. --follow-up vale numa etapa de espera (quando cobrar a pessoa) ou em paused (o dia em que a tarefa volta para Pode atacar): para "é meu, só a partir de ${followUpAt}", use --status paused --follow-up ${followUpAt}. Nada foi gravado.`
+      `Em ${hyphenated(status)} a vez é sua, e a tela Hoje não lê a data. --follow-up vale numa etapa de espera ou com --wait-answer (quando cobrar a pessoa), ou em paused (o dia em que a tarefa volta para o dia): para "é meu, só a partir de ${followUpAt}", use --status paused --follow-up ${followUpAt}. Nada foi gravado.`
     )
   }
+}
+
+export const ANSWER_NEEDS_PERSON =
+  '--wait-answer pede quem deve a resposta: passe --person <nome>. Nada foi gravado.'
+
+/** `--due`: any real date; a past one is overdue, and still heads the day. */
+export function dueChoice(raw: unknown): { dueAt: string | null } | Refusal {
+  if (raw === undefined || raw === null || raw === '') {
+    return { dueAt: null }
+  }
+  const dueAt = parseDateKey(raw)
+  return dueAt ? { dueAt } : { error: failure(`Prazo inválido: ${String(raw)} (use AAAA-MM-DD).`) }
+}
+
+/** `#123` or `!45` as typed, an Azure DevOps link as its `#`/`!` id, else a task on the board. */
+function waitItemRef(
+  input: string,
+  store: BoardStore,
+  selfId: string | null
+): { ref: string } | Refusal {
+  if (/^[#!]\d{1,7}$/.test(input)) {
+    return { ref: input }
+  }
+  const ado = parseAdoRef(input, store.meta.adoDefaults ?? {})
+  if (ado && /^https?:\/\//i.test(input)) {
+    const pr = ado.prs?.[0]
+    return { ref: ado.workItemId > 0 ? `#${ado.workItemId}` : `!${pr?.id ?? 0}` }
+  }
+  const { todo, ambiguous } = findTodoByRef(store.todos, input)
+  if (todo) {
+    return todo.id === selfId
+      ? { error: failure('A tarefa não pode esperar por ela mesma. Nada foi gravado.') }
+      : { ref: todo.id }
+  }
+  return {
+    error: failure(
+      ambiguous.length > 0
+        ? `--wait-item "${input}" corresponde a ${ambiguous.length} tarefas: passe o id. Nada foi gravado.`
+        : `--wait-item "${input}" não é tarefa do quadro nem #id/!id do Azure DevOps. Nada foi gravado.`
+    )
+  }
+}
+
+/**
+ * `--wait-answer`, `--wait-item <ref>` or `--wait-event <texto>`, one of them; null when none came.
+ * `since` is now, unless the task already waits on the same thing: the sync rewrites it every run.
+ */
+export function waitChoice(
+  params: Record<string, unknown>,
+  store: BoardStore,
+  current: TodoItem | null,
+  now = Date.now()
+): { wait: TodoWait | null } | Refusal {
+  const item = typeof params.waitItem === 'string' ? params.waitItem.trim() : ''
+  const event =
+    typeof params.waitEvent === 'string' ? params.waitEvent.replace(/\s+/g, ' ').trim() : ''
+  const answer = params.waitAnswer === true
+  const given = [answer, Boolean(item), Boolean(event)].filter(Boolean).length
+  if (given === 0) {
+    return { wait: null }
+  }
+  if (given > 1) {
+    return {
+      error: failure('Use só um de --wait-answer, --wait-item e --wait-event. Nada foi gravado.')
+    }
+  }
+  let wait: TodoWait
+  if (answer) {
+    wait = { on: 'answer', since: now }
+  } else if (item) {
+    const resolved = waitItemRef(item, store, current?.id ?? null)
+    if ('error' in resolved) {
+      return resolved
+    }
+    wait = { on: 'item', ref: resolved.ref, since: now }
+  } else {
+    wait = { on: 'event', what: event.slice(0, 200), since: now }
+  }
+  const before = current ? todoWaitOf(current) : null
+  return { wait: before && sameWait(before, wait) ? before : wait }
 }
 
 /** `--project none` files the task without a project (PDI, health plan, what lives in no repo). */

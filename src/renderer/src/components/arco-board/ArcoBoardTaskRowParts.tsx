@@ -95,7 +95,7 @@ export function RowAction({
     event.stopPropagation()
     run()
   }
-  if (row.bucket === 'ready') {
+  if (row.bucket === 'ready' || row.bucket === 'now' || row.bucket === 'later') {
     const busy = actions.busyId === row.todo.id
     return (
       <Button

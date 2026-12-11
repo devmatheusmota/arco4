@@ -36,15 +36,20 @@ function byDue(a: Entry, b: Entry): number {
   return (a.due ?? '').localeCompare(b.due ?? '') || oldestFirst(a, b)
 }
 
-/** Today: high first, then the one waiting longest; a wait by the day it is due. */
+/** His steps: high first, then the one waiting longest. */
+export function stepOrder(a: Entry, b: Entry): number {
+  return byPriority(a, b) || oldestFirst(a, b)
+}
+
+/** Today: due first by date, a chase by the day it is due, the set-aside newest first. */
 function todayOrder(bucket: ArcoTodayBucket): (a: Entry, b: Entry) => number {
-  if (bucket === 'chase' || bucket === 'waiting') {
+  if (bucket === 'now' || bucket === 'chase') {
     return byDue
   }
-  if (bucket === 'paused') {
+  if (bucket === 'paused' || bucket === 'parked') {
     return (a, b) => b.since - a.since
   }
-  return (a, b) => byPriority(a, b) || oldestFirst(a, b)
+  return stepOrder
 }
 
 function bucketThenPriority(a: Entry, b: Entry): number {
@@ -65,7 +70,11 @@ export type Group = {
   foldedByDefault: boolean
 }
 
-export function groupByToday(entries: Entry[], labels: ArcoBoardSectionLabels): Group[] {
+export function groupByToday(
+  entries: Entry[],
+  labels: ArcoBoardSectionLabels,
+  planned: boolean
+): Group[] {
   return ARCO_TODAY_BUCKETS.flatMap((bucket) => {
     const list = entries.filter((entry) => entry.bucket === bucket).sort(todayOrder(bucket))
     return list.length === 0
@@ -74,7 +83,7 @@ export function groupByToday(entries: Entry[], labels: ArcoBoardSectionLabels): 
           {
             key: `today:${bucket}`,
             label: labels.bucket(bucket),
-            hint: labels.bucketHint(bucket),
+            hint: labels.bucketHint(bucket, planned),
             tone: bucket,
             entries: list,
             foldedByDefault: FOLDED_BY_DEFAULT.has(bucket)

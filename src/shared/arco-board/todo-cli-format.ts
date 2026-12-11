@@ -75,6 +75,26 @@ export function formatAdoRef(ref: unknown): string | null {
   return parts.join('')
 }
 
+function formatWait(wait: unknown): string | null {
+  if (!isJsonRecord(wait)) {
+    return null
+  }
+  const since =
+    typeof wait.since === 'number' && wait.since > 0
+      ? ` (desde ${new Date(wait.since).toISOString().slice(0, 10)})`
+      : ''
+  if (wait.on === 'answer') {
+    return `resposta da pessoa${since}`
+  }
+  if (wait.on === 'item' && typeof wait.ref === 'string') {
+    return `item ${wait.ref}${since}`
+  }
+  if (wait.on === 'event' && typeof wait.what === 'string') {
+    return `${wait.what}${since}`
+  }
+  return null
+}
+
 /** `orca todo show`: aligned `rotulo  valor` lines, then the notes indented by two spaces. */
 export function formatTodoDetail(todo: PrintableTodo, projectName?: string | null): string {
   const lines: [string, string][] = [
@@ -94,6 +114,19 @@ export function formatTodoDetail(todo: PrintableTodo, projectName?: string | nul
   }
   if (typeof todo.followUpAt === 'string' && todo.followUpAt) {
     lines.push([statusOf(todo) === 'paused' ? 'volta em' : 'cobrar em', todo.followUpAt])
+  }
+  if (typeof todo.step === 'string' && todo.step) {
+    lines.push(['passo', todo.step])
+  }
+  const wait = formatWait(todo.wait)
+  if (wait) {
+    lines.push(['espera', wait])
+  }
+  if (typeof todo.dueAt === 'string' && todo.dueAt) {
+    lines.push(['prazo', todo.dueAt])
+  }
+  if (typeof todo.plannedFor === 'string' && todo.plannedFor) {
+    lines.push(['no dia', todo.plannedFor])
   }
   const createdAt = todo.createdAt
   if (createdAt && (typeof createdAt === 'number' || typeof createdAt === 'string')) {
