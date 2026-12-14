@@ -56,6 +56,8 @@ const SECTIONS: Record<TodoUsageTopic, string> = {
                               projeto do diretorio: confira com orca todo project list
       --project none          tarefa sem projeto (PDI, conversa, o que nao mora
                               num repositorio)
+      --kind review           uma tarefa por PR: se o PR ja tem uma, aberta ou
+                              feita, falha e diz qual e
       --person <nome>         com quem a tarefa espera, ou a quem voce deve quando
                               a vez e sua
       --follow-up <AAAA-MM-DD>  numa etapa de espera, quando cobrar a pessoa (no

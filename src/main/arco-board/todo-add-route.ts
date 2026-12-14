@@ -20,6 +20,7 @@ import type { BoardSessionDirectory } from './board-session-directory'
 import type { ApprovalQueue } from './approval-queue'
 import type { AdoPrPaneWatches } from './ado-pr-pane-watches'
 import type { BoardStore } from './board-store'
+import { reviewDuplicateProblem } from './review-duplicate'
 import {
   adoRefChoice,
   ANSWER_NEEDS_PERSON,
@@ -221,6 +222,10 @@ export function handleTodoAdd(
     ...(step ? { step } : {}),
     ...(waitPicked.wait ? { wait: waitPicked.wait } : {}),
     ...(due.dueAt ? { dueAt: due.dueAt } : {})
+  }
+  const duplicate = reviewDuplicateProblem(todo, store.todos)
+  if (duplicate) {
+    return failure(duplicate)
   }
   store.addTodo(todo, ctx.source ?? 'cli')
   return { ok: true, message: 'criada', data: { todo: store.getTodo(todo.id) ?? todo } }

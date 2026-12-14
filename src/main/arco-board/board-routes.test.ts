@@ -125,6 +125,34 @@ describe('board routes (Arco 3 contract)', () => {
     })
   })
 
+  it('one review task per PR: a second is refused, the first one done included', () => {
+    const review = (title: string, extra: Record<string, unknown> = {}) =>
+      routes.todo({ title, kind: 'review', project: 'SOA', ...extra }, ctx)
+    const pr = (org: string) => `https://dev.azure.com/${org}/EGA/_git/EGA/pullrequest/12870`
+    store.addTodo(
+      seed('bKreview0000000000000', '[REVIEW] PR 12870 criar questões', {
+        kind: 'review',
+        status: 'done',
+        completed: true,
+        projectId: 'projSOA0000000000000x',
+        adoRef: { org: 'Emr', project: 'EGA', workItemId: 0, prs: [{ id: 12870 }] }
+      }),
+      'cli'
+    )
+    const count = store.todos.length
+
+    const linked = review('[REVIEW] HU21 criar questões', { adoRefInput: pr('emr') })
+    expect(linked).toMatchObject({ ok: false, message: expect.stringContaining('bKreview') })
+    expect(review('[REVIEW] PR 12870 de novo')).toMatchObject({ ok: false })
+    expect(store.todos).toHaveLength(count)
+
+    expect(review('[REVIEW] outro host', { adoRefInput: pr('outra') })).toMatchObject({ ok: true })
+    expect(review('[REVIEW] PR 12871 outro PR')).toMatchObject({ ok: true })
+    expect(
+      routes.todo({ title: '[TASK] ajuste', kind: 'task', adoRefInput: pr('emr') }, ctx)
+    ).toMatchObject({ ok: true })
+  })
+
   it('edits check everything first: oversize notes refuse the whole edit and change nothing', () => {
     const before = store.getTodo('Zz9Kp00000000000000xx')
     const refused = routes['todo/edit'](
