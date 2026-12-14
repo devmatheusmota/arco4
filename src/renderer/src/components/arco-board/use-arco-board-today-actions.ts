@@ -18,6 +18,7 @@ import type { FrontTie } from '../../../../shared/arco-board/front-identity'
 import { todoStatusOf } from '../../../../shared/arco-board/task-kinds'
 import type { TodoItem } from '../../../../shared/arco-board/task-types'
 import { arcoChasePrompt } from './arco-board-chase-prompt'
+import { arcoContestPrompt } from './arco-board-contest-prompt'
 import { arcoFrontPrompt } from './arco-board-front-prompt'
 import { arcoStageLabel } from './arco-board-labels'
 import { frontPaneTarget } from './arco-board-session-target'
@@ -59,6 +60,7 @@ export function useArcoBoardTodayActions({
   const [frontFor, setFrontFor] = React.useState<{ todoId: string; start: boolean } | null>(null)
   const [frontRound, setFrontRound] = React.useState(0)
   const [chaseFor, setChaseFor] = React.useState<string | null>(null)
+  const [contestFor, setContestFor] = React.useState<string | null>(null)
   const [busyId, setBusyId] = React.useState<string | null>(null)
   const nextChase = addBusinessDays(today, FOLLOW_UP_BUSINESS_DAYS)
   const openFront = async (request: ArcoBoardOpenFrontRequest): Promise<string | null> => {
@@ -138,6 +140,21 @@ export function useArcoBoardTodayActions({
     })
     return result.ok ? null : result.message
   }
+  const contestTask = (todo: TodoItem, reason: string): Promise<string | null> => {
+    const since = snapshot?.stageSince?.[todo.id] ?? todo.completedAt ?? todo.createdAt
+    return openFront({
+      todoId: todo.id,
+      agent: 'claude',
+      worktree: 'none',
+      purpose: 'contest',
+      prompt: arcoContestPrompt(
+        todo,
+        reason,
+        arcoStageLabel(todoStatusOf(todo)),
+        dayMonth(dayOf(since))
+      )
+    })
+  }
   const rowActions: ArcoBoardRowActions = {
     busyId,
     onStart: (row: ArcoBoardTaskRow) => void startTask(row),
@@ -156,11 +173,15 @@ export function useArcoBoardTodayActions({
     closeFrontDialog: () => setFrontFor(null),
     chaseFor,
     closeChaseDialog: () => setChaseFor(null),
+    contestFor,
+    openContestDialog: (todoId: string) => setContestFor(todoId),
+    closeContestDialog: () => setContestFor(null),
     nextChase,
     openFront,
     openFrontDialog,
     markWorking,
     chaseTask,
+    contestTask,
     rowActions
   }
 }

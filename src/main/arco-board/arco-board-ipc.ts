@@ -226,6 +226,6 @@ function openFrontRequest(value: unknown): ArcoBoardOpenFrontRequest | null {
     prompt: typeof prompt === 'string' ? prompt : '',
     ...(typeof projectId === 'string' && projectId ? { projectId } : {}),
     ...(home === true ? { home: true } : {}),
-    ...(purpose === 'chase' ? { purpose: 'chase' as const } : {})
+    ...(purpose === 'chase' || purpose === 'contest' ? { purpose } : {})
   }
 }

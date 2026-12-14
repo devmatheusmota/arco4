@@ -43,8 +43,11 @@ export type ArcoBoardOpenFrontRequest = {
   projectId?: string
   /** Opens in his home folder (a tab there, no worktree) instead of a project. */
   home?: boolean
-  /** `chase`: a session to write the chase message; the task keeps its front and its stage. */
-  purpose?: 'work' | 'chase'
+  /**
+   * `chase`: a session to write the chase message; `contest`: one that checks whether the task is
+   * right. In both the task keeps its front and its stage.
+   */
+  purpose?: 'work' | 'chase' | 'contest'
   /** `orca front child`: the new worktree is recorded as a child of this one. */
   parentWorktreeId?: string
 }

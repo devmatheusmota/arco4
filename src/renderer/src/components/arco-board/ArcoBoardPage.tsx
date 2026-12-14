@@ -1,6 +1,5 @@
 import React from 'react'
-import { AlertCircle, CircleCheckBig, Play, Plus, Search } from 'lucide-react'
-import { toast } from 'sonner'
+import { AlertCircle, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RailPage, RailPageBody, RailPageNotice } from '@/components/rail-page/RailPage'
@@ -26,6 +25,8 @@ import {
   savedArcoBoardArea
 } from './ArcoBoardAreaSwitch'
 import { ArcoBoardChaseDialog } from './ArcoBoardChaseDialog'
+import { ArcoBoardContestDialog } from './ArcoBoardContestDialog'
+import { ArcoBoardDetailActions } from './ArcoBoardDetailActions'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
 import { bucketHint, bucketLabel, dayMonth, useToday } from './arco-board-today-labels'
@@ -121,6 +122,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
   const day = useArcoBoardTodayActions({ t, snapshot, reload, runRoute, isSessionOpen, today })
   const frontTodo = snapshot?.todos.find((todo) => todo.id === day.frontFor?.todoId) ?? null
   const chaseTodo = snapshot?.todos.find((todo) => todo.id === day.chaseFor) ?? null
+  const contestTodo = snapshot?.todos.find((todo) => todo.id === day.contestFor) ?? null
   const setFilter = <K extends keyof ArcoBoardFilters>(key: K, value: ArcoBoardFilters[K]): void =>
     setFilters((current) => ({ ...current, [key]: value }))
   const toggleSection = (key: string): void =>
@@ -134,17 +136,6 @@ export default function ArcoBoardPage(): React.JSX.Element {
       return next
     })
   const searchLabel = t('arcoBoard.search', 'Search tasks')
-  const concludeFront = async (todoId: string): Promise<void> => {
-    const api = window.api.arcoBoard
-    const result = api ? await api.concludeFront(todoId).catch(() => null) : null
-    if (result?.ok) {
-      toast.success(result.message ?? t('arcoBoard.frontConcluded', 'Front concluding'))
-    } else {
-      toast.error(
-        result?.message ?? t('arcoBoard.frontNotConcluded', 'The front was not concluded.')
-      )
-    }
-  }
   const editTask = async (todoId: string, edit: ArcoBoardTaskEdit): Promise<string | null> => {
     const result = await runRoute('todo/edit', { ...edit, ref: todoId })
     return result.ok ? null : result.message
@@ -352,26 +343,12 @@ export default function ArcoBoardPage(): React.JSX.Element {
             todos={snapshot?.todos ?? []}
             onSelectTask={setSelectedId}
             actions={
-              <>
-                <Button size="sm" onClick={() => day.openFrontDialog(selected.id, false)}>
-                  <Play className="size-3.5" />
-                  {t('arcoBoard.openFront', 'Open a front')}
-                </Button>
-                {selected.session && isSessionOpen(selected.session) ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    title={t(
-                      'arcoBoard.concludeFrontHint',
-                      'Clean and pushed: the front runs its handoff and closes'
-                    )}
-                    onClick={() => void concludeFront(selected.id)}
-                  >
-                    <CircleCheckBig className="size-3.5" />
-                    {t('arcoBoard.concludeFront', 'Conclude front')}
-                  </Button>
-                ) : null}
-              </>
+              <ArcoBoardDetailActions
+                todoId={selected.id}
+                sessionOpen={selected.session ? isSessionOpen(selected.session) : false}
+                onOpenFront={() => day.openFrontDialog(selected.id, false)}
+                onContest={() => day.openContestDialog(selected.id)}
+              />
             }
           />
         ) : null}
@@ -399,6 +376,15 @@ export default function ArcoBoardPage(): React.JSX.Element {
             open
             onOpenChange={(open) => !open && day.closeChaseDialog()}
             onChase={(mode) => day.chaseTask(chaseTodo, mode)}
+          />
+        ) : null}
+        {contestTodo ? (
+          <ArcoBoardContestDialog
+            key={`contest:${contestTodo.id}`}
+            todo={contestTodo}
+            open
+            onOpenChange={(open) => !open && day.closeContestDialog()}
+            onContest={(reason) => day.contestTask(contestTodo, reason)}
           />
         ) : null}
       </RailPageBody>

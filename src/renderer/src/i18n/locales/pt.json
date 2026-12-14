@@ -32523,6 +32523,12 @@
     "chaseWriteConfirm": "Escrever",
     "chaseDoneConfirm": "Registrar",
     "chasedNote": "Cobrei {{person}} em {{date}}.",
+    "contest": "Contestar",
+    "contestHint": "Confere se a tarefa está certa e corrige se não estiver",
+    "contestTitle": "Contestar esta tarefa",
+    "contestReason": "O que parece errado (opcional)",
+    "contestReasonPlaceholder": "Eu já revisei esse PR",
+    "contestHelp": "Abre uma sessão que confere a tarefa no Azure DevOps, no Teams e no git, e diz se ela está certa e por que está aqui. Se estiver errada, a sessão corrige no quadro. O resultado fica nas notas da tarefa, e ninguém recebe mensagem.",
     "adoReferenceNotFound": "Não achei {{reference}} no Azure DevOps"
   }
 }

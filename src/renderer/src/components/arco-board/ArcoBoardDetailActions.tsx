@@ -1,0 +1,65 @@
+import React from 'react'
+import { CircleCheckBig, MessageCircleQuestion, Play } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+
+/** The detail's buttons: open a front, conclude the one that is open, contest the task. */
+export function ArcoBoardDetailActions({
+  todoId,
+  sessionOpen,
+  onOpenFront,
+  onContest
+}: {
+  todoId: string
+  sessionOpen: boolean
+  onOpenFront: () => void
+  onContest: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const concludeFront = async (): Promise<void> => {
+    const api = window.api.arcoBoard
+    const result = api ? await api.concludeFront(todoId).catch(() => null) : null
+    if (result?.ok) {
+      toast.success(result.message ?? t('arcoBoard.frontConcluded', 'Front concluding'))
+    } else {
+      toast.error(
+        result?.message ?? t('arcoBoard.frontNotConcluded', 'The front was not concluded.')
+      )
+    }
+  }
+  return (
+    <>
+      <Button size="sm" onClick={onOpenFront}>
+        <Play className="size-3.5" />
+        {t('arcoBoard.openFront', 'Open a front')}
+      </Button>
+      {sessionOpen ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          title={t(
+            'arcoBoard.concludeFrontHint',
+            'Clean and pushed: the front runs its handoff and closes'
+          )}
+          onClick={() => void concludeFront()}
+        >
+          <CircleCheckBig className="size-3.5" />
+          {t('arcoBoard.concludeFront', 'Conclude front')}
+        </Button>
+      ) : null}
+      <Button
+        size="sm"
+        variant="outline"
+        title={t(
+          'arcoBoard.contestHint',
+          'Check whether this task is right, and fix it if it is not'
+        )}
+        onClick={onContest}
+      >
+        <MessageCircleQuestion className="size-3.5" />
+        {t('arcoBoard.contest', 'Contest')}
+      </Button>
+    </>
+  )
+}

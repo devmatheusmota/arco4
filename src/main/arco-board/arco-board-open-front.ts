@@ -17,6 +17,7 @@ import { ensureOrcaFolder, isGitCheckout } from './orca-project-bridge'
 import { orcaRuntimeCall, type OrcaRuntimeCall } from './orca-runtime-call'
 
 const FRONT_NAME_MAX = 40
+const ASIDE_NAMES = { chase: 'Cobrar', contest: 'Contestar' } as const
 
 /** Arco 3's session name: the title cut at 40 characters. */
 export function frontNameFromTitle(title: string): string {
@@ -45,9 +46,12 @@ export async function openFrontFromTask(
   if (!todo) {
     return refusal('A tarefa não está mais no quadro.')
   }
-  // A chase only writes a message: the task keeps its front, its stage and its project.
-  const chase = request.purpose === 'chase'
-  const home = request.home === true || (chase && !todo.projectId)
+  // A session about the task, not on it: the task keeps its front, its stage and its project.
+  const aside =
+    request.purpose === 'chase' || request.purpose === 'contest'
+      ? ASIDE_NAMES[request.purpose]
+      : null
+  const home = request.home === true || (aside !== null && !todo.projectId)
   const project = home ? null : (todo.projectId ?? request.projectId)
   if (!home && !project) {
     return refusal('Escolha o projeto onde a frente abre.')
@@ -57,7 +61,7 @@ export async function openFrontFromTask(
     return refusal('O app ainda não terminou de subir; tente de novo em instantes.')
   }
   // Before anything opens, so a task another open front holds leaves no orphan front behind.
-  if (!chase) {
+  if (!aside) {
     const free = await runBoardRoute('todo/link', { ref: todo.id, check: true }, {}, { call })
     if (!free.ok) {
       return refusal(free.message)
@@ -69,10 +73,10 @@ export async function openFrontFromTask(
   if (!ensured.ok) {
     return refusal(ensured.message)
   }
-  const name = frontNameFromTitle(chase ? `Cobrar: ${todo.title}` : todo.title)
+  const name = frontNameFromTitle(aside ? `${aside}: ${todo.title}` : todo.title)
   let target: Record<string, unknown>
   const ownWorktree =
-    request.worktree === 'new' && !home && !chase && (await isGitCheckout(ensured.path))
+    request.worktree === 'new' && !home && !aside && (await isGitCheckout(ensured.path))
   if (ownWorktree) {
     target = {
       kind: 'create-worktree',
@@ -117,7 +121,7 @@ export async function openFrontFromTask(
   }
   const paneKey = launched.outcome.paneKey ?? reserved
   await call('terminal.rename', { terminal: handle, title: name }).catch(() => undefined)
-  if (chase) {
+  if (aside) {
     return { ok: true, paneKey, worktreeId, todo }
   }
   const tied = await runBoardRoute(

@@ -33434,6 +33434,12 @@
     "chaseWriteConfirm": "Write",
     "chaseDoneConfirm": "Record",
     "chasedNote": "Chased {{person}} on {{date}}.",
+    "contest": "Contest",
+    "contestHint": "Check whether this task is right, and fix it if it is not",
+    "contestTitle": "Contest this task",
+    "contestReason": "What looks wrong (optional)",
+    "contestReasonPlaceholder": "I already reviewed this PR",
+    "contestHelp": "Opens a session that checks the task against Azure DevOps, Teams and git, and says whether it is right and why it is here. If it is wrong, the session fixes it on the board. The result goes to the task’s notes; nobody gets a message.",
     "adoReferenceNotFound": "Couldn't find {{reference}} in Azure DevOps"
   }
 }
