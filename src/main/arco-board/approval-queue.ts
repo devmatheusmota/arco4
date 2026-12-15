@@ -120,6 +120,8 @@ export class ApprovalQueue {
           : null
       case 'refuse':
         return this.close(decision.id, 'refused', decision.note || null)
+      case 'discard':
+        return this.close(decision.id, decision.copy ? 'copied' : 'withdrawn', null)
     }
   }
 

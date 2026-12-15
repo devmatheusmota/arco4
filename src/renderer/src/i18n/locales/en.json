@@ -33375,6 +33375,8 @@
     "approvalCopy": "Copy",
     "approvalCopied": "Copied to the clipboard.",
     "approvalCopyEdited": "Copy edited text",
+    "approvalDiscard": "Discard",
+    "approvalFrontGone": "The session that asked is closed, so nobody will send this. Copy it to send by hand, or discard it.",
     "viewToday": "Today",
     "noProjectHint": "what lives in no repository",
     "bucket": {

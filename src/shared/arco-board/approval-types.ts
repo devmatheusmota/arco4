@@ -37,6 +37,8 @@ export type ArcoApprovalDecision =
   /** Text: the edited one, when he copied from the editor. */
   | { id: string; decision: 'copy'; text?: string }
   | { id: string; decision: 'refuse'; note: string }
+  /** The front that asked is gone: he drops the ask, copying its text first to send it by hand. */
+  | { id: string; decision: 'discard'; copy: boolean }
 
 export const APPROVAL_LIMITS = {
   action: 200,
@@ -68,6 +70,9 @@ export function parseApprovalDecision(value: unknown): ArcoApprovalDecision | nu
     return value.text === undefined || text
       ? { id, decision: 'copy', ...(text ? { text } : {}) }
       : null
+  }
+  if (value.decision === 'discard') {
+    return { id, decision: 'discard', copy: value.copy === true }
   }
   if (value.decision === 'refuse') {
     const note = typeof value.note === 'string' ? value.note.trim() : ''

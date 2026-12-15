@@ -28,6 +28,12 @@ const base: ArcoApprovalRequest = {
   answerText: null
 }
 
+// The first ask's front is gone and the third's tab closed: only Copy and Discard are left.
+const live: ArcoApprovalRequest = {
+  ...base,
+  front: { worktreeId: EGA, paneKey: `tab2:${EGA_LEAF}` }
+}
+
 const requests: ArcoApprovalRequest[] = [
   base,
   {
@@ -40,7 +46,8 @@ const requests: ArcoApprovalRequest[] = [
     destination: 'Azure DevOps',
     copyable: false,
     text: 'PR !12611 aprovado pelo Pedro. Pré-requisito de deploy: rodar a migration 0042 antes do pod assessment.'
-  }
+  },
+  { ...base, id: 'mZ4xC6vB8nM0qW2eR5tYu', front: { worktreeId: EGA, paneKey: `tab9:${EGA_LEAF}` } }
 ]
 
 export const queue = defineFixture({
@@ -55,18 +62,20 @@ export const queue = defineFixture({
 
 export const sidebarCard = defineFixture({
   width: 300,
+  store,
   render: () => (
     <div className="bg-sidebar p-3">
-      <ArcoApprovalCard request={base} compact />
+      <ArcoApprovalCard request={live} compact />
     </div>
   )
 })
 
 export const editing = defineFixture({
   width: 300,
+  store,
   render: () => (
     <div className="bg-sidebar p-3">
-      <ArcoApprovalCard request={base} compact />
+      <ArcoApprovalCard request={live} compact />
     </div>
   ),
   interact: async (frame) => {

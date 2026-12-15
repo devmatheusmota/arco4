@@ -53,16 +53,22 @@ function sendToWindows(channel: string, payload: ArcoBoardChange | ArcoAdoPullRe
 }
 
 // "Copy" copies on his click, before the ask closes, so a failed copy leaves it open; the agent is
-// then only told not to send. An edited text goes plain: the HTML was made for the original.
+// then only told not to send. An edited text goes plain: the HTML was made for the original. An
+// orphan ask copies whatever it was made with: he sends it by hand.
 async function copyOnClick(
   asked: ArcoApprovalRequest | null,
   decision: ArcoApprovalDecision
 ): Promise<boolean> {
-  if (decision.decision !== 'copy' || asked?.status !== 'pending' || !asked.copyable) {
+  const copies =
+    decision.decision === 'copy'
+      ? asked?.copyable
+      : decision.decision === 'discard' && decision.copy
+  if (!copies || asked?.status !== 'pending') {
     return true
   }
-  const formats: Record<string, string> = { 'text/plain': decision.text ?? asked.text }
-  if (asked.html && !decision.text) {
+  const edited = decision.decision === 'copy' ? decision.text : undefined
+  const formats: Record<string, string> = { 'text/plain': edited ?? asked.text }
+  if (asked.html && !edited) {
     formats['text/html'] = asked.html
   }
   return clipboard.write([new ClipboardItem(formats)]).then(
@@ -169,7 +175,8 @@ export function registerArcoBoardHandlers(): void {
         console.error('[arco-board] the approval answer did not reach the front', error)
         return false
       })
-      return told
+      // A discarded ask comes from a front already gone: nobody to tell is the expected end.
+      return told || decision.decision === 'discard'
         ? { ok: true }
         : {
             ok: true,

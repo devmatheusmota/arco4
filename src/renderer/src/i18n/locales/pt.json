@@ -32464,6 +32464,8 @@
     "approvalCopy": "Copiar",
     "approvalCopied": "Copiado para o clipboard.",
     "approvalCopyEdited": "Copiar o texto editado",
+    "approvalDiscard": "Descartar",
+    "approvalFrontGone": "A sessão que pediu fechou, então ninguém vai enviar isto. Copie para mandar à mão, ou descarte.",
     "viewToday": "Hoje",
     "noProjectHint": "o que não mora num repositório",
     "bucket": {

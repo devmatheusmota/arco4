@@ -14,6 +14,17 @@ function folderOf(worktreeId: string): string {
   return path.split(/[\\/]/).findLast((part) => part.length > 0) ?? worktreeId.slice(0, 8)
 }
 
+/** The pane that asked is gone (its worktree, or its tab): nobody is left to act on an answer. */
+export function useApprovalFrontGone(front: ArcoApprovalRequest['front']): boolean {
+  const tabId = front.paneKey ? (parsePaneKey(front.paneKey)?.tabId ?? null) : null
+  return useAppStore((s) => {
+    if (!findWorktreeById(s, front.worktreeId)) {
+      return true
+    }
+    return tabId !== null && !s.tabsByWorktree[front.worktreeId]?.some((tab) => tab.id === tabId)
+  })
+}
+
 /** The front that asked, named even when it has no task; a click goes to its pane. */
 export function ArcoApprovalOrigin({
   front

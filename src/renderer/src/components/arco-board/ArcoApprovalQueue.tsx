@@ -1,5 +1,5 @@
 import React from 'react'
-import { Check, ClipboardCopy, PencilLine, X } from 'lucide-react'
+import { Check, ClipboardCopy, PencilLine, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,7 +10,7 @@ import type {
   ArcoApprovalDecision,
   ArcoApprovalRequest
 } from '../../../../shared/arco-board/approval-types'
-import { ArcoApprovalOrigin } from './ArcoApprovalOrigin'
+import { ArcoApprovalOrigin, useApprovalFrontGone } from './ArcoApprovalOrigin'
 
 type Mode = 'view' | 'edit' | 'refuse'
 
@@ -41,6 +41,7 @@ export function ArcoApprovalCard({
   const [draft, setDraft] = React.useState(request.text)
   const [note, setNote] = React.useState('')
   const [busy, setBusy] = React.useState(false)
+  const gone = useApprovalFrontGone(request.front)
   const failed = t('arcoBoard.approvalAnswerFailed', 'The answer did not go through.')
   const send = async (decision: ArcoApprovalDecision) => {
     setBusy(true)
@@ -48,7 +49,7 @@ export function ArcoApprovalCard({
     setBusy(false)
     if (!done) {
       setMode('view')
-    } else if (decision.decision === 'copy') {
+    } else if (decision.decision === 'copy' || (decision.decision === 'discard' && decision.copy)) {
       toast.success(t('arcoBoard.approvalCopied', 'Copied to the clipboard.'))
     }
   }
@@ -67,6 +68,14 @@ export function ArcoApprovalCard({
           <span className="truncate text-2xs text-muted-foreground">{request.taskTitle}</span>
         ) : null}
       </header>
+      {gone ? (
+        <p className="text-xs text-status-warning-text">
+          {t(
+            'arcoBoard.approvalFrontGone',
+            'The session that asked is closed, so nobody will send this. Copy it to send by hand, or discard it.'
+          )}
+        </p>
+      ) : null}
       {mode === 'edit' ? (
         <Textarea
           value={draft}
@@ -96,7 +105,27 @@ export function ArcoApprovalCard({
         />
       ) : null}
       <footer className="flex flex-wrap items-center gap-1.5">
-        {mode === 'view' ? (
+        {gone ? (
+          <>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => void send({ id: request.id, decision: 'discard', copy: true })}
+            >
+              <ClipboardCopy className="size-3.5" />
+              {t('arcoBoard.approvalCopy', 'Copy')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void send({ id: request.id, decision: 'discard', copy: false })}
+            >
+              <Trash2 className="size-3.5" />
+              {t('arcoBoard.approvalDiscard', 'Discard')}
+            </Button>
+          </>
+        ) : mode === 'view' ? (
           <>
             <Button
               size="sm"
