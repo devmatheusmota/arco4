@@ -11,6 +11,7 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { WorkspacePort } from '../../../../../../shared/workspace/ports/workspace-ports'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
+import { keepsMainWithSessionListed } from '../listing/main-worktree-sessions'
 import { planSidebarRows } from '../../../../../../shared/sidebar-list/sidebar-row-plan'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { MINUTE, seedWorkspaces, type WorkspaceSeed } from '../../worktree-card-slot-fixture-seeds'
@@ -192,7 +193,10 @@ function planRows(collapsedKeys: readonly string[]): RenderRow[] {
     defaultHostId: 'local',
     pinnedDisplayPolicy: 'single-location',
     filterRepoIds: [],
-    fuseMainWorktreeIntoProjectHeader: true
+    fuseMainWorktreeIntoProjectHeader: true,
+    keepMainWorktreeListed: keepsMainWithSessionListed(
+      useAppStore.getState().agentStatusByPaneKey.projection
+    )
   }).render(new Set(collapsedKeys))
 }
 
@@ -373,7 +377,7 @@ function ProjectSectionsPreview({
 
 const FOLDED = ['repo:web']
 
-/** api's main is the open workspace, so its header carries the active surface. */
+/** api's main is open and has agent sessions, so it keeps its own row under the header. */
 export const mainOpen = defineFixture({
   width: 453,
   setup,

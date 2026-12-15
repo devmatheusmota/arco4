@@ -50,7 +50,11 @@ export function buildSidebarOccurrenceSections(args: {
   renderableFolderWorkspaces: readonly RenderableFolderWorkspace[]
   projectGroupPaths: ReturnType<typeof getProjectGroupOccurrencePaths>
   /** Set when project headers stand for their main checkout instead of listing it. */
-  fuseMainWorktree?: { repoOf: RepoOfWorktree; defaultHostId: ExecutionHostId }
+  fuseMainWorktree?: {
+    repoOf: RepoOfWorktree
+    defaultHostId: ExecutionHostId
+    keepListed?: (worktree: Worktree) => boolean
+  }
 }): SidebarOccurrenceSection[] {
   const {
     groupBy,
@@ -114,8 +118,11 @@ export function buildSidebarOccurrenceSections(args: {
             fuseMainWorktree.defaultHostId
           )
         : undefined
-    // A main drawn under a folder lane keeps that row.
-    const mainWorktree = fusableMain && !boundSet?.has(fusableMain) ? fusableMain : undefined
+    // A main drawn under a folder lane, or one with an open session, keeps its row.
+    const mainWorktree =
+      fusableMain && !boundSet?.has(fusableMain) && !fuseMainWorktree?.keepListed?.(fusableMain)
+        ? fusableMain
+        : undefined
     // Ordering already ran on the full group; only the listed rows drop the main.
     const group = mainWorktree
       ? {

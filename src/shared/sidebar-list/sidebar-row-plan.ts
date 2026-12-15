@@ -96,6 +96,8 @@ export type SidebarRowPlanInputs = {
   hiddenProjects?: HiddenProjects
   /** Project grouping only: a project header stands for its main checkout instead of listing it. */
   fuseMainWorktreeIntoProjectHeader?: boolean
+  /** A main this returns true for keeps its own row under the header, so its sessions list. */
+  keepMainWorktreeListed?: (worktree: Worktree) => boolean
 }
 
 const EMPTY_LINEAGE_CHILDREN = new Map<string, Worktree[]>()
@@ -184,7 +186,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         renderableFolderWorkspaces,
         projectGroupPaths,
         fuseMainWorktree: inputs.fuseMainWorktreeIntoProjectHeader
-          ? { repoOf, defaultHostId }
+          ? { repoOf, defaultHostId, keepListed: inputs.keepMainWorktreeListed }
           : undefined
       })
   })

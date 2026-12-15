@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
 import {
   getWorktreeExecutionHostId,
@@ -22,6 +23,7 @@ import type {
 import { planSidebarRows } from '../../../../../../shared/sidebar-list/sidebar-row-plan'
 import type { SidebarLineageParentIdentities } from '../../../../../../shared/sidebar-list/lineage/worktree-lineage-projection'
 import { createSidebarPRGroupReader } from '../grouping/pr-group-key'
+import { keepsMainWithSessionListed } from '../listing/main-worktree-sessions'
 
 export function getWorktreeRevealCollapsedGroupKeys(args: {
   occurrencePlan?: WorktreeOccurrencePlan<Worktree>
@@ -74,7 +76,10 @@ export function getWorktreeRevealCollapsedGroupKeys(args: {
       defaultHostId: args.defaultHostId,
       pinnedDisplayPolicy: args.pinnedDisplayPolicy,
       filterRepoIds: args.filterRepoIds ?? [],
-      fuseMainWorktreeIntoProjectHeader: true
+      fuseMainWorktreeIntoProjectHeader: true,
+      keepMainWorktreeListed: keepsMainWithSessionListed(
+        useAppStore.getState().agentStatusByPaneKey.projection
+      )
     }).occurrencePlan
   const identity = getWorktreeHostIdentity(args.worktree)
   const occurrence = plan.preferredByIdentity.get(identity)

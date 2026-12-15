@@ -45,6 +45,7 @@ import { getEmptyProjectPlaceholderRepoIds } from '../../../../../../shared/side
 import { readHiddenVmCheckouts } from '@/runtime/ephemeral-vm/vm-create-hidden-checkouts'
 import { selectWorkspaceBoardStatuses } from '@/store/workspaces/status/host-workspace-status-columns'
 import { indexHiddenProjects } from '../../../../../../shared/project/catalog/hidden-projects'
+import { keepsMainWithSessionListed } from './main-worktree-sessions'
 
 /** Replay grouping, pins and collapse for unmounted-list shortcut order without reversing the visible-worktrees dependency. */
 export function computeRenderedSidebarWorktrees(
@@ -135,7 +136,8 @@ export function computeRenderedSidebarRows(
     pinnedDisplayPolicy,
     filterRepoIds: state.filterRepoIds,
     hiddenProjects,
-    fuseMainWorktreeIntoProjectHeader: true
+    fuseMainWorktreeIntoProjectHeader: true,
+    keepMainWorktreeListed: keepsMainWithSessionListed(state.agentStatusByPaneKey.projection)
   })
 
   // Build the host registry only when sections may affect order; zero/one-host cases still safely no-op.
