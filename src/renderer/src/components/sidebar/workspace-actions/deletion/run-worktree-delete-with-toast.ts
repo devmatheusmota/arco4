@@ -6,7 +6,11 @@ import {
   resolveWorktreeOperationRoute,
   resolveWorktreeOperationRouteForHost
 } from '@/lib/workspace/ownership/worktree-operation-route'
-import type { WorktreeRemovalTarget } from '../../../../../../shared/worktree/removal/removal'
+import {
+  isOwnershipWorktreeRemovalError,
+  type WorktreeRemovalTarget
+} from '../../../../../../shared/worktree/removal/removal'
+import { isLocalExecutionHost } from '../../../../../../shared/execution-host/execution-host'
 import { showDeleteWorktreeFailureToast } from './delete-worktree-failure-toast'
 import type { WorktreeDeleteWithToastOptions } from './worktree-delete-request'
 import { getDeleteStateForWorktreeHost } from './worktree-delete-state-host-match'
@@ -40,6 +44,32 @@ export function runWorktreeDeleteWithToast(
     ...(options.confirmedDiscards ? { confirmedDiscards: options.confirmedDiscards } : {}),
     ...(options.assertBeforeDispatch ? { assertBeforeDispatch: options.assertBeforeDispatch } : {})
   }
+  // Only this computer's own trash can be deleted with its administrator rights.
+  const canDeleteAsAdmin = (error: string): boolean =>
+    (!target.executionHostId || isLocalExecutionHost(target.executionHostId)) &&
+    isOwnershipWorktreeRemovalError(error)
+  const deleteAsAdmin = (): void => {
+    const adminFailed = (description: string): void => {
+      toast.error(
+        translate(
+          'auto.components.sidebar.delete.worktree.flow.deleteAsAdminFailed',
+          'Administrator delete failed'
+        ),
+        { description }
+      )
+    }
+    window.api.worktrees
+      .deleteFailedRemovalTrashAsAdmin({ worktreeId })
+      .then((result) => {
+        if (!result.ok) {
+          adminFailed(result.error)
+          return
+        }
+        // The trash is gone; the retry settles the recorded removal.
+        retryFromToast({ force: options.force === true })
+      })
+      .catch((err: unknown) => adminFailed(err instanceof Error ? err.message : String(err)))
+  }
   const showFailureToast = (
     error: string,
     state: ReturnType<typeof getDeleteStateForWorktreeHost>
@@ -63,6 +93,7 @@ export function runWorktreeDeleteWithToast(
       // Waive archive-hook failure only after explicit refusal review; force alone does not imply consent.
       onDeleteAnyway: () =>
         retryFromToast({ force: options.force === true, allowFailedArchiveHook: true }),
+      ...(canDeleteAsAdmin(error) ? { onDeleteAsAdmin: deleteAsAdmin } : {}),
       // The explicit Force Delete retry may waive an unverified PTY-stop proof.
       onForceDelete: () =>
         retryFromToast({
@@ -104,7 +135,11 @@ export function runWorktreeDeleteWithToast(
         { id: worktreeId, hostId: target.executionHostId ?? undefined },
         useAppStore.getState().deleteStateByWorktreeId
       )
-      if (retryState?.canForceDelete === true || retryState?.canWaiveArchiveHook === true) {
+      if (
+        retryState?.canForceDelete === true ||
+        retryState?.canWaiveArchiveHook === true ||
+        canDeleteAsAdmin(description)
+      ) {
         showFailureToast(description, retryState)
         return
       }

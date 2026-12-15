@@ -4,6 +4,7 @@ import { getErrorCode } from '../../git/worktrees/worktree-operation-options'
 import { areWorktreePathsEqual } from '../../git/worktrees/catalog/worktree-path-comparison'
 import type { WorktreeRemovalRecord } from './worktree-removal-records'
 import { WorktreeRemovalCommitQueue } from './worktree-removal-commit-queue'
+import { failedCleanupConflictMessage } from '../../../shared/worktree/removal/removal'
 
 class TrackedPendingWorktreeRemovals extends WorktreeRemovalReservations {
   override set(id: string, record: WorktreeRemovalRecord): this {
@@ -190,7 +191,7 @@ export function assertNoPendingWorktreeRemovalConflict(
   if (removal) {
     throw new Error(
       removal.failure
-        ? `Cleanup failed for the workspace at ${removal.worktreePath}. Retry deleting it before reusing its path or branch.`
+        ? failedCleanupConflictMessage(removal.worktreePath)
         : `Orca is still deleting the workspace at ${removal.worktreePath}. Cleanup is pending; try again shortly.`
     )
   }

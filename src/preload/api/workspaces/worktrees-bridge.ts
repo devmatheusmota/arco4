@@ -57,6 +57,9 @@ export const worktreesApi = {
 
   remove: (args) => ipcRenderer.invoke('worktrees:remove', args),
 
+  deleteFailedRemovalTrashAsAdmin: (args) =>
+    ipcRenderer.invoke('worktrees:deleteFailedRemovalTrashAsAdmin', args),
+
   forgetLocal: (args) => ipcRenderer.invoke('worktrees:forgetLocal', args),
 
   forceDeletePreservedBranch: (args) =>

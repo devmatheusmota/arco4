@@ -204,6 +204,12 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
     resumeSleptPane: async () => false,
     retireStrandedSleepRecord: async () => {},
     ...createWebWorktreeRemovalCalls(),
+    // An administrator delete runs on the desktop that owns the trash, never through a paired client.
+    deleteFailedRemovalTrashAsAdmin: async () => {
+      throw new Error(
+        'Deleting as administrator is available only on the computer that holds the workspace.'
+      )
+    },
     // Why: forget-locally clears a desktop workspace pinned to a dead SSH host; a paired web client has no such ghost state.
     forgetLocal: () => {
       throw new Error('Forgetting a workspace is unavailable in paired web clients.')

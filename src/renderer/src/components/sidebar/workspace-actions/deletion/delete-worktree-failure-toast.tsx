@@ -37,6 +37,8 @@ type DeleteWorktreeFailureToastOptions = {
   onForceDelete: () => void
   onAlwaysForceDelete?: () => Promise<void>
   onDeleteAnyway: () => void
+  /** Files owned by another user blocked the delete; finish it with administrator rights. */
+  onDeleteAsAdmin?: () => void
   worktreeId: string
   executionHostId?: ExecutionHostId | null
   worktreeName: string
@@ -63,6 +65,7 @@ function DeleteWorktreeFailureToastBody({
   onForceDelete,
   onAlwaysForceDelete,
   onDeleteAnyway,
+  onDeleteAsAdmin,
   toastId,
   nestedRemovalTarget,
   worktreeName,
@@ -76,6 +79,7 @@ function DeleteWorktreeFailureToastBody({
   onForceDelete: () => void
   onAlwaysForceDelete?: () => Promise<void>
   onDeleteAnyway: () => void
+  onDeleteAsAdmin?: () => void
   toastId: string
   nestedRemovalTarget?: WorktreeRemovalTarget
   worktreeName: string
@@ -89,6 +93,10 @@ function DeleteWorktreeFailureToastBody({
   const deleteAnyway = (): void => {
     toast.dismiss(toastId)
     onDeleteAnyway()
+  }
+  const deleteAsAdmin = (): void => {
+    toast.dismiss(toastId)
+    onDeleteAsAdmin?.()
   }
 
   return (
@@ -119,6 +127,14 @@ function DeleteWorktreeFailureToastBody({
             onAlwaysForceDelete={onAlwaysForceDelete}
           />
         ) : null}
+        {onDeleteAsAdmin ? (
+          <Button type="button" variant="destructive" size="sm" onClick={deleteAsAdmin}>
+            {t(
+              'auto.components.sidebar.delete.worktree.failure.deleteAsAdmin',
+              'Delete as Administrator'
+            )}
+          </Button>
+        ) : null}
         {canWaiveArchiveHook ? (
           <Button type="button" variant="destructive" size="sm" onClick={deleteAnyway}>
             {t('auto.components.sidebar.delete.worktree.failure.archive.waiver', 'Delete Anyway')}
@@ -140,6 +156,7 @@ export function showDeleteWorktreeFailureToast({
   onForceDelete,
   onAlwaysForceDelete,
   onDeleteAnyway,
+  onDeleteAsAdmin,
   worktreeId,
   executionHostId,
   worktreeName,
@@ -180,6 +197,7 @@ export function showDeleteWorktreeFailureToast({
         onForceDelete={onForceDelete}
         onAlwaysForceDelete={onAlwaysForceDelete}
         onDeleteAnyway={onDeleteAnyway}
+        onDeleteAsAdmin={onDeleteAsAdmin}
         toastId={id}
         nestedRemovalTarget={nestedTarget}
         worktreeName={worktreeName}
@@ -187,7 +205,10 @@ export function showDeleteWorktreeFailureToast({
       />
     ),
     // A toast offering a destructive choice must not expire before the user reads the reason.
-    duration: canForceDelete || canWaiveArchiveHook === true || nestedTarget ? Infinity : 10000,
+    duration:
+      canForceDelete || canWaiveArchiveHook === true || nestedTarget || onDeleteAsAdmin
+        ? Infinity
+        : 10000,
     dismissible: true
   })
 }

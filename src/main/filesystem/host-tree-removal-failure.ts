@@ -1,5 +1,9 @@
 import { dirname } from 'node:path'
 import { stripWin32LongPathPrefix } from '../../shared/file-access/windows-path-access'
+import {
+  REMOVAL_OWNED_BY_ANOTHER_USER,
+  REMOVAL_PERMISSION_DENIED
+} from '../../shared/worktree/removal/removal'
 
 // Failed-delete rows show this message; name the blocking file instead of Node's error text.
 export function describeRemovalFailure(error: unknown): unknown {
@@ -25,13 +29,13 @@ function removalFailureMessage(code: string, file: string, syscall: unknown): st
   }
   if (code === 'EPERM') {
     // POSIX EPERM: an immutable flag, or a sticky-bit folder entry owned by another user.
-    return `${file} could not be deleted; it may be locked or owned by another user. Unlock it or change its owner, then delete again.`
+    return `${file} could not be deleted; it may be locked or ${REMOVAL_OWNED_BY_ANOTHER_USER}. Unlock it or change its owner, then delete again.`
   }
   const folder = blockingFolder(file, syscall)
   if (folder === undefined) {
-    return `${file} could not be deleted: permission denied. Check the owner and permissions of it and its folders, then delete again.`
+    return `${file} ${REMOVAL_PERMISSION_DENIED}. Check the owner and permissions of it and its folders, then delete again.`
   }
-  return `${file} could not be deleted: you do not have permission to change ${folder} (it may be owned by another user). Change its owner or permissions, then delete again.`
+  return `${file} could not be deleted: you do not have permission to change ${folder} (it may be ${REMOVAL_OWNED_BY_ANOTHER_USER}). Change its owner or permissions, then delete again.`
 }
 
 // POSIX EACCES: unlink/rmdir need write access to the containing folder, lstat needs search access to it,

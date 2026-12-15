@@ -16,6 +16,7 @@ import { parseWorktreeId } from '../paths/worktree-logic'
 import type { RemoveWorktreeArgs } from '../ipc-context-schemas'
 import type { WorktreeIpcContext } from '../worktree-ipc-context'
 import { executeWorktreeRemoval } from './execute-worktree-removal'
+import { deleteFailedRemovalTrashAsAdmin } from '../../../workspaces/removal/worktree-trash-admin-removal'
 import {
   previewNestedWorktreeRemoval,
   removeApprovedNestedWorktrees
@@ -47,6 +48,10 @@ export function registerWorktreeRemovalHandlers(
 ): void {
   const { store, options, worktreeRemovalsInFlight } = context
 
+  ipc.handle(
+    'worktrees:deleteFailedRemovalTrashAsAdmin',
+    (_event, args: { worktreeId?: unknown }) => deleteFailedRemovalTrashAsAdmin(args?.worktreeId)
+  )
   ipc.handle('worktrees:previewNestedRemoval', async (_event, args: RemoveWorktreeArgs) => {
     const { repoId, worktreePath } = parseWorktreeId(args.worktreeId)
     const repo = resolveRepoForExecutionHost(store, repoId, args.hostId)

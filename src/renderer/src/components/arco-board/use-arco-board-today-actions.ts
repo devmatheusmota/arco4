@@ -28,6 +28,7 @@ import { dayMonth } from './arco-board-today-labels'
 import type { ArcoChaseMode } from './ArcoBoardChaseDialog'
 import type { ArcoBoardRowActions } from './ArcoBoardTaskRowParts'
 import type { ArcoBoardSnapshotState } from './use-arco-board-snapshot'
+import { showWorktreeRefusalToast } from '../sidebar/workspace-actions/deletion/failed-cleanup-refusal-toast'
 
 /** A task's front, and the pane on it the task was last worked from when that tab is still open. */
 export function goToFront(front: FrontTie, links: TodoItem['sessions']): void {
@@ -105,7 +106,7 @@ export function useArcoBoardTodayActions({
     })
     setBusyId(null)
     if (refusal) {
-      toast.error(refusal)
+      showWorktreeRefusalToast(refusal)
     }
   }
   const markWorking = async (todoId: string): Promise<string | null> => {

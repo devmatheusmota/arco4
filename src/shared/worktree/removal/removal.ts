@@ -90,6 +90,32 @@ export function assertWorktreeUnlockedForRemoval(
   }
 }
 
+const FAILED_CLEANUP_CONFLICT_PREFIX = 'Cleanup failed for the workspace at '
+const FAILED_CLEANUP_CONFLICT_SUFFIX = '. Retry deleting it before reusing its path or branch.'
+
+/** Refusal to reuse a path or branch whose earlier workspace delete failed partway. */
+export function failedCleanupConflictMessage(worktreePath: string): string {
+  return `${FAILED_CLEANUP_CONFLICT_PREFIX}${worktreePath}${FAILED_CLEANUP_CONFLICT_SUFFIX}`
+}
+
+/** The failed workspace's path, read back from a refusal that may carry a caller's prefix. */
+export function parseFailedCleanupConflictPath(message: string): string | null {
+  const start = message.indexOf(FAILED_CLEANUP_CONFLICT_PREFIX)
+  const end = message.indexOf(FAILED_CLEANUP_CONFLICT_SUFFIX, start)
+  return start !== -1 && end > start
+    ? message.slice(start + FAILED_CLEANUP_CONFLICT_PREFIX.length, end)
+    : null
+}
+
+/** Phrases the POSIX delete-failure messages use when ownership or permissions block a delete. */
+export const REMOVAL_OWNED_BY_ANOTHER_USER = 'owned by another user'
+export const REMOVAL_PERMISSION_DENIED = 'could not be deleted: permission denied'
+
+/** A POSIX delete refused by ownership or permissions; deleting as administrator can finish it. */
+export function isOwnershipWorktreeRemovalError(error: string): boolean {
+  return error.includes(REMOVAL_OWNED_BY_ANOTHER_USER) || error.includes(REMOVAL_PERMISSION_DENIED)
+}
+
 export function isLockedWorktreeRemovalError(error: string): boolean {
   return (
     error.includes(LOCKED_WORKTREE_REMOVAL_PREFIX) ||

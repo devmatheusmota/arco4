@@ -133,6 +133,10 @@ export type WorktreeApi = {
     allowFailedArchiveHook?: boolean
     snapshotPruneBatchId?: string
   }) => Promise<RemoveWorktreeResult | WorktreeRemovalRefusedReply>
+  /** Deletes a failed local removal's trash folder with administrator rights; retry the removal after. */
+  deleteFailedRemovalTrashAsAdmin: (args: {
+    worktreeId: string
+  }) => Promise<{ ok: true } | { ok: false; error: string }>
   // Forget local metadata without remote Git/FS work, even when the SSH host is unavailable.
   forgetLocal: (args: {
     worktreeId: string
