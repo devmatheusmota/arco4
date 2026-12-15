@@ -33383,7 +33383,7 @@
       "working": "Working",
       "workingHint": "a front is open: where you are",
       "ready": "Your steps",
-      "readyHint": "no plan for today: the first {{count}}, high first",
+      "readyHint": "no plan for today: all of yours, high first",
       "readyPlannedHint": "the day the morning set",
       "chase": "Chase today",
       "chaseHint": "an answer owed to you for {{days}} business days, or the chase date arrived",

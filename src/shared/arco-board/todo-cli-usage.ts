@@ -110,7 +110,7 @@ ${STEP_AND_WAIT}
   orca todo ask cancel <id>        retira um pedido que nao vale mais`,
   plan: `  orca todo plan [<ref>...] [--add | --remove | --clear] [--json]
       o dia que a morning montou: so essas tarefas aparecem em Seus passos, e o
-      resto do que e dele fica em Depois. Sem plano, entram as 5 primeiras
+      resto do que e dele fica em Depois. Sem plano, entram todas
       <ref>...                monta o dia de hoje com estas tarefas (troca o plano)
       --add <ref>...          poe no dia
       --remove <ref>...       tira do dia

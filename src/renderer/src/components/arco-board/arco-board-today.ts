@@ -20,7 +20,7 @@ import type {
 
 /**
  * Where an open task stands today. The day holds only what has a move of his: due today; his front;
- * his steps (the morning's plan, else the first few); an answer owed him long enough to chase. Out
+ * his steps (the morning's plan, else all of them); an answer owed him long enough to chase. Out
  * of the day: the rest of his own (later), what waits on someone or something (parked), and what he
  * set aside (paused).
  */
@@ -36,8 +36,6 @@ export const ARCO_TODAY_BUCKETS: readonly ArcoTodayBucket[] = [
 ]
 /** The Today sections that open folded: nothing in them asks for a move today. */
 export const FOLDED_BY_DEFAULT = new Set<ArcoTodayBucket>(['later', 'parked', 'paused'])
-/** His steps when the morning planned no day: the first few, so a long list does not bury him. */
-export const UNPLANNED_STEPS = 5
 
 /** What the rows need beyond the tasks: the history, the day, which fronts are open, closed tasks. */
 export type ArcoBoardContext = {

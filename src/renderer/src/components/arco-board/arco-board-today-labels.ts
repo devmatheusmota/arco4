@@ -9,7 +9,7 @@ import {
   localDateKey,
   type DateKey
 } from '../../../../shared/arco-board/business-days'
-import { UNPLANNED_STEPS, type ArcoTodayBucket } from './arco-board-today'
+import type { ArcoTodayBucket } from './arco-board-today'
 
 const DAY_MONTH = { day: '2-digit', month: '2-digit' } as const
 
@@ -64,9 +64,7 @@ export function bucketHint(
     case 'ready':
       return planned
         ? t('arcoBoard.bucket.readyPlannedHint', 'the day the morning set')
-        : t('arcoBoard.bucket.readyHint', 'no plan for today: the first {{count}}, high first', {
-            count: UNPLANNED_STEPS
-          })
+        : t('arcoBoard.bucket.readyHint', 'no plan for today: all of yours, high first')
     case 'chase':
       return t(
         'arcoBoard.bucket.chaseHint',

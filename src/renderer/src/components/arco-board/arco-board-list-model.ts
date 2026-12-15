@@ -20,14 +20,12 @@ import {
   groupByStage,
   groupByToday,
   recentFirst,
-  stepOrder,
   type Entry
 } from './arco-board-list-groups'
 import {
   activeWait,
   arcoChaseDue,
   arcoTodayBucket,
-  UNPLANNED_STEPS,
   type ArcoBoardContext,
   type ArcoTodayBucket
 } from './arco-board-today'
@@ -109,7 +107,7 @@ export type ArcoBoardSectionLabels = {
   done: string
   stage: (kind: TodoKind, status: TodoStatus, withKind: boolean) => string
   bucket: (bucket: ArcoTodayBucket) => string
-  /** `planned`: the morning set today's steps, so the hint names the plan, not the first few. */
+  /** `planned`: the morning set today's steps, so the hint names the plan, not all of his. */
   bucketHint: (bucket: ArcoTodayBucket, planned: boolean) => string
 }
 
@@ -183,21 +181,20 @@ function dueOf(entry: Entry): DateKey | null {
 
 /**
  * His steps against the day: with a plan, the planned ones stay and the rest go to later; without,
- * the first few in Today's order stay. Read over the whole side of the board he is on, so a filter
- * narrows what he sees, never what the day holds.
+ * every one stays. Read over the whole side of the board he is on, so a filter narrows what he sees,
+ * never what the day holds.
  */
 function cutTheDay(entries: Entry[], today: DateKey): boolean {
-  const ready = entries.filter((entry) => entry.bucket === 'ready')
   const planned = entries.some((entry) => entry.todo.plannedFor === today)
-  const kept = planned
-    ? new Set(ready.filter((entry) => entry.todo.plannedFor === today))
-    : new Set([...ready].sort(stepOrder).slice(0, UNPLANNED_STEPS))
-  for (const entry of ready) {
-    if (!kept.has(entry)) {
+  if (!planned) {
+    return false
+  }
+  for (const entry of entries) {
+    if (entry.bucket === 'ready' && entry.todo.plannedFor !== today) {
       entry.bucket = 'later'
     }
   }
-  return planned
+  return true
 }
 
 /**

@@ -32472,7 +32472,7 @@
       "working": "Tocando",
       "workingHint": "tem frente aberta: é onde você está",
       "ready": "Seus passos",
-      "readyHint": "sem plano para hoje: os {{count}} primeiros, alta primeiro",
+      "readyHint": "sem plano para hoje: todos os seus, alta primeiro",
       "readyPlannedHint": "o dia que a morning montou",
       "chase": "Cobrar hoje",
       "chaseHint": "resposta que te devem há {{days}} dias úteis, ou chegou a data de cobrar",
