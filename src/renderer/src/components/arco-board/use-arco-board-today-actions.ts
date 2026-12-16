@@ -141,7 +141,11 @@ export function useArcoBoardTodayActions({
     })
     return result.ok ? null : result.message
   }
-  const contestTask = (todo: TodoItem, reason: string): Promise<string | null> => {
+  const contestTask = (
+    todo: TodoItem,
+    reason: string,
+    prints: readonly string[]
+  ): Promise<string | null> => {
     const since = snapshot?.stageSince?.[todo.id] ?? todo.completedAt ?? todo.createdAt
     return openFront({
       todoId: todo.id,
@@ -152,7 +156,8 @@ export function useArcoBoardTodayActions({
         todo,
         reason,
         arcoStageLabel(todoStatusOf(todo)),
-        dayMonth(dayOf(since))
+        dayMonth(dayOf(since)),
+        prints
       )
     })
   }

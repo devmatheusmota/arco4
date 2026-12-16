@@ -391,7 +391,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
             todo={contestTodo}
             open
             onOpenChange={(open) => !open && day.closeContestDialog()}
-            onContest={(reason) => day.contestTask(contestTodo, reason)}
+            onContest={(reason, prints) => day.contestTask(contestTodo, reason, prints)}
           />
         ) : null}
       </RailPageBody>

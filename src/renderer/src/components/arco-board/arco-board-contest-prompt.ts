@@ -7,13 +7,20 @@ export function arcoContestPrompt(
   todo: Pick<TodoItem, 'id' | 'title' | 'adoRef'>,
   reason: string,
   stage: string,
-  since: string
+  since: string,
+  prints: readonly string[]
 ): string {
   const id = todo.id.slice(0, 8)
   const said = reason.trim()
   return [
     `Contesto a tarefa ${id} do Arco: "${arcoDisplayTitle(todo.title)}", em "${stage}" desde ${since}.`,
     said ? `O que eu acho: ${said}` : 'Não sei se ela está certa.',
+    ...(prints.length > 0
+      ? [
+          'Anexei prints do que vi. Abra cada um antes de concluir:',
+          ...prints.map((path) => `- ${path}`)
+        ]
+      : []),
     ...arcoAdoLinks(todo.adoRef).map((link) => `${link.label}: ${link.url}`),
     '',
     'Confira se ela deveria existir, se a vez é minha e se a etapa bate com a realidade:',
