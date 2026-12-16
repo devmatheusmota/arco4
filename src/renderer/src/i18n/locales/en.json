@@ -33445,6 +33445,14 @@
     "contestReason": "What looks wrong (optional)",
     "contestReasonPlaceholder": "I already reviewed this PR",
     "contestHelp": "Opens a session that checks the task against Azure DevOps, Teams and git, and says whether it is right and why it is here. If it is wrong, the session fixes it on the board. The result goes to the task’s notes; nobody gets a message.",
-    "adoReferenceNotFound": "Couldn't find {{reference}} in Azure DevOps"
+    "adoReferenceNotFound": "Couldn't find {{reference}} in Azure DevOps",
+    "sync": "Sync",
+    "syncRunning": "Syncing",
+    "syncHint": "Runs the board sync once",
+    "syncLast": "Runs the board sync once · last run at {{time}}",
+    "syncRunningHint": "Sync running",
+    "syncRunningSince": "Sync running since {{time}}",
+    "syncFailed": "The sync failed: {{error}}",
+    "syncFailedAt": "The {{time}} sync failed: {{error}}"
   }
 }

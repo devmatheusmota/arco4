@@ -225,6 +225,9 @@ function installFakeBoard(): void {
     concludeFront: async () => ({ ok: true }),
     getEscutaInbox: async () => ({ available: true, items: escutaItems }),
     actOnEscutaItem: async () => ({ ok: true }),
+    getSyncState: async () => ({ status: 'idle', lastRunAt: now - 40 * 60_000 }),
+    startSync: async () => ({ status: 'running', startedAt: Date.now() }),
+    onSyncChanged: () => () => undefined,
     onChanged: () => () => undefined
   }
   window.api.arcoBoard = api

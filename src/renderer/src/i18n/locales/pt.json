@@ -32531,6 +32531,14 @@
     "contestReason": "O que parece errado (opcional)",
     "contestReasonPlaceholder": "Eu já revisei esse PR",
     "contestHelp": "Abre uma sessão que confere a tarefa no Azure DevOps, no Teams e no git, e diz se ela está certa e por que está aqui. Se estiver errada, a sessão corrige no quadro. O resultado fica nas notas da tarefa, e ninguém recebe mensagem.",
-    "adoReferenceNotFound": "Não achei {{reference}} no Azure DevOps"
+    "adoReferenceNotFound": "Não achei {{reference}} no Azure DevOps",
+    "sync": "Sync",
+    "syncRunning": "Sincronizando",
+    "syncHint": "Roda o sync do quadro uma vez",
+    "syncLast": "Roda o sync do quadro uma vez · última rodada às {{time}}",
+    "syncRunningHint": "Sync rodando",
+    "syncRunningSince": "Sync rodando desde {{time}}",
+    "syncFailed": "O sync falhou: {{error}}",
+    "syncFailedAt": "O sync das {{time}} falhou: {{error}}"
   }
 }

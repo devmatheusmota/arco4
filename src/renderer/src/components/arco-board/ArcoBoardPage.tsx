@@ -37,11 +37,13 @@ import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { ArcoBoardCreateDialog, type ArcoBoardNewTask } from './ArcoBoardCreateDialog'
 import { ArcoBoardOpenFrontDialog } from './ArcoBoardOpenFrontDialog'
 import { ArcoBoardSourceSwitch } from './ArcoBoardSourceSwitch'
+import { ArcoBoardSyncButton, ArcoBoardSyncFailure } from './ArcoBoardSync'
 import { ArcoBoardTaskDetail, type ArcoBoardTaskEdit } from './ArcoBoardTaskDetail'
 import { ArcoBoardTaskList } from './ArcoBoardTaskList'
 import { ArcoBoardTodaySummary } from './ArcoBoardTodaySummary'
 import { goToFront, useArcoBoardTodayActions } from './use-arco-board-today-actions'
 import { useArcoBoardSnapshot } from './use-arco-board-snapshot'
+import { useArcoBoardSync } from './use-arco-board-sync'
 
 const ALL = 'all'
 const NO_PROJECT = 'none'
@@ -72,6 +74,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
   const pageData = useAppStore((s) => s.taskPageData)
   const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
   const escuta = useEscutaInbox()
+  const sync = useArcoBoardSync()
   const [filters, setFilters] = React.useState(remembered.filters)
   const [selectedId, setSelectedId] = React.useState(remembered.selectedId)
   // A front's card opens the page on its task; every open asks again, the same task included.
@@ -187,18 +190,21 @@ export default function ArcoBoardPage(): React.JSX.Element {
         }}
         scope={<ArcoBoardSourceSwitch />}
         actions={
-          <Button
-            variant="outline"
-            size="toolbar"
-            onClick={() => {
-              setCreateRound((round) => round + 1)
-              setCreating(true)
-            }}
-            disabled={!snapshot}
-          >
-            <Plus className="size-3.5" />
-            {t('arcoBoard.newTask', 'New task')}
-          </Button>
+          <>
+            <ArcoBoardSyncButton state={sync.state} onStart={sync.start} />
+            <Button
+              variant="outline"
+              size="toolbar"
+              onClick={() => {
+                setCreateRound((round) => round + 1)
+                setCreating(true)
+              }}
+              disabled={!snapshot}
+            >
+              <Plus className="size-3.5" />
+              {t('arcoBoard.newTask', 'New task')}
+            </Button>
+          </>
         }
       />
       <ArcoBoardCreateDialog
@@ -297,6 +303,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
           </div>
         </RailPageNotice>
       ) : null}
+      <ArcoBoardSyncFailure state={sync.state} onRetry={sync.start} />
       {snapshot ? <ArcoApprovalQueue requests={snapshot.approvals ?? []} /> : null}
       {snapshot ? (
         <ArcoEscutaInbox

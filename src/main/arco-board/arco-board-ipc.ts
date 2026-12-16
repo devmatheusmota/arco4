@@ -32,6 +32,7 @@ import { deliverApprovalAnswer, noticeApprovalRequest, showBoardNotice } from '.
 import { onBoardNotice } from './board-notices'
 import { concludeFront } from './front-conclude'
 import { registerArcoBoardEscutaHandlers } from './arco-board-escuta-ipc'
+import { registerArcoBoardSyncHandlers } from './arco-board-sync-ipc'
 import { openFrontFromTask } from './arco-board-open-front'
 import { readyArcoBoard, runBoardRoute } from './board-route-runner'
 
@@ -84,6 +85,7 @@ async function copyOnClick(
 
 export function registerArcoBoardHandlers(): void {
   registerArcoBoardEscutaHandlers()
+  registerArcoBoardSyncHandlers()
   onBoardNotice(showBoardNotice)
   let revision = 0
   let pending: ReturnType<typeof setTimeout> | null = null

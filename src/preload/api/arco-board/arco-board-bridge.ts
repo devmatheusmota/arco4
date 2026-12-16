@@ -6,6 +6,10 @@ import {
   ARCO_BOARD_CHANGED_CHANNEL,
   type ArcoBoardChange
 } from '../../../shared/arco-board/arco-board-ipc-types'
+import {
+  ARCO_BOARD_SYNC_CHANNEL,
+  type ArcoBoardSyncState
+} from '../../../shared/arco-board/board-sync-state'
 
 export const arcoBoardApi = {
   getSnapshot: () => ipcRenderer.invoke('arcoBoard:getSnapshot'),
@@ -18,6 +22,14 @@ export const arcoBoardApi = {
   getEscutaInbox: () => ipcRenderer.invoke('arcoBoard:getEscutaInbox'),
   actOnEscutaItem: (itemId, action) =>
     ipcRenderer.invoke('arcoBoard:actOnEscutaItem', itemId, action),
+  getSyncState: () => ipcRenderer.invoke('arcoBoard:getSyncState'),
+  startSync: () => ipcRenderer.invoke('arcoBoard:startSync'),
+  onSyncChanged: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: ArcoBoardSyncState): void =>
+      callback(state)
+    ipcRenderer.on(ARCO_BOARD_SYNC_CHANNEL, listener)
+    return () => ipcRenderer.removeListener(ARCO_BOARD_SYNC_CHANNEL, listener)
+  },
   getAdoPullRequestReview: (ref) => ipcRenderer.invoke('arcoBoard:getAdoPullRequestReview', ref),
   onAdoPullRequestReview: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, review: ArcoAdoPullRequestReview): void =>

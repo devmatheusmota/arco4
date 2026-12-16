@@ -3,6 +3,7 @@ import type {
   ArcoAdoPullRequestReview
 } from '../../../shared/arco-board/ado-pull-request-review'
 import type { ArcoApprovalDecision } from '../../../shared/arco-board/approval-types'
+import type { ArcoBoardSyncState } from '../../../shared/arco-board/board-sync-state'
 import type {
   EscutaInbox,
   EscutaItemAction,
@@ -43,5 +44,10 @@ export type ArcoBoardApi = {
   /** The escuta's open items; `available: false` where it is not installed. */
   getEscutaInbox: () => Promise<EscutaInbox>
   actOnEscutaItem: (itemId: string, action: EscutaItemAction) => Promise<EscutaItemActionResult>
+  /** The user's board sync; `unavailable` where it does not exist on this machine. */
+  getSyncState: () => Promise<ArcoBoardSyncState>
+  /** Starts one run, or joins the run in flight; the end comes through `onSyncChanged`. */
+  startSync: () => Promise<ArcoBoardSyncState>
+  onSyncChanged: (callback: (state: ArcoBoardSyncState) => void) => () => void
   onChanged: (callback: (change: ArcoBoardChange) => void) => () => void
 }
