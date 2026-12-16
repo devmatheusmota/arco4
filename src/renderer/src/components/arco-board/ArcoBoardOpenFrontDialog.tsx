@@ -22,6 +22,7 @@ import type { BoardProject, TodoItem } from '../../../../shared/arco-board/task-
 import { arcoFrontPrompt } from './arco-board-front-prompt'
 import { arcoDisplayTitle } from './arco-board-list-model'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
+import { confirmOnEnter } from './textarea-enter-confirm'
 
 type WorktreeMode = ArcoBoardOpenFrontRequest['worktree']
 type StartMode = 'front' | 'working'
@@ -227,6 +228,7 @@ export function ArcoBoardOpenFrontDialog({
                   value={prompt}
                   disabled={submitting}
                   onChange={(event) => setPrompt(event.target.value)}
+                  onKeyDown={(event) => confirmOnEnter(event, () => void submit())}
                   variant="code"
                   className="max-h-72 min-h-32"
                 />

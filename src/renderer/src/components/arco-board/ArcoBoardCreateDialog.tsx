@@ -22,6 +22,7 @@ import {
 import type { BoardProject, TodoKind, TodoPriority } from '../../../../shared/arco-board/task-types'
 import { arcoKindLabel, arcoPriorityLabel } from './arco-board-labels'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
+import { confirmOnEnter } from './textarea-enter-confirm'
 
 const NO_PROJECT = '__none__'
 
@@ -180,6 +181,7 @@ export function ArcoBoardCreateDialog({
                 'Context, acceptance criteria, links. The agent reads this too.'
               )}
               onChange={(event) => setNotes(event.target.value)}
+              onKeyDown={(event) => confirmOnEnter(event, () => void submit())}
               className="min-h-28"
             />
           </FormField>

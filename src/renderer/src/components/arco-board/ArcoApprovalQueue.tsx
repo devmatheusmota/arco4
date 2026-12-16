@@ -10,6 +10,7 @@ import type {
   ArcoApprovalRequest
 } from '../../../../shared/arco-board/approval-types'
 import { ArcoApprovalOrigin, useApprovalFrontGone } from './ArcoApprovalOrigin'
+import { confirmOnEnter } from './textarea-enter-confirm'
 
 type Mode = 'view' | 'edit' | 'refuse'
 
@@ -63,16 +64,8 @@ export function ArcoApprovalCard({
         : { id: request.id, decision: 'refuse', note }
     )
   }
-  // Enter confirms and Shift+Enter breaks the line, as in a chat box.
-  const confirmOnEnter = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.altKey) {
-      return
-    }
-    event.preventDefault()
-    if (!event.repeat) {
-      confirm()
-    }
-  }
+  const confirmOnKey = (event: React.KeyboardEvent<HTMLTextAreaElement>) =>
+    confirmOnEnter(event, confirm)
   return (
     <article
       data-arco-approval={request.id}
@@ -100,7 +93,7 @@ export function ArcoApprovalCard({
         <Textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={confirmOnEnter}
+          onKeyDown={confirmOnKey}
           variant="code"
           className="min-h-28"
           aria-label={t('arcoBoard.approvalEditLabel', 'Text to send')}
@@ -120,7 +113,7 @@ export function ArcoApprovalCard({
         <Textarea
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          onKeyDown={confirmOnEnter}
+          onKeyDown={confirmOnKey}
           className="max-h-28 min-h-9 resize-none [field-sizing:content]"
           rows={1}
           placeholder={t('arcoBoard.approvalRefuseNote', 'Why (optional)')}

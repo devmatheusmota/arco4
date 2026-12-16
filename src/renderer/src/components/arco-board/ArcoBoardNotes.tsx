@@ -4,6 +4,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { CommentMarkdownAsync } from '@/components/comment-markdown/comment-markdown-lazy'
 import { TODO_NOTES_MAX_LENGTH } from '../../../../shared/arco-board/task-normalization'
+import { confirmOnEnter } from './textarea-enter-confirm'
 
 /** Notes rendered as markdown, with an edit mode that saves the whole text at once. */
 export function ArcoBoardNotes({
@@ -18,7 +19,7 @@ export function ArcoBoardNotes({
   const [draft, setDraft] = React.useState<string | null>(null)
   const [saving, setSaving] = React.useState(false)
   const save = async (): Promise<void> => {
-    if (draft === null || !onSave) {
+    if (draft === null || !onSave || saving) {
       return
     }
     setSaving(true)
@@ -53,7 +54,9 @@ export function ArcoBoardNotes({
                 event.preventDefault()
                 event.stopPropagation()
                 setDraft(null)
+                return
               }
+              confirmOnEnter(event, () => void save())
             }}
             placeholder={t(
               'arcoBoard.notesPlaceholder',
