@@ -2,7 +2,6 @@ import React from 'react'
 import { Check, ClipboardCopy, PencilLine, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -53,6 +52,27 @@ export function ArcoApprovalCard({
       toast.success(t('arcoBoard.approvalCopied', 'Copied to the clipboard.'))
     }
   }
+  const canConfirm = !busy && (mode !== 'edit' || draft.trim() !== '')
+  const confirm = () => {
+    if (!canConfirm) {
+      return
+    }
+    void send(
+      mode === 'edit'
+        ? { id: request.id, decision: 'edit', text: draft }
+        : { id: request.id, decision: 'refuse', note }
+    )
+  }
+  // Enter confirms and Shift+Enter breaks the line, as in a chat box.
+  const confirmOnEnter = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey) {
+      return
+    }
+    event.preventDefault()
+    if (!event.repeat) {
+      confirm()
+    }
+  }
   return (
     <article
       data-arco-approval={request.id}
@@ -80,6 +100,7 @@ export function ArcoApprovalCard({
         <Textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={confirmOnEnter}
           variant="code"
           className="min-h-28"
           aria-label={t('arcoBoard.approvalEditLabel', 'Text to send')}
@@ -96,9 +117,12 @@ export function ArcoApprovalCard({
         </pre>
       )}
       {mode === 'refuse' ? (
-        <Input
+        <Textarea
           value={note}
           onChange={(event) => setNote(event.target.value)}
+          onKeyDown={confirmOnEnter}
+          className="max-h-28 min-h-9 resize-none [field-sizing:content]"
+          rows={1}
           placeholder={t('arcoBoard.approvalRefuseNote', 'Why (optional)')}
           aria-label={t('arcoBoard.approvalRefuseNote', 'Why (optional)')}
           autoFocus
@@ -160,14 +184,8 @@ export function ArcoApprovalCard({
             <Button
               size="sm"
               variant={mode === 'refuse' ? 'destructive' : 'default'}
-              disabled={busy || (mode === 'edit' && !draft.trim())}
-              onClick={() =>
-                void send(
-                  mode === 'edit'
-                    ? { id: request.id, decision: 'edit', text: draft }
-                    : { id: request.id, decision: 'refuse', note }
-                )
-              }
+              disabled={!canConfirm}
+              onClick={confirm}
             >
               {mode === 'edit'
                 ? t('arcoBoard.approvalApproveEdited', 'Approve edited text')
