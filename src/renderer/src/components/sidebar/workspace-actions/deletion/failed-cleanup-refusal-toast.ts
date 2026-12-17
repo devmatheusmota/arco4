@@ -3,6 +3,7 @@ import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { findWorktreeByPath } from '@/store/slices/worktrees/listing/worktree-head-identity-apply'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
   parseFailedCleanupConflictPath,
   toWorktreeRemovalTarget
@@ -13,7 +14,10 @@ import { runWorktreeDeleteWithToast } from './run-worktree-delete-with-toast'
 export function showWorktreeRefusalToast(message: string): void {
   const path = parseFailedCleanupConflictPath(message)
   const leftover = path
-    ? findWorktreeByPath(getIndexedAllWorktrees(useAppStore.getState().worktreesByRepo), path)
+    ? findWorktreeByPath(
+        getIndexedAllWorktrees(selectWorktreesByRepo(useAppStore.getState())),
+        path
+      )
     : undefined
   if (!leftover) {
     toast.error(message)
