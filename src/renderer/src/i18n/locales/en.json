@@ -33420,6 +33420,8 @@
     "start": "Start",
     "startTask": "Start {{title}}",
     "openFrontOf": "Open the front of {{title}}",
+    "goToFront": "Go to front",
+    "goToFrontOf": "Go to the front of {{title}}",
     "chase": "Chase",
     "chaseTask": "Chase {{title}}",
     "startHow": "How to start",

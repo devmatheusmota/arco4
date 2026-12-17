@@ -6,6 +6,7 @@ import type {
 } from '../../../../shared/arco-board/arco-board-ipc-types'
 import type { BoardProject, TodoItem } from '../../../../shared/arco-board/task-types'
 import { escutaItems } from './arco-board-fixture-escuta'
+import { leitorFront } from './arco-board-fixture-front'
 import type { ArcoBoardApi } from '../../../../preload/api/arco-board/arco-board-api'
 import ArcoBoardPage from './ArcoBoardPage'
 
@@ -353,6 +354,19 @@ export const todayOpen = defineFixture({
       )
     )
   }
+})
+
+/** Tocando with the leitor's front open: it goes there, the migration's opens one. */
+export const todayWorking = defineFixture({
+  width: 1280,
+  store: { ...inPortuguese, worktreesByRepo: { soa: [leitorFront] } },
+  setup: installFakeBoard,
+  render: () => (
+    <div className="flex h-[560px]">
+      <ArcoBoardPage />
+    </div>
+  ),
+  interact: (frame) => showView(frame, 'Hoje')
 })
 
 export const byProject = defineFixture({

@@ -217,7 +217,7 @@ function TaskRowContent({
         {todo.completed ? '' : age}
       </span>
       <span className="flex w-28 shrink-0 justify-end">
-        <RowAction row={row} actions={actions} />
+        <RowAction row={row} actions={actions} sessionOpen={sessionOpen} />
       </span>
     </>
   )

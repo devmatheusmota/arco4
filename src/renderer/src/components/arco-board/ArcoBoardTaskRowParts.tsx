@@ -84,10 +84,13 @@ export function AdoRefs({ row }: { row: ArcoBoardTaskRow }): React.JSX.Element |
 
 export function RowAction({
   row,
-  actions
+  actions,
+  sessionOpen
 }: {
   row: ArcoBoardTaskRow
   actions: ArcoBoardRowActions
+  /** The task's front is open, so the Working button goes there instead of offering a new one. */
+  sessionOpen: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
   const title = arcoDisplayTitle(row.todo.title)
@@ -116,10 +119,16 @@ export function RowAction({
         size="toolbar"
         variant="outline"
         className="w-28"
-        aria-label={t('arcoBoard.openFrontOf', 'Open the front of {{title}}', { title })}
+        aria-label={
+          sessionOpen
+            ? t('arcoBoard.goToFrontOf', 'Go to the front of {{title}}', { title })
+            : t('arcoBoard.openFrontOf', 'Open the front of {{title}}', { title })
+        }
         onClick={stop(() => actions.onFront(row))}
       >
-        {t('arcoBoard.openFront', 'Open a front')}
+        {sessionOpen
+          ? t('arcoBoard.goToFront', 'Go to front')
+          : t('arcoBoard.openFront', 'Open a front')}
       </Button>
     )
   }

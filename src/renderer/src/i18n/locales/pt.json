@@ -32506,6 +32506,8 @@
     "start": "Começar",
     "startTask": "Começar {{title}}",
     "openFrontOf": "Abrir a frente de {{title}}",
+    "goToFront": "Ir para a frente",
+    "goToFrontOf": "Ir para a frente de {{title}}",
     "chase": "Cobrar",
     "chaseTask": "Cobrar {{title}}",
     "startHow": "Como começar",
