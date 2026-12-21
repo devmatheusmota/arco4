@@ -9,6 +9,7 @@ import { isJsonRecord } from '../../shared/arco-board/json-record'
 import { findTodoByRef } from '../../shared/arco-board/todo-ref-match'
 import type { WorkspaceAttachment } from '../../shared/worktree/types'
 import { getAzureDevOpsRepoRef } from '../azure-devops/repository-ref'
+import { verifiedAdoRefInput } from './ado-ref-verified-input'
 import type { ArcoBoard } from './arco-board'
 import { initArcoBoard } from './arco-board-instance'
 import {
@@ -35,12 +36,22 @@ export function readyArcoBoard(): Promise<ArcoBoard> {
 
 export async function runBoardRoute(
   name: BoardRouteName,
-  params: Record<string, unknown>,
+  request: Record<string, unknown>,
   caller: BoardCaller,
   options: { source?: TodoEventSource; call?: OrcaRuntimeCall } = {}
 ): Promise<BoardRouteResult> {
   const call = options.call ?? orcaRuntimeCall
   const board = await readyArcoBoard()
+  const params =
+    typeof request.adoRefInput === 'string' && request.adoRefInput
+      ? {
+          ...request,
+          adoRefInput: await verifiedAdoRefInput(
+            request.adoRefInput,
+            board.store.meta.adoDefaults ?? {}
+          )
+        }
+      : request
   const fronts = await readBoardFronts(call).catch((error: unknown) => {
     console.warn('[arco-board] could not read the fronts; routes see none', error)
     return null

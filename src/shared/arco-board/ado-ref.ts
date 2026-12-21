@@ -95,7 +95,12 @@ function mergePullRequests(
   return [...byId.values()]
 }
 
-/** PRs accumulate by id; the work item's project wins; a PR in that same project drops `project`. */
+/** Each PR with its project written out, so it survives the ref's own project changing. */
+function pullRequestsWithProject(ref: TodoAdoRef | undefined): AdoPullRequest[] {
+  return (ref?.prs ?? []).map((pr) => ({ ...pr, project: pr.project ?? ref!.project }))
+}
+
+/** PRs accumulate by id, each in its own project; the work item's project wins for the ref. */
 export function mergeAdoRef(base: TodoAdoRef | undefined, next: TodoAdoRef): TodoAdoRef {
   if (!base) {
     return next
@@ -106,13 +111,7 @@ export function mergeAdoRef(base: TodoAdoRef | undefined, next: TodoAdoRef): Tod
     project: fromWorkItem?.project ?? next.project ?? base.project,
     workItemId: next.workItemId || base.workItemId
   }
-  const prs = mergePullRequests(base.prs, next.prs).map((pr) => {
-    if (!pr.project || pr.project !== merged.project) {
-      return pr
-    }
-    const { project: _project, ...rest } = pr
-    return rest
-  })
+  const prs = mergePullRequests(pullRequestsWithProject(base), pullRequestsWithProject(next))
   if (prs.length > 0) {
     merged.prs = prs
   }
