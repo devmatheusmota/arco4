@@ -40,7 +40,6 @@ export function ArcoBoardTaskDetail({
   todo,
   projects,
   sessionOpen,
-  onFocusSession,
   onClose,
   onEdit,
   actions,
@@ -54,7 +53,6 @@ export function ArcoBoardTaskDetail({
   onSelectTask?: (todoId: string) => void
   /** Whether the task's own pane is open in this window. */
   sessionOpen: boolean
-  onFocusSession: () => void
   onClose: () => void
   /** Absent: the detail reads only. Resolves with a refusal to show, or null. */
   onEdit?: (edit: ArcoBoardTaskEdit) => Promise<string | null>
@@ -236,26 +234,19 @@ export function ArcoBoardTaskDetail({
         ) : null}
         <Field label={t('arcoBoard.field.session', 'Session')}>
           {todo.session ? (
-            <>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <TerminalSquare
-                  className={
-                    sessionOpen ? 'size-3.5 text-agent-working' : 'size-3.5 text-muted-foreground'
-                  }
-                />
-                <span className="truncate">{frontLabel(todo.session)}</span>
-                <span className="text-xs text-muted-foreground">
-                  {sessionOpen
-                    ? t('arcoBoard.sessionOpen', 'Session open')
-                    : t('arcoBoard.sessionGone', 'Session closed')}
-                </span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <TerminalSquare
+                className={
+                  sessionOpen ? 'size-3.5 text-agent-working' : 'size-3.5 text-muted-foreground'
+                }
+              />
+              <span className="truncate">{frontLabel(todo.session)}</span>
+              <span className="text-xs text-muted-foreground">
+                {sessionOpen
+                  ? t('arcoBoard.sessionOpen', 'Session open')
+                  : t('arcoBoard.sessionGone', 'Session closed')}
               </span>
-              {sessionOpen ? (
-                <Button variant="outline" size="xs" onClick={onFocusSession}>
-                  {t('arcoBoard.focusSession', 'Go to session')}
-                </Button>
-              ) : null}
-            </>
+            </span>
           ) : (
             <span className="text-muted-foreground">{t('arcoBoard.noSession', 'None')}</span>
           )}

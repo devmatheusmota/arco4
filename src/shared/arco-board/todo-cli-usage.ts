@@ -17,8 +17,8 @@ export type TodoUsageTopic =
   | 'plan'
 
 const STEP_AND_WAIT = `      --step <texto>          o proximo passo dele, com verbo ("rodar /research
-                              24522"); a linha da tela Hoje abre com ele
-      --due <AAAA-MM-DD>      prazo; no dia ou vencido, a tarefa vai para Agora
+                              24522"); a tela Hoje mostra embaixo do assunto
+      --due <AAAA-MM-DD>      prazo; no dia ou vencido, a tarefa abre Sua vez
       --wait-answer           espera a resposta de uma pergunta ou pedido dele
                               (pede --person): so isso vira Cobrar, depois de 3
                               dias uteis ou do --follow-up
@@ -109,8 +109,8 @@ ${STEP_AND_WAIT}
   orca todo ask list [--json]      os pedidos desta frente que esperam resposta
   orca todo ask cancel <id>        retira um pedido que nao vale mais`,
   plan: `  orca todo plan [<ref>...] [--add | --remove | --clear] [--json]
-      o dia que a morning montou: so essas tarefas aparecem em Seus passos, e o
-      resto do que e dele fica em Depois. Sem plano, entram todas
+      o dia que a morning montou: so essas tarefas aparecem em Sua vez, e o
+      resto do que e dele fica em Guardadas. Sem plano, entram todas
       <ref>...                monta o dia de hoje com estas tarefas (troca o plano)
       --add <ref>...          poe no dia
       --remove <ref>...       tira do dia

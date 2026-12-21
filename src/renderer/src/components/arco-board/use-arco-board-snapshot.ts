@@ -17,7 +17,7 @@ export type ArcoBoardSnapshotState = {
   snapshot: ArcoBoardSnapshot | null
   /** Set when the board could not be read; the page shows it with a retry. */
   error: string | null
-  reload: () => void
+  reload: () => Promise<void>
   runRoute: (
     route: ArcoBoardRouteName,
     params: Record<string, unknown>
@@ -30,7 +30,7 @@ function unavailableMessage(): string {
 
 const subscribe = (listener: () => void): (() => void) =>
   subscribeArcoBoardSnapshot(listener, unavailableMessage)
-const reload = (): void => reloadArcoBoardSnapshot(unavailableMessage)
+const reload = (): Promise<void> => reloadArcoBoardSnapshot(unavailableMessage)
 
 /** Reads the board from main and re-reads it after every change, its own or another pane's. */
 export function useArcoBoardSnapshot(): ArcoBoardSnapshotState {
@@ -44,7 +44,7 @@ export function useArcoBoardSnapshot(): ArcoBoardSnapshotState {
       }
       const result = await api.runRoute(route, params)
       if (result.ok) {
-        reload()
+        void reload()
       }
       return result
     },

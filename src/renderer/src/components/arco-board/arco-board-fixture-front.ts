@@ -1,6 +1,6 @@
 import type { Worktree } from '../../../../shared/worktree/types'
 
-// The leitor task's front, open, for the fixtures that show Tocando with a front to go to.
+// Open fronts for the fixtures whose rows have one to go to.
 export const leitorFront: Worktree = {
   id: 'tab-1:6f1c2a52-7d5e-4b8a-9b1a-2c3d4e5f6a7b',
   repoId: 'soa',
@@ -19,4 +19,12 @@ export const leitorFront: Worktree = {
   isPinned: false,
   sortOrder: 0,
   lastActivityAt: 1
+}
+
+export const releaseFront: Worktree = {
+  ...leitorFront,
+  id: 'soa::/work/soa/workspaces/release',
+  path: '/work/soa/workspaces/release',
+  displayName: 'release',
+  branch: 'release'
 }

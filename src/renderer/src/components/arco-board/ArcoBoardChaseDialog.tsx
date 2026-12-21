@@ -12,7 +12,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { TodoItem } from '../../../../shared/arco-board/task-types'
-import { arcoDisplayTitle } from './arco-board-list-model'
+import { arcoTaskSubject } from './arco-board-list-model'
 
 export type ArcoChaseMode = 'write' | 'recorded'
 
@@ -73,7 +73,7 @@ export function ArcoBoardChaseDialog({
               : t('arcoBoard.chase', 'Chase')}
           </DialogTitle>
           <DialogDescription>
-            <span className="block truncate">{arcoDisplayTitle(todo.title)}</span>
+            <span className="block truncate">{arcoTaskSubject(todo)}</span>
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">

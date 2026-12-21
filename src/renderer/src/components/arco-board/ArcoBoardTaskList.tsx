@@ -1,5 +1,5 @@
 import React from 'react'
-import { ChevronDown, ChevronRight, CornerDownRight, TerminalSquare } from 'lucide-react'
+import { ChevronDown, ChevronRight, CornerDownRight } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useWindowedCommandVirtualizer } from '@/lib/list-interaction/use-windowed-command-virtualizer'
 import { useTranslate } from '@/i18n/use-translate'
@@ -7,27 +7,20 @@ import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { dateOfKey, type DateKey } from '../../../../shared/arco-board/business-days'
 import { frontLabel } from '../../../../shared/arco-board/front-label'
 import {
-  arcoDisplayTitle,
+  arcoTaskSubject,
   dayOf,
   daysBetween,
   type ArcoBoardRow,
-  type ArcoBoardTaskRow,
-  type ArcoTodayBucket
+  type ArcoBoardTaskRow
 } from './arco-board-list-model'
 import { AdoRefs, RowAction, type ArcoBoardRowActions } from './ArcoBoardTaskRowParts'
-import {
-  arcoKindLabel,
-  arcoPriorityLabel,
-  arcoRowKindLabel,
-  arcoStageLabel
-} from './arco-board-labels'
-import { ArcoBoardStageDot } from './ArcoBoardStageDot'
-import type { FrontTie } from '../../../../shared/arco-board/front-identity'
+import { arcoMoveLabels } from './arco-board-labels'
+import { SECTION_OF_BUCKET } from './arco-board-today'
 
 export type { ArcoBoardRowActions } from './ArcoBoardTaskRowParts'
 
 const SECTION_HEIGHT = 44
-const TASK_HEIGHT = 44
+const TASK_HEIGHT = 56
 const INITIAL_RECT = { width: 800, height: 600 }
 const NO_PADDING = { start: 0, end: 0 }
 /** The board's reading column: wider than this, the eye loses the row between title and button. */
@@ -35,16 +28,6 @@ export const ARCO_BOARD_COLUMN = 'mx-auto w-full max-w-[1120px]'
 
 const WEEKDAY = { weekday: 'long' } as const
 const DAY_MONTH = { day: '2-digit', month: '2-digit' } as const
-
-export const TONE_DOT: Record<ArcoTodayBucket, string> = {
-  now: 'bg-jira-priority-high',
-  working: 'bg-agent-working',
-  ready: 'bg-foreground/80',
-  chase: 'bg-callout-note',
-  later: 'bg-muted-foreground/50',
-  parked: 'bg-muted-foreground/50',
-  paused: 'bg-muted-foreground/50'
-}
 
 function useDueLabel(): (due: DateKey, today: DateKey) => string {
   const t = useTranslate()
@@ -63,75 +46,87 @@ function useDueLabel(): (due: DateKey, today: DateKey) => string {
   }
 }
 
-/** What a parked row waits on, when that is not a person: another item, or an outside event. */
-function useHeldLabel(row: ArcoBoardTaskRow): string | null {
+/** Under the subject: where it lives, who or what holds it, and the next step as it was written. */
+function useDetailLine(row: ArcoBoardTaskRow, showProject: boolean): string {
   const t = useTranslate()
-  if (row.bucket !== 'parked' || !row.wait || row.wait.on === 'answer') {
-    return null
-  }
-  if (row.wait.on === 'event') {
-    return row.wait.what
-  }
-  return t('arcoBoard.afterItem', 'after {{item}}', {
-    item: row.waitItemTitle ? arcoDisplayTitle(row.waitItemTitle) : row.wait.ref
-  })
+  const { todo, bucket, wait } = row
+  const where =
+    row.projectName ??
+    (row.button === 'go' && todo.session
+      ? t('arcoBoard.frontAt', 'front: {{name}}', { name: frontLabel(todo.session) })
+      : null)
+  const mine = bucket === 'now' || bucket === 'working' || bucket === 'ready' || bucket === 'later'
+  const held =
+    bucket !== 'parked' || !wait || wait.on === 'answer'
+      ? null
+      : wait.on === 'event'
+        ? wait.what
+        : t('arcoBoard.afterItem', 'after {{item}}', { item: row.waitItemTitle ?? wait.ref })
+  const person =
+    todo.person && mine
+      ? t('arcoBoard.personFor', 'for {{person}}', { person: todo.person })
+      : todo.person
+  return [showProject ? where : null, held ?? person, todo.step].filter(Boolean).join(' · ')
 }
 
-/** Tags that only repeat the kind (`#review` on a review) say nothing the kind column does not. */
-function shownTags(row: ArcoBoardTaskRow): string[] {
-  const bucketWord = /^\s*\[([^\]]+)\]/.exec(row.todo.title)?.[1]?.trim().toLowerCase()
-  const hidden = new Set([row.kind, arcoKindLabel(row.kind).toLowerCase(), bucketWord])
-  return row.todo.tags.filter((tag) => !hidden.has(tag.toLowerCase())).slice(0, 2)
+function useWhen(row: ArcoBoardTaskRow, today: DateKey): { text: string; pressing: boolean } {
+  const t = useTranslate()
+  const dueLabel = useDueLabel()
+  const { todo, bucket, followUpDue } = row
+  const calm = (text: string) => ({ text, pressing: false })
+  if (todo.completed) {
+    return calm('')
+  }
+  if (bucket === 'now' && followUpDue) {
+    const text =
+      followUpDue < today ? t('arcoBoard.overdue', 'overdue') : t('arcoBoard.dueToday', 'due today')
+    return { text, pressing: true }
+  }
+  if (bucket === 'parked' && todo.person && followUpDue) {
+    return calm(t('arcoBoard.chaseOn', 'chase {{when}}', { when: dueLabel(followUpDue, today) }))
+  }
+  if (bucket === 'paused' && followUpDue) {
+    return calm(t('arcoBoard.backOn', 'back {{when}}', { when: dueLabel(followUpDue, today) }))
+  }
+  const days = daysBetween(dayOf(row.stageSince), today)
+  return calm(
+    days <= 0
+      ? t('arcoBoard.when.today', 'today')
+      : t('arcoBoard.daysAgo', '{{count}}d ago', { count: days })
+  )
 }
 
 function TaskRowContent({
   row,
+  moveLabel,
   showProject,
-  showStage,
-  sessionOpen,
   today,
   actions,
   current,
   onSelect
 }: {
   row: ArcoBoardTaskRow
+  moveLabel: string
   showProject: boolean
-  showStage: boolean
-  sessionOpen: boolean
   today: DateKey
   actions: ArcoBoardRowActions
   current: boolean
   onSelect: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const dueLabel = useDueLabel()
-  const { todo, kind, status, bucket } = row
-  const mine = bucket === 'now' || bucket === 'working' || bucket === 'ready'
-  const waiting = bucket === 'chase' || bucket === 'parked'
-  const quiet = bucket === 'later' || bucket === 'parked' || bucket === 'paused' || todo.completed
-  const days = daysBetween(dayOf(row.stageSince), today)
-  const age =
-    bucket === 'now' && row.followUpDue
-      ? row.followUpDue < today
-        ? t('arcoBoard.overdue', 'overdue')
-        : t('arcoBoard.dueToday', 'due today')
-      : bucket === 'parked' && todo.person && row.followUpDue
-        ? t('arcoBoard.chaseOn', 'chase {{when}}', { when: dueLabel(row.followUpDue, today) })
-        : bucket === 'paused' && row.followUpDue
-          ? t('arcoBoard.backOn', 'back {{when}}', { when: dueLabel(row.followUpDue, today) })
-          : days <= 0
-            ? t('arcoBoard.when.today', 'today')
-            : t('arcoBoard.daysAgo', '{{count}}d ago', { count: days })
-  const held = useHeldLabel(row)
-  const where =
-    row.projectName ??
-    (bucket === 'working' && todo.session
-      ? t('arcoBoard.frontAt', 'front: {{name}}', { name: frontLabel(todo.session) })
-      : null)
+  const { todo, bucket } = row
+  const quiet = !bucket || SECTION_OF_BUCKET[bucket] !== 'yours'
+  const detail = useDetailLine(row, showProject)
+  const when = useWhen(row, today)
   return (
     <>
-      <span className="w-16 shrink-0 truncate text-xs text-muted-foreground @2xl:w-20">
-        {arcoRowKindLabel(kind, status)}
+      <span
+        className={cn(
+          'w-28 shrink-0 truncate text-xs @2xl:w-32',
+          quiet ? 'text-muted-foreground' : 'font-medium text-foreground'
+        )}
+      >
+        {moveLabel}
       </span>
       <span className="flex min-w-24 flex-1 items-center gap-2">
         {row.motherTitle ? (
@@ -144,80 +139,48 @@ function TaskRowContent({
             </title>
           </CornerDownRight>
         ) : null}
-        {mine && todo.priority === 'high' ? (
-          <span className="shrink-0 rounded-sm bg-jira-priority-high/15 px-1.5 py-px text-2xs font-medium text-jira-priority-high">
-            {arcoPriorityLabel('high')}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              title={todo.title}
+              aria-current={current ? 'true' : undefined}
+              onClick={(event) => {
+                event.stopPropagation()
+                onSelect()
+              }}
+              className={cn(
+                'min-w-0 truncate rounded-sm text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                todo.completed && 'line-through',
+                quiet ? 'text-muted-foreground' : 'text-foreground'
+              )}
+            >
+              {arcoTaskSubject(todo)}
+            </button>
+            {!quiet && todo.priority === 'high' ? (
+              <span className="shrink-0 rounded-sm bg-jira-priority-high/15 px-1.5 py-px text-2xs font-medium text-jira-priority-high">
+                {t('arcoBoard.priority.high', 'High')}
+              </span>
+            ) : null}
           </span>
-        ) : null}
-        <button
-          type="button"
-          title={todo.title}
-          aria-current={current ? 'true' : undefined}
-          onClick={(event) => {
-            event.stopPropagation()
-            onSelect()
-          }}
-          className={cn(
-            'min-w-0 truncate rounded-sm text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            todo.completed && 'line-through',
-            quiet ? 'text-muted-foreground' : 'text-foreground'
-          )}
-        >
-          {todo.step || arcoDisplayTitle(todo.title)}
-        </button>
-        {todo.step ? (
-          <span className="hidden min-w-0 truncate text-xs text-muted-foreground @2xl:inline">
-            {arcoDisplayTitle(todo.title)}
-          </span>
-        ) : null}
-        {sessionOpen && bucket !== 'working' ? (
-          <TerminalSquare
-            className="size-3.5 shrink-0 text-agent-working"
-            aria-label={t('arcoBoard.sessionOpen', 'Session open')}
-          />
-        ) : null}
+          {detail ? (
+            <span title={detail} className="truncate text-xs text-muted-foreground">
+              {detail}
+            </span>
+          ) : null}
+        </span>
       </span>
-      {showStage && status !== 'done' ? (
-        <span className="hidden max-w-40 shrink-0 items-center gap-1.5 text-xs text-muted-foreground @2xl:flex">
-          <ArcoBoardStageDot status={status} kind={kind} className="size-2" />
-          <span className="truncate">{arcoStageLabel(status)}</span>
-        </span>
-      ) : null}
-      {held ? (
-        <span
-          title={held}
-          className="hidden max-w-44 shrink-0 truncate text-xs text-muted-foreground @xl:inline"
-        >
-          {held}
-        </span>
-      ) : todo.person ? (
-        <span
-          className={cn(
-            'hidden max-w-36 shrink-0 truncate text-xs @xl:inline',
-            bucket === 'chase' ? 'text-callout-note' : 'text-muted-foreground'
-          )}
-        >
-          {waiting || todo.completed
-            ? todo.person
-            : t('arcoBoard.personFor', 'for {{person}}', { person: todo.person })}
-        </span>
-      ) : null}
-      {showProject && where ? (
-        <span className="hidden max-w-36 shrink-0 truncate text-xs text-muted-foreground @2xl:inline">
-          {where}
-        </span>
-      ) : null}
-      {shownTags(row).map((tag) => (
-        <span key={tag} className="hidden shrink-0 text-xs text-muted-foreground @4xl:inline">
-          #{tag}
-        </span>
-      ))}
       <AdoRefs row={row} />
-      <span className="w-20 shrink-0 truncate text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums @3xl:w-32">
-        {todo.completed ? '' : age}
+      <span
+        className={cn(
+          'w-24 shrink-0 truncate text-right text-xs whitespace-nowrap tabular-nums @3xl:w-28',
+          when.pressing ? 'text-jira-priority-high' : 'text-muted-foreground'
+        )}
+      >
+        {when.text}
       </span>
       <span className="flex w-28 shrink-0 justify-end">
-        <RowAction row={row} actions={actions} sessionOpen={sessionOpen} />
+        <RowAction row={row} actions={actions} />
       </span>
     </>
   )
@@ -229,12 +192,9 @@ export function ArcoBoardTaskList({
   onSelect,
   onToggleSection,
   showProject,
-  showStage,
-  isSessionOpen,
   today,
   actions,
-  emptyLabel,
-  header
+  emptyLabel
 }: {
   rows: readonly ArcoBoardRow[]
   selectedId: string | null
@@ -242,15 +202,12 @@ export function ArcoBoardTaskList({
   onToggleSection: (sectionKey: string) => void
   /** Project grouping already heads the project; the other views name it on each row. */
   showProject: boolean
-  /** Project grouping names the stage on each row; Today and stage grouping head it. */
-  showStage: boolean
-  isSessionOpen: (front: FrontTie) => boolean
   today: DateKey
   actions: ArcoBoardRowActions
   emptyLabel: string
-  /** Above the rows, in the same column (the Today counts). */
-  header?: React.ReactNode
 }): React.JSX.Element {
+  const t = useTranslate()
+  const moveLabels = React.useMemo(() => arcoMoveLabels(t), [t])
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const itemKeys = React.useMemo(() => rows.map((row) => row.key), [rows])
   const selectedIndex = rows.findIndex((row) => row.type === 'task' && row.todo.id === selectedId)
@@ -265,7 +222,6 @@ export function ArcoBoardTaskList({
   })
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
-      {header ? <div className="px-(--rail-page-gutter) pt-4 pb-1">{header}</div> : null}
       {rows.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
           {emptyLabel}
@@ -309,12 +265,6 @@ export function ArcoBoardTaskList({
                   >
                     <span className="flex items-center gap-2.5">
                       <Chevron className="size-3.5 shrink-0 text-muted-foreground group-hover/section:text-foreground" />
-                      {row.tone ? (
-                        <span
-                          aria-hidden
-                          className={cn('size-2 shrink-0 rounded-full', TONE_DOT[row.tone])}
-                        />
-                      ) : null}
                       <span className="truncate text-sm font-semibold text-foreground">
                         {row.label}
                       </span>
@@ -331,7 +281,6 @@ export function ArcoBoardTaskList({
                 </div>
               )
             }
-            const owner = row.todo.session
             const current = row.todo.id === selectedId
             return (
               <div key={item.key} style={style} className="px-(--rail-page-gutter)">
@@ -349,9 +298,8 @@ export function ArcoBoardTaskList({
                 >
                   <TaskRowContent
                     row={row}
+                    moveLabel={moveLabels[row.move]}
                     showProject={showProject}
-                    showStage={showStage}
-                    sessionOpen={owner ? isSessionOpen(owner) : false}
                     today={today}
                     actions={actions}
                     current={current}

@@ -6,7 +6,7 @@ import type {
 } from '../../../../shared/arco-board/arco-board-ipc-types'
 import type { BoardProject, TodoItem } from '../../../../shared/arco-board/task-types'
 import { escutaItems } from './arco-board-fixture-escuta'
-import { leitorFront } from './arco-board-fixture-front'
+import { leitorFront, releaseFront } from './arco-board-fixture-front'
 import type { ArcoBoardApi } from '../../../../preload/api/arco-board/arco-board-api'
 import ArcoBoardPage from './ArcoBoardPage'
 
@@ -38,7 +38,25 @@ function task(id: string, fields: Partial<TodoItem>): TodoItem {
   }
 }
 
+const openFronts = { worktreesByRepo: { soa: [leitorFront, releaseFront] } }
+
 const todos: TodoItem[] = [
+  task('a0b1c2d3', {
+    title: '[RELEASE] deploy da semana',
+    kind: 'release',
+    status: 'release_assembling',
+    priority: 'high',
+    projectId: 'p-soa',
+    step: 'rodar /release-semver na branch da release',
+    dueAt: inDays(0),
+    adoRef: {
+      org: 'emr',
+      project: 'SOA',
+      workItemId: 0,
+      prs: [11650, 11651, 11652, 11653].map((id) => ({ id, repository: 'SOA' }))
+    },
+    session: { id: releaseFront.id, agent: 'claude', name: 'Release', linkedAt: at }
+  }),
   task('a1b2c3d4', {
     title: '[TASK] leitor de gabarito por empresa',
     kind: 'task',
@@ -69,7 +87,7 @@ const todos: TodoItem[] = [
     parentId: 'a1b2c3d40000000000000000'
   }),
   task('b2c3d4e5', {
-    title: '[REVIEW] PR do Fábio no MedTest',
+    title: '[REVIEW] PR 11640 trava de aparelho no MedTest',
     kind: 'review',
     status: 'review_pending',
     priority: 'high',
@@ -144,7 +162,7 @@ const todos: TodoItem[] = [
     projectId: 'p-soa'
   }),
   task('c3d4e5f6', {
-    title: '[MEU PR] permissionamento do menu lateral',
+    title: '[MEU PR] 4590 permissionamento do menu lateral',
     kind: 'pr',
     status: 'pr_waiting_review',
     priority: 'high',
@@ -236,6 +254,7 @@ function installFakeBoard(): void {
 
 export const list = defineFixture({
   width: 1280,
+  store: openFronts,
   setup: installFakeBoard,
   render: () => (
     <div className="flex h-[860px]">
@@ -247,6 +266,7 @@ export const list = defineFixture({
 
 export const detail = defineFixture({
   width: 1100,
+  store: openFronts,
   setup: installFakeBoard,
   render: () => (
     <div className="flex h-[640px]">
@@ -326,7 +346,7 @@ function clickText(root: ParentNode, selector: string, text: string): boolean {
   return Boolean(target)
 }
 
-/** Hoje in Portuguese, the folded sections open and the day's own folded to make room. */
+/** Hoje in Portuguese, the folded sections open and his own folded to make room. */
 export const todayOpen = defineFixture({
   width: 1280,
   store: inPortuguese,
@@ -338,35 +358,15 @@ export const todayOpen = defineFixture({
   ),
   interact: async (frame) => {
     await showView(frame, 'Hoje')
-    clickText(frame, '[data-arco-board-list] button[aria-expanded="true"]', 'Tocando')
-    clickText(frame, '[data-arco-board-list] button[aria-expanded="true"]', 'Seus passos')
-    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Depois')
-    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Parados')
+    clickText(frame, '[data-arco-board-list] button[aria-expanded="true"]', 'Sua vez')
+    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Esperando')
+    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Guardadas')
     await waitFor(() =>
       [...frame.querySelectorAll('[role="listitem"]')].find((item) =>
-        item.textContent?.includes('plano de saúde')
-      )
-    )
-    clickText(frame, '[data-arco-board-list] button[aria-expanded="false"]', 'Pausadas')
-    await waitFor(() =>
-      [...frame.querySelectorAll('[role="listitem"]')].find((item) =>
-        item.textContent?.includes('dotfiles')
+        item.textContent?.toLowerCase().includes('dotfiles')
       )
     )
   }
-})
-
-/** Tocando with the leitor's front open: it goes there, the migration's opens one. */
-export const todayWorking = defineFixture({
-  width: 1280,
-  store: { ...inPortuguese, worktreesByRepo: { soa: [leitorFront] } },
-  setup: installFakeBoard,
-  render: () => (
-    <div className="flex h-[560px]">
-      <ArcoBoardPage />
-    </div>
-  ),
-  interact: (frame) => showView(frame, 'Hoje')
 })
 
 export const byProject = defineFixture({
@@ -400,7 +400,7 @@ export const startWithoutProject = defineFixture({
   ),
   interact: async (frame) => {
     await showView(frame, 'Hoje')
-    frame.querySelector<HTMLButtonElement>('button[aria-label^="Começar revisar o PDI"]')?.click()
+    frame.querySelector<HTMLButtonElement>('button[aria-label^="Começar Revisar o PDI"]')?.click()
     await waitFor(() => document.querySelector('[role="dialog"]'))
   }
 })

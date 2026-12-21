@@ -1,4 +1,4 @@
-// What a Today row's button does: start (open a front, or ask how), go to the front, chase.
+// What a row's button does: start or resume (open a front, or ask how), go to the front, chase.
 import React from 'react'
 import { toast } from 'sonner'
 import type { useTranslate } from '@/i18n/use-translate'
@@ -16,6 +16,7 @@ import {
 } from '../../../../shared/arco-board/business-days'
 import type { FrontTie } from '../../../../shared/arco-board/front-identity'
 import { todoStatusOf } from '../../../../shared/arco-board/task-kinds'
+import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import type { TodoItem } from '../../../../shared/arco-board/task-types'
 import { arcoChasePrompt } from './arco-board-chase-prompt'
 import { arcoContestPrompt } from './arco-board-contest-prompt'
@@ -43,20 +44,12 @@ export function goToFront(front: FrontTie, links: TodoItem['sessions']): void {
 type Deps = {
   t: ReturnType<typeof useTranslate>
   snapshot: ArcoBoardSnapshot | null
-  reload: () => void
+  reload: () => Promise<void>
   runRoute: ArcoBoardSnapshotState['runRoute']
-  isSessionOpen: (front: FrontTie) => boolean
   today: DateKey
 }
 
-export function useArcoBoardTodayActions({
-  t,
-  snapshot,
-  reload,
-  runRoute,
-  isSessionOpen,
-  today
-}: Deps) {
+export function useArcoBoardTodayActions({ t, snapshot, reload, runRoute, today }: Deps) {
   // The task the front dialog is for; `start` offers "only mark as working" too.
   const [frontFor, setFrontFor] = React.useState<{ todoId: string; start: boolean } | null>(null)
   const [frontRound, setFrontRound] = React.useState(0)
@@ -73,7 +66,15 @@ export function useArcoBoardTodayActions({
     if (!result.ok) {
       return result.message
     }
-    reload()
+    // The row reads the front from this window's worktrees: until it lists the new one, the button
+    // would offer Start again.
+    await Promise.all([
+      reload(),
+      useAppStore
+        .getState()
+        .fetchWorktrees(getRepoIdFromWorktreeId(result.worktreeId))
+        .catch(() => false)
+    ])
     toast.success(t('arcoBoard.frontOpened', 'Front open'), {
       id: `front:${request.todoId}`,
       description: result.todo?.title,
@@ -92,9 +93,9 @@ export function useArcoBoardTodayActions({
     setFrontRound((round) => round + 1)
     setFrontFor({ todoId, start })
   }
-  const startTask = async ({ todo }: ArcoBoardTaskRow): Promise<void> => {
+  const startTask = async ({ todo, button }: ArcoBoardTaskRow): Promise<void> => {
     if (!todo.projectId) {
-      openFrontDialog(todo.id, true)
+      openFrontDialog(todo.id, button === 'start')
       return
     }
     setBusyId(todo.id)
@@ -164,11 +165,9 @@ export function useArcoBoardTodayActions({
   const rowActions: ArcoBoardRowActions = {
     busyId,
     onStart: (row: ArcoBoardTaskRow) => void startTask(row),
-    onFront: ({ todo }: ArcoBoardTaskRow) => {
-      if (todo.session && isSessionOpen(todo.session)) {
+    onGo: ({ todo }: ArcoBoardTaskRow) => {
+      if (todo.session) {
         goToFront(todo.session, todo.sessions)
-      } else {
-        openFrontDialog(todo.id, false)
       }
     },
     onChase: ({ todo }: ArcoBoardTaskRow) => setChaseFor(todo.id)

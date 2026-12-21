@@ -25,14 +25,22 @@ import {
 import {
   activeWait,
   arcoChaseDue,
+  arcoTaskSubject,
   arcoTodayBucket,
   type ArcoBoardContext,
+  type ArcoDaySection,
   type ArcoTodayBucket
 } from './arco-board-today'
+import {
+  arcoTaskButton,
+  arcoTaskMove,
+  type ArcoMove,
+  type ArcoTaskButton
+} from './arco-board-task-move'
 
 export {
-  ARCO_TODAY_BUCKETS,
   arcoDisplayTitle,
+  arcoTaskSubject,
   dayOf,
   daysBetween,
   type ArcoBoardContext,
@@ -71,8 +79,6 @@ export type ArcoBoardSectionRow = {
   hint: string
   count: number
   collapsed: boolean
-  /** The dot's colour; null for a project heading. */
-  tone: ArcoTodayBucket | null
 }
 
 export type ArcoBoardTaskRow = {
@@ -83,16 +89,18 @@ export type ArcoBoardTaskRow = {
   status: TodoStatus
   /** Null for a finished task. */
   bucket: ArcoTodayBucket | null
+  move: ArcoMove
+  button: ArcoTaskButton | null
   /** When the task entered its current stage. */
   stageSince: number
   /** Waiting on someone: the day it is due a chase; paused: the day it returns; due: its date. */
   followUpDue: DateKey | null
   projectName: string | null
-  /** The task its child front was opened from, when it is still on the board. */
+  /** The subject of the task its front was opened from, when it is still on the board. */
   motherTitle: string | null
   /** What still holds it; a closed board task holds nothing. */
   wait: TodoWait | null
-  /** The board task it waits on, by title, when it is still on the board. */
+  /** The subject of the board task it waits on, when it is still on the board. */
   waitItemTitle: string | null
   /** First and last row of its section, which the list frames as one box. */
   first: boolean
@@ -106,9 +114,8 @@ export type ArcoBoardSectionLabels = {
   noProjectHint: string
   done: string
   stage: (kind: TodoKind, status: TodoStatus, withKind: boolean) => string
-  bucket: (bucket: ArcoTodayBucket) => string
-  /** `planned`: the morning set today's steps, so the hint names the plan, not all of his. */
-  bucketHint: (bucket: ArcoTodayBucket, planned: boolean) => string
+  section: (section: ArcoDaySection) => string
+  sectionHint: (section: ArcoDaySection) => string
 }
 
 export type ArcoBoardRows = {
@@ -116,10 +123,6 @@ export type ArcoBoardRows = {
   /** Tasks that pass every filter but `showDone`. */
   hiddenDone: number
   matched: number
-  /** Open tasks that pass the filters, per Today section. */
-  summary: Record<ArcoTodayBucket, number>
-  /** Today's steps come from the morning's plan. */
-  planned: boolean
 }
 
 export const DONE_SECTION_KEY = 'done'
@@ -154,10 +157,6 @@ export function arcoBoardQueryMatcher(query: string): ((todo: TodoItem) => boole
   }
 }
 
-function emptySummary(): Record<ArcoTodayBucket, number> {
-  return { now: 0, working: 0, ready: 0, chase: 0, later: 0, parked: 0, paused: 0 }
-}
-
 function waitItemTitle(todo: TodoItem, titleOf: ReadonlyMap<string, string>): string | null {
   const wait = todoWaitOf(todo)
   return wait?.on === 'item' ? (titleOf.get(wait.ref) ?? null) : null
@@ -184,22 +183,20 @@ function dueOf(entry: Entry): DateKey | null {
  * every one stays. Read over the whole side of the board he is on, so a filter narrows what he sees,
  * never what the day holds.
  */
-function cutTheDay(entries: Entry[], today: DateKey): boolean {
-  const planned = entries.some((entry) => entry.todo.plannedFor === today)
-  if (!planned) {
-    return false
+function cutTheDay(entries: Entry[], today: DateKey): void {
+  if (!entries.some((entry) => entry.todo.plannedFor === today)) {
+    return
   }
   for (const entry of entries) {
     if (entry.bucket === 'ready' && entry.todo.plannedFor !== today) {
       entry.bucket = 'later'
     }
   }
-  return true
 }
 
 /**
  * `toggled` holds the sections he folded or unfolded against their default (Today's waiting and
- * paused sections open folded).
+ * set-aside sections open folded).
  */
 export function buildArcoBoardRows(
   todos: readonly TodoItem[],
@@ -212,10 +209,9 @@ export function buildArcoBoardRows(
   const matches = arcoBoardQueryMatcher(filters.query)
   const projectName = new Map(projects.map((project) => [project.id, project.name]))
   const projectById = new Map(projects.map((project) => [project.id, project]))
-  const titleOf = new Map(todos.map((todo) => [todo.id, todo.title]))
+  const titleOf = new Map(todos.map((todo) => [todo.id, arcoTaskSubject(todo)]))
   const open: Entry[] = []
   const done: Entry[] = []
-  const summary = emptySummary()
   const day: Entry[] = []
   for (const todo of todos) {
     if (todo.completed) {
@@ -230,7 +226,7 @@ export function buildArcoBoardRows(
     const bucket = arcoTodayBucket(todo, status, kind, since, context)
     day.push({ todo, kind, status, bucket, since, due: null })
   }
-  const planned = cutTheDay(day, context.today)
+  cutTheDay(day, context.today)
   const placed = new Map(day.map((entry) => [entry.todo.id, entry]))
   for (const todo of todos) {
     if (filters.area !== 'all' && todoArea(todo, projectById) !== filters.area) {
@@ -264,12 +260,11 @@ export function buildArcoBoardRows(
       continue
     }
     entry.due = dueOf(entry)
-    summary[entry.bucket] += 1
     open.push(entry)
   }
   const groups =
     filters.grouping === 'today'
-      ? groupByToday(open, labels, planned)
+      ? groupByToday(open, labels)
       : filters.grouping === 'stage'
         ? groupByStage(open, filters.kind, labels)
         : groupByProject(open, projects, labels)
@@ -278,7 +273,6 @@ export function buildArcoBoardRows(
       key: DONE_SECTION_KEY,
       label: labels.done,
       hint: '',
-      tone: null,
       entries: [...done].sort(recentFirst),
       foldedByDefault: false
     })
@@ -292,8 +286,7 @@ export function buildArcoBoardRows(
       label: group.label,
       hint: group.hint,
       count: group.entries.length,
-      collapsed: isCollapsed,
-      tone: group.tone
+      collapsed: isCollapsed
     })
     if (isCollapsed) {
       continue
@@ -308,6 +301,8 @@ export function buildArcoBoardRows(
         kind: entry.kind,
         status: entry.status,
         bucket: entry.bucket,
+        move: arcoTaskMove(todo, entry.kind, entry.status, entry.bucket),
+        button: arcoTaskButton(todo, entry.status, entry.bucket, context.frontOpen(todo)),
         stageSince: entry.since,
         followUpDue: entry.due,
         projectName: todo.projectId ? (projectName.get(todo.projectId) ?? null) : null,
@@ -322,8 +317,6 @@ export function buildArcoBoardRows(
   return {
     rows,
     hiddenDone: filters.showDone ? 0 : done.length,
-    matched: open.length + (filters.showDone ? done.length : 0),
-    summary,
-    planned
+    matched: open.length + (filters.showDone ? done.length : 0)
   }
 }

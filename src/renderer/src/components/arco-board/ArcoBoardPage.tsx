@@ -29,7 +29,7 @@ import { ArcoBoardContestDialog } from './ArcoBoardContestDialog'
 import { ArcoBoardDetailActions } from './ArcoBoardDetailActions'
 import { arcoKindLabel, arcoStageLabel } from './arco-board-labels'
 import { isFrontOpen, openFrontIdsKey } from './arco-board-session-target'
-import { bucketHint, bucketLabel, dayMonth, useToday } from './arco-board-today-labels'
+import { dayMonth, sectionHint, sectionLabel, useToday } from './arco-board-today-labels'
 import { ArcoApprovalQueue } from './ArcoApprovalQueue'
 import { ArcoEscutaInbox } from './ArcoEscutaInbox'
 import { useEscutaInbox } from './use-escuta-inbox'
@@ -40,7 +40,6 @@ import { ArcoBoardSourceSwitch } from './ArcoBoardSourceSwitch'
 import { ArcoBoardSyncButton, ArcoBoardSyncFailure } from './ArcoBoardSync'
 import { ArcoBoardTaskDetail, type ArcoBoardTaskEdit } from './ArcoBoardTaskDetail'
 import { ArcoBoardTaskList } from './ArcoBoardTaskList'
-import { ArcoBoardTodaySummary } from './ArcoBoardTodaySummary'
 import { goToFront, useArcoBoardTodayActions } from './use-arco-board-today-actions'
 import { useArcoBoardSnapshot } from './use-arco-board-snapshot'
 import { useArcoBoardSync } from './use-arco-board-sync'
@@ -110,8 +109,8 @@ export default function ArcoBoardPage(): React.JSX.Element {
         done: t('arcoBoard.doneSection', 'Done'),
         stage: (kind, status, withKind) =>
           withKind ? `${arcoKindLabel(kind)} · ${arcoStageLabel(status)}` : arcoStageLabel(status),
-        bucket: (bucket) => bucketLabel(t, bucket),
-        bucketHint: (bucket, planned) => bucketHint(t, bucket, planned)
+        section: (section) => sectionLabel(t, section),
+        sectionHint: (section) => sectionHint(t, section)
       },
       {
         stageSince: snapshot?.stageSince ?? {},
@@ -122,7 +121,7 @@ export default function ArcoBoardPage(): React.JSX.Element {
     )
   }, [snapshot, filters, toggled, t, today, isSessionOpen])
   const selected = snapshot?.todos.find((todo) => todo.id === selectedId) ?? null
-  const day = useArcoBoardTodayActions({ t, snapshot, reload, runRoute, isSessionOpen, today })
+  const day = useArcoBoardTodayActions({ t, snapshot, reload, runRoute, today })
   const frontTodo = snapshot?.todos.find((todo) => todo.id === day.frontFor?.todoId) ?? null
   const chaseTodo = snapshot?.todos.find((todo) => todo.id === day.chaseFor) ?? null
   const contestTodo = snapshot?.todos.find((todo) => todo.id === day.contestFor) ?? null
@@ -321,11 +320,8 @@ export default function ArcoBoardPage(): React.JSX.Element {
               onSelect={setSelectedId}
               onToggleSection={toggleSection}
               showProject={filters.grouping !== 'project'}
-              showStage={filters.grouping === 'project'}
-              isSessionOpen={isSessionOpen}
               today={today}
               actions={day.rowActions}
-              header={<ArcoBoardTodaySummary summary={listed.summary} />}
               emptyLabel={
                 filters.query
                   ? t('arcoBoard.emptySearch', 'No task matches “{{query}}”.', {
@@ -342,9 +338,6 @@ export default function ArcoBoardPage(): React.JSX.Element {
             todo={selected}
             projects={projects}
             sessionOpen={selected.session ? isSessionOpen(selected.session) : false}
-            onFocusSession={() =>
-              selected.session && goToFront(selected.session, selected.sessions)
-            }
             onClose={() => setSelectedId(null)}
             onEdit={(edit) => editTask(selected.id, edit)}
             todos={snapshot?.todos ?? []}
@@ -353,6 +346,9 @@ export default function ArcoBoardPage(): React.JSX.Element {
               <ArcoBoardDetailActions
                 todoId={selected.id}
                 sessionOpen={selected.session ? isSessionOpen(selected.session) : false}
+                onGoToFront={() =>
+                  selected.session && goToFront(selected.session, selected.sessions)
+                }
                 onOpenFront={() => day.openFrontDialog(selected.id, false)}
                 onContest={() => day.openContestDialog(selected.id)}
               />

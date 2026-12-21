@@ -8,7 +8,12 @@ import type {
   TodoStatus
 } from '../../../../shared/arco-board/task-types'
 import type { ArcoBoardSectionLabels } from './arco-board-list-model'
-import { ARCO_TODAY_BUCKETS, FOLDED_BY_DEFAULT, type ArcoTodayBucket } from './arco-board-today'
+import {
+  ARCO_DAY_SECTIONS,
+  ARCO_TODAY_BUCKETS,
+  SECTION_OF_BUCKET,
+  type ArcoTodayBucket
+} from './arco-board-today'
 
 const NO_PROJECT_KEY = 'project:none'
 
@@ -65,28 +70,27 @@ export type Group = {
   key: string
   label: string
   hint: string
-  tone: ArcoTodayBucket | null
   entries: Entry[]
   foldedByDefault: boolean
 }
 
-export function groupByToday(
-  entries: Entry[],
-  labels: ArcoBoardSectionLabels,
-  planned: boolean
-): Group[] {
-  return ARCO_TODAY_BUCKETS.flatMap((bucket) => {
-    const list = entries.filter((entry) => entry.bucket === bucket).sort(todayOrder(bucket))
+/** Three sections; inside each, the buckets in the order of the day (due first, chases last). */
+export function groupByToday(entries: Entry[], labels: ArcoBoardSectionLabels): Group[] {
+  return ARCO_DAY_SECTIONS.flatMap((section) => {
+    const list = ARCO_TODAY_BUCKETS.filter(
+      (bucket) => SECTION_OF_BUCKET[bucket] === section
+    ).flatMap((bucket) =>
+      entries.filter((entry) => entry.bucket === bucket).sort(todayOrder(bucket))
+    )
     return list.length === 0
       ? []
       : [
           {
-            key: `today:${bucket}`,
-            label: labels.bucket(bucket),
-            hint: labels.bucketHint(bucket, planned),
-            tone: bucket,
+            key: `today:${section}`,
+            label: labels.section(section),
+            hint: labels.sectionHint(section),
             entries: list,
-            foldedByDefault: FOLDED_BY_DEFAULT.has(bucket)
+            foldedByDefault: section !== 'yours'
           }
         ]
   })
@@ -109,7 +113,6 @@ export function groupByProject(
     key,
     label,
     hint,
-    tone: null,
     entries: [...list].sort(bucketThenPriority),
     foldedByDefault: false
   })
@@ -139,30 +142,27 @@ export function groupByStage(
     list.push(entry)
     byStage.set(key, list)
   }
-  const groups: Group[] = []
+  const groups: (Group & { rank: number })[] = []
   const kinds = kindFilter === 'all' ? TODO_KINDS : [kindFilter]
   for (const kind of kinds) {
     for (const status of todoKindStatuses(kind)) {
       const list = byStage.get(`${kind}:${status}`)
       if (list && status !== 'done') {
         const sorted = [...list].sort(bucketThenPriority)
-        const tone = sorted[0]?.bucket ?? null
+        const bucket = sorted[0]?.bucket ?? 'paused'
         groups.push({
           key: `stage:${kind}:${status}`,
           label: labels.stage(kind, status, kindFilter === 'all'),
-          hint: tone ? labels.bucket(tone) : '',
-          tone,
+          hint: labels.section(SECTION_OF_BUCKET[bucket]),
+          rank: BUCKET_ORDER.get(bucket) ?? 0,
           entries: sorted,
-          foldedByDefault: tone === 'paused'
+          foldedByDefault: bucket === 'paused'
         })
       }
     }
   }
   // Stages in the order of the day: what he works on first, what is set aside last.
-  return groups.sort(
-    (a, b) =>
-      (BUCKET_ORDER.get(a.tone ?? 'paused') ?? 0) - (BUCKET_ORDER.get(b.tone ?? 'paused') ?? 0)
-  )
+  return groups.sort((a, b) => a.rank - b.rank)
 }
 
 /** A child front's task right under its mother, when both are in the same group. */

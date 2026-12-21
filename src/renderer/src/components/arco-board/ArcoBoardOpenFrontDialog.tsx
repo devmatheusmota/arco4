@@ -20,7 +20,7 @@ import {
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { BoardProject, TodoItem } from '../../../../shared/arco-board/task-types'
 import { arcoFrontPrompt } from './arco-board-front-prompt'
-import { arcoDisplayTitle } from './arco-board-list-model'
+import { arcoTaskSubject } from './arco-board-list-model'
 import { ArcoBoardChoice } from './ArcoBoardChoice'
 import { confirmOnEnter } from './textarea-enter-confirm'
 
@@ -137,7 +137,7 @@ export function ArcoBoardOpenFrontDialog({
               : t('arcoBoard.openFront', 'Open a front')}
           </DialogTitle>
           <DialogDescription>
-            <span className="block truncate">{arcoDisplayTitle(todo.title)}</span>
+            <span className="block truncate">{arcoTaskSubject(todo)}</span>
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
@@ -157,7 +157,7 @@ export function ArcoBoardOpenFrontDialog({
             <p className="text-xs text-muted-foreground">
               {t(
                 'arcoBoard.markWorkingHelp',
-                'Nothing opens: the task moves to Working. For a call, a meeting, an email.'
+                'Nothing opens: the task is marked as in progress. For a call, a meeting, an email.'
               )}
             </p>
           ) : (

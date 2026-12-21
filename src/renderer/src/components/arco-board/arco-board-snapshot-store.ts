@@ -22,16 +22,16 @@ function publish(next: ArcoBoardSnapshotView): void {
   }
 }
 
-/** One read at a time; changes during it ask for exactly one more. */
-export function reloadArcoBoardSnapshot(unavailable: () => string): void {
+/** One read at a time; changes during it ask for exactly one more, which the promise waits for. */
+export function reloadArcoBoardSnapshot(unavailable: () => string): Promise<void> {
   const api = window.api.arcoBoard
   if (!api) {
     publish({ snapshot: view.snapshot, error: unavailable() })
-    return
+    return Promise.resolve()
   }
   if (inFlight) {
     again = true
-    return
+    return inFlight
   }
   const read = async (): Promise<void> => {
     do {
@@ -54,6 +54,7 @@ export function reloadArcoBoardSnapshot(unavailable: () => string): void {
   inFlight = read().finally(() => {
     inFlight = null
   })
+  return inFlight
 }
 
 /** The first reader starts the reads and the change pings; the last one stops the pings. */
@@ -64,8 +65,8 @@ export function subscribeArcoBoardSnapshot(
   listeners.add(listener)
   if (listeners.size === 1) {
     stopChanges =
-      window.api.arcoBoard?.onChanged(() => reloadArcoBoardSnapshot(unavailable)) ?? null
-    reloadArcoBoardSnapshot(unavailable)
+      window.api.arcoBoard?.onChanged(() => void reloadArcoBoardSnapshot(unavailable)) ?? null
+    void reloadArcoBoardSnapshot(unavailable)
   }
   return () => {
     listeners.delete(listener)

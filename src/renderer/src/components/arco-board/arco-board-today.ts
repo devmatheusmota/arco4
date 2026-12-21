@@ -34,8 +34,19 @@ export const ARCO_TODAY_BUCKETS: readonly ArcoTodayBucket[] = [
   'parked',
   'paused'
 ]
-/** The Today sections that open folded: nothing in them asks for a move today. */
-export const FOLDED_BY_DEFAULT = new Set<ArcoTodayBucket>(['later', 'parked', 'paused'])
+
+/** What he sees of the buckets: his move, someone else's, or neither for now. */
+export type ArcoDaySection = 'yours' | 'waiting' | 'aside'
+export const ARCO_DAY_SECTIONS: readonly ArcoDaySection[] = ['yours', 'waiting', 'aside']
+export const SECTION_OF_BUCKET: Record<ArcoTodayBucket, ArcoDaySection> = {
+  now: 'yours',
+  working: 'yours',
+  ready: 'yours',
+  chase: 'yours',
+  parked: 'waiting',
+  later: 'aside',
+  paused: 'aside'
+}
 
 /** What the rows need beyond the tasks: the history, the day, which fronts are open, closed tasks. */
 export type ArcoBoardContext = {
@@ -61,6 +72,20 @@ export function activeWait(
 /** The title without its `[BALDE]`: the board shows the kind in a column of its own. */
 export function arcoDisplayTitle(title: string): string {
   return title.replace(/^\s*\[[^\]]{1,24}\]\s*/, '') || title
+}
+
+/**
+ * The name every row shows: what the task is about, without the PR number its chip already carries
+ * and opening with a capital, unless it opens with an identifier.
+ */
+export function arcoTaskSubject(todo: Pick<TodoItem, 'title' | 'adoRef'>): string {
+  const title = arcoDisplayTitle(todo.title)
+  const numbered = /^(?:PR\s+)?[#!]?(\d{3,})\s+(?=\S)/i.exec(title)
+  const onChip = numbered && todo.adoRef?.prs?.some((pr) => String(pr.id) === numbered[1])
+  const subject = onChip ? title.slice(numbered[0].length) : title
+  return /^\p{Ll}[\p{L}-]*(?=[\s,:]|$)/u.test(subject)
+    ? subject.charAt(0).toLocaleUpperCase() + subject.slice(1)
+    : subject
 }
 
 /** The kind's own working stage, when it is not also its first one (a review starts at "to review"). */

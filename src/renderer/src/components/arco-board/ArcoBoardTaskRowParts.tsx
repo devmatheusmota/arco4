@@ -1,22 +1,25 @@
-// The parts of a board row that act: its Azure DevOps links and the button of its Today section.
+// The parts of a board row that act: its Azure DevOps links and its one button.
 import React from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { useTranslate } from '@/i18n/use-translate'
 import { arcoAdoLinks } from './arco-board-ado-links'
-import { arcoDisplayTitle, type ArcoBoardTaskRow } from './arco-board-list-model'
+import { arcoTaskSubject, type ArcoBoardTaskRow } from './arco-board-list-model'
 
 export type ArcoBoardRowActions = {
-  /** Pode atacar: open a front (or ask how, without a project). */
+  /** Open a front for the task (or ask how, without a project). */
   onStart: (row: ArcoBoardTaskRow) => void
-  /** Tocando: go to the open front, or open one. */
-  onFront: (row: ArcoBoardTaskRow) => void
-  /** Cobrar hoje: write the chase or record it. */
+  /** Go to the task's open front. */
+  onGo: (row: ArcoBoardTaskRow) => void
+  /** Write the chase or record it. */
   onChase: (row: ArcoBoardTaskRow) => void
   /** The task whose front is opening, so its button shows the wait. */
   busyId: string | null
 }
+
+/** More links than this squeeze the subject out of the row; the detail lists them all. */
+const SHOWN_REFS = 2
 
 export function AdoRefs({ row }: { row: ArcoBoardTaskRow }): React.JSX.Element | null {
   const t = useTranslate()
@@ -49,9 +52,11 @@ export function AdoRefs({ row }: { row: ArcoBoardTaskRow }): React.JSX.Element |
       url: links.get(`pr:${pr.id}`) ?? null
     })
   }
+  const rest = refs.slice(SHOWN_REFS)
   return (
-    <>
-      {refs.map((ref) =>
+    // Beside the open detail the row is too narrow for links, and the detail lists them.
+    <span className="hidden shrink-0 items-center gap-3 @3xl:flex">
+      {refs.slice(0, SHOWN_REFS).map((ref) =>
         ref.url ? (
           <button
             key={ref.key}
@@ -78,72 +83,67 @@ export function AdoRefs({ row }: { row: ArcoBoardTaskRow }): React.JSX.Element |
           </span>
         )
       )}
-    </>
+      {rest.length > 0 ? (
+        <span
+          title={rest.map((ref) => ref.label).join(' ')}
+          className="shrink-0 text-xs text-muted-foreground tabular-nums"
+        >
+          +{rest.length}
+        </span>
+      ) : null}
+    </span>
   )
 }
 
 export function RowAction({
   row,
-  actions,
-  sessionOpen
+  actions
 }: {
   row: ArcoBoardTaskRow
   actions: ArcoBoardRowActions
-  /** The task's front is open, so the Working button goes there instead of offering a new one. */
-  sessionOpen: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const title = arcoDisplayTitle(row.todo.title)
-  const stop = (run: () => void) => (event: React.MouseEvent) => {
-    event.stopPropagation()
-    run()
+  if (!row.button) {
+    return null
   }
-  if (row.bucket === 'ready' || row.bucket === 'now' || row.bucket === 'later') {
-    const busy = actions.busyId === row.todo.id
-    return (
-      <Button
-        size="toolbar"
-        className="w-28"
-        disabled={busy}
-        aria-label={t('arcoBoard.startTask', 'Start {{title}}', { title })}
-        onClick={stop(() => actions.onStart(row))}
-      >
-        {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
-        {t('arcoBoard.start', 'Start')}
-      </Button>
-    )
-  }
-  if (row.bucket === 'working') {
-    return (
-      <Button
-        size="toolbar"
-        variant="outline"
-        className="w-28"
-        aria-label={
-          sessionOpen
-            ? t('arcoBoard.goToFrontOf', 'Go to the front of {{title}}', { title })
-            : t('arcoBoard.openFrontOf', 'Open the front of {{title}}', { title })
-        }
-        onClick={stop(() => actions.onFront(row))}
-      >
-        {sessionOpen
-          ? t('arcoBoard.goToFront', 'Go to front')
-          : t('arcoBoard.openFront', 'Open a front')}
-      </Button>
-    )
-  }
-  if (row.bucket === 'chase') {
-    return (
-      <Button
-        size="toolbar"
-        variant="outline"
-        className="w-28"
-        aria-label={t('arcoBoard.chaseTask', 'Chase {{title}}', { title })}
-        onClick={stop(() => actions.onChase(row))}
-      >
-        {t('arcoBoard.chase', 'Chase')}
-      </Button>
-    )
-  }
-  return null
+  const title = arcoTaskSubject(row.todo)
+  const busy = actions.busyId === row.todo.id
+  const { label, name, run } = {
+    go: {
+      label: t('arcoBoard.goToFront', 'Go to front'),
+      name: t('arcoBoard.goToFrontOf', 'Go to the front of {{title}}', { title }),
+      run: actions.onGo
+    },
+    resume: {
+      label: t('arcoBoard.resume', 'Resume'),
+      name: t('arcoBoard.resumeTask', 'Resume {{title}}', { title }),
+      run: actions.onStart
+    },
+    start: {
+      label: t('arcoBoard.start', 'Start'),
+      name: t('arcoBoard.startTask', 'Start {{title}}', { title }),
+      run: actions.onStart
+    },
+    chase: {
+      label: t('arcoBoard.chase', 'Chase'),
+      name: t('arcoBoard.chaseTask', 'Chase {{title}}', { title }),
+      run: actions.onChase
+    }
+  }[row.button]
+  return (
+    <Button
+      size="toolbar"
+      variant="outline"
+      className="w-28"
+      disabled={busy}
+      aria-label={name}
+      onClick={(event) => {
+        event.stopPropagation()
+        run(row)
+      }}
+    >
+      {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
+      {label}
+    </Button>
+  )
 }

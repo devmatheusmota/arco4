@@ -19,8 +19,8 @@ const labels: ArcoBoardSectionLabels = {
   noProjectHint: '',
   done: '',
   stage: () => '',
-  bucket: (bucket) => bucket,
-  bucketHint: () => ''
+  section: (section) => section,
+  sectionHint: () => ''
 }
 
 function steps(count: number, plannedFor?: string): TodoItem[] {
@@ -38,7 +38,7 @@ function steps(count: number, plannedFor?: string): TodoItem[] {
 }
 
 function dayOf(todos: TodoItem[]) {
-  const { summary, planned } = buildArcoBoardRows(
+  const { rows } = buildArcoBoardRows(
     todos,
     [],
     DEFAULT_ARCO_BOARD_FILTERS,
@@ -46,13 +46,15 @@ function dayOf(todos: TodoItem[]) {
     labels,
     context
   )
-  return { ready: summary.ready, later: summary.later, planned }
+  return Object.fromEntries(
+    rows.flatMap((row) => (row.type === 'section' ? [[row.label, row.count]] : []))
+  )
 }
 
 describe('Today steps', () => {
   it('holds every step of his without a plan, and only the planned ones with one', () => {
-    expect(dayOf(steps(19))).toEqual({ ready: 19, later: 0, planned: false })
-    expect(dayOf(steps(19, TODAY))).toEqual({ ready: 2, later: 17, planned: true })
-    expect(dayOf(steps(19, '2026-12-14'))).toEqual({ ready: 19, later: 0, planned: false })
+    expect(dayOf(steps(19))).toEqual({ yours: 19 })
+    expect(dayOf(steps(19, TODAY))).toEqual({ yours: 2, aside: 17 })
+    expect(dayOf(steps(19, '2026-12-14'))).toEqual({ yours: 19 })
   })
 })

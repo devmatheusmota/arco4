@@ -16,7 +16,7 @@ import { cn } from '@/lib/class-names'
 import { NativeChatImageAttachmentPreview } from '@/components/native-chat/attachments/chips/NativeChatImageAttachmentPreview'
 import { useFeedbackImageDrop } from '@/components/sidebar/sidebar-feedback/use-feedback-image-drop'
 import type { TodoItem } from '../../../../shared/arco-board/task-types'
-import { arcoDisplayTitle } from './arco-board-list-model'
+import { arcoTaskSubject } from './arco-board-list-model'
 import { confirmOnEnter } from './textarea-enter-confirm'
 import { useContestPrints } from './use-contest-prints'
 
@@ -74,7 +74,7 @@ export function ArcoBoardContestDialog({
         <DialogHeader>
           <DialogTitle>{t('arcoBoard.contestTitle', 'Contest this task')}</DialogTitle>
           <DialogDescription>
-            <span className="block truncate">{arcoDisplayTitle(todo.title)}</span>
+            <span className="block truncate">{arcoTaskSubject(todo)}</span>
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">

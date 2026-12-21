@@ -1,5 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
+import type { useTranslate } from '@/i18n/use-translate'
+import type { ArcoMove } from './arco-board-task-move'
 import type { TodoKind, TodoPriority, TodoStatus } from '../../../../shared/arco-board/task-types'
 
 const stageLabels = createLocalizedCatalog((): Record<TodoStatus, string> => ({
@@ -53,6 +55,39 @@ const kindLabels = createLocalizedCatalog((): Record<TodoKind, string> => ({
   general: translate('arcoBoard.kind.general', 'General')
 }))
 
+/** Takes `t`, so rows already on screen change with the language. */
+export function arcoMoveLabels(t: ReturnType<typeof useTranslate>): Record<ArcoMove, string> {
+  return {
+    review: t('arcoBoard.move.review', 'Review'),
+    reviewAgain: t('arcoBoard.move.reviewAgain', 'Review again'),
+    finishPr: t('arcoBoard.move.finishPr', 'Finish PR'),
+    fixPr: t('arcoBoard.move.fixPr', 'Fix PR'),
+    completePr: t('arcoBoard.move.completePr', 'Complete PR'),
+    shipToStaging: t('arcoBoard.move.shipToStaging', 'Ship to staging'),
+    do: t('arcoBoard.move.do', 'Do'),
+    validate: t('arcoBoard.move.validate', 'Validate'),
+    refine: t('arcoBoard.move.refine', 'Refine card'),
+    writeSpec: t('arcoBoard.move.writeSpec', 'Write spec'),
+    breakDown: t('arcoBoard.move.breakDown', 'Break into tasks'),
+    buildRelease: t('arcoBoard.move.buildRelease', 'Build release'),
+    watchPipeline: t('arcoBoard.move.watchPipeline', 'Watch pipeline'),
+    closeRelease: t('arcoBoard.move.closeRelease', 'Close release'),
+    investigate: t('arcoBoard.move.investigate', 'Investigate'),
+    reply: t('arcoBoard.move.reply', 'Reply'),
+    chase: t('arcoBoard.move.chase', 'Chase'),
+    waitAuthor: t('arcoBoard.move.waitAuthor', 'Wait for author'),
+    waitReview: t('arcoBoard.move.waitReview', 'Wait for review'),
+    waitPm: t('arcoBoard.move.waitPm', 'Wait for PM'),
+    waitDecision: t('arcoBoard.move.waitDecision', 'Wait for decision'),
+    waitScope: t('arcoBoard.move.waitScope', 'Wait for scope'),
+    waitDevops: t('arcoBoard.move.waitDevops', 'Wait for DevOps'),
+    waitTesting: t('arcoBoard.move.waitTesting', 'Wait for testing'),
+    waitRequester: t('arcoBoard.move.waitRequester', 'Wait for requester'),
+    waitEscalation: t('arcoBoard.move.waitEscalation', 'Wait for escalation'),
+    waitUnblock: t('arcoBoard.move.waitUnblock', 'Wait to unblock')
+  }
+}
+
 const priorityLabels = createLocalizedCatalog((): Record<TodoPriority, string> => ({
   high: translate('arcoBoard.priority.high', 'High'),
   normal: translate('arcoBoard.priority.normal', 'Normal'),
@@ -65,11 +100,6 @@ export function arcoStageLabel(status: TodoStatus): string {
 
 export function arcoKindLabel(kind: TodoKind): string {
   return kindLabels()[kind]
-}
-
-/** A row's kind word: a re-review is its own job, so it never reads as the review already done. */
-export function arcoRowKindLabel(kind: TodoKind, status: TodoStatus): string {
-  return status === 'review_rereview' ? stageLabels()[status] : kindLabels()[kind]
 }
 
 export function arcoPriorityLabel(priority: TodoPriority): string {

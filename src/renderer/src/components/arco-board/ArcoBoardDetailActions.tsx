@@ -1,18 +1,20 @@
 import React from 'react'
-import { CircleCheckBig, MessageCircleQuestion, Play } from 'lucide-react'
+import { CircleCheckBig, MessageCircleQuestion, Play, TerminalSquare } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 
-/** The detail's buttons: open a front, conclude the one that is open, contest the task. */
+/** The detail's buttons: go to the open front and conclude it, or open one; contest the task. */
 export function ArcoBoardDetailActions({
   todoId,
   sessionOpen,
+  onGoToFront,
   onOpenFront,
   onContest
 }: {
   todoId: string
   sessionOpen: boolean
+  onGoToFront: () => void
   onOpenFront: () => void
   onContest: () => void
 }): React.JSX.Element {
@@ -30,10 +32,17 @@ export function ArcoBoardDetailActions({
   }
   return (
     <>
-      <Button size="sm" onClick={onOpenFront}>
-        <Play className="size-3.5" />
-        {t('arcoBoard.openFront', 'Open a front')}
-      </Button>
+      {sessionOpen ? (
+        <Button size="sm" onClick={onGoToFront}>
+          <TerminalSquare className="size-3.5" />
+          {t('arcoBoard.goToFront', 'Go to front')}
+        </Button>
+      ) : (
+        <Button size="sm" onClick={onOpenFront}>
+          <Play className="size-3.5" />
+          {t('arcoBoard.openFront', 'Open a front')}
+        </Button>
+      )}
       {sessionOpen ? (
         <Button
           size="sm"
