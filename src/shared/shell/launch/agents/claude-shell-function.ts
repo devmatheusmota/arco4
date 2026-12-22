@@ -6,21 +6,34 @@ import {
   CLAUDE_HOOK_PLUGIN_DIR_ENV,
   CLAUDE_MANAGED_HOOK_COMMAND_PATTERN
 } from '../../../agent-hook-listener/providers/claude/claude-hook-plugin'
+import { CLAUDE_PROJECT_ACCOUNT_ENV } from '../../../claude-project-accounts/claude-project-account-types'
 
-/** Re-read account selection on every launch in Orca-routed panes with a real claude binary. Missing/empty pointer restores the user’s config; another pane override wins. Create account homes without a login silently and preserve Anthropic auth. Refuse nonabsolute pointers rather than run under the wrong account. */
+/**
+ * Re-read account selection on every launch in Orca-routed panes with a real claude binary.
+ * Missing/empty pointer restores the user's config; another pane override wins.
+ * Create account homes without a login silently and unset CLAUDE_CODE_OAUTH_TOKEN on managed
+ * profiles (via `env -u`, which clears readonly exports too) while preserving non-OAuth Anthropic
+ * auth. Refuse nonabsolute pointers rather than run under the wrong account.
+ *
+ * Shell invariants kept out of the emitted script to preserve worker bundle budget:
+ * - `typeset -f`: a user's own claude function wins; `command -v` prints bare names (`-x` checks cwd).
+ * - Hook plugin: only attach when the config folder has no Orca hooks yet; Windows paths split on `;`.
+ *   With no CLAUDE_CONFIG_DIR, Claude reads the user's own ~/.claude, which the app never writes. It goes in through
+ *   --plugin-dir: an env.CLAUDE_CODE_PLUGIN_DIRS in settings.json replaces the exported list, dropping the hooks.
+ * - CLAUDE_PROJECT_ACCOUNT_ENV: the pane's token is its project's own account, so a managed profile keeps it.
+ * - WSL pointers start with `~/`, resolved against guest `$HOME`.
+ * - `exec` + `unset -f`: keeps Claude leading the foreground group in bash (where `exec` only runs external binaries, not `command`) and avoids zsh function recursion or hijacking (`claude` or a user `env` such as grc).
+ * - MSYS/Cygwin: exec Claude directly since exec of MSYS `env` orphans it from the pane tree; `command` (zsh: `posix_builtins`) turns a readonly error into the `env` fallback.
+ * - `mkdir -p -m 700`: matches Orca's private credentials folder mode.
+ */
 export function getPosixClaudeShellFunction(): string {
   return `__orca_claude_binary="$(unalias claude 2>/dev/null || :; command -v claude 2>/dev/null || :)"
-# Why typeset -f: a user's own claude function wins; command -v prints its bare name, which -x tests against the cwd.
 if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && -x "\${__orca_claude_binary}" ]] &&
    [[ -n "\${ORCA_CLAUDE_PROFILE_POINTER:-}" || -n "\${${CLAUDE_HOOK_PLUGIN_DIR_ENV}:-}" || "\${${ORCA_IMAGE_PROTOCOL_ENV}:-}" == '${ORCA_IMAGE_PROTOCOL_VALUE}' ]]; then
-  # Why: a config folder Orca never hooked gets Orca's hooks from its plugin; one already carrying them would post twice.
-  # Why the ~/.claude fallback: with no CLAUDE_CONFIG_DIR, Claude reads the user's own folder, which the app never writes.
-  # Why --plugin-dir: an env.CLAUDE_CODE_PLUGIN_DIRS in settings.json replaces the exported list, dropping the hooks.
   function __orca_claude_hook_plugin {
     local __orca_plugin="\${${CLAUDE_HOOK_PLUGIN_DIR_ENV}:-}" __orca_sep=':' __orca_config="\${1:-\${HOME:-}/.claude}"
     __orca_claude_plugins=
     [ -n "$__orca_plugin" ] && { [ -z "$1" ] || [ "$1" != "\${ORCA_CLAUDE_INJECTED_CONFIG_DIR:-}" ]; } || return 0
-    # Why: a Windows path means a Windows Claude, which splits this list on semicolons.
     case "$__orca_plugin" in [A-Za-z]:*) __orca_sep=';' ;; esac
     case "$__orca_sep\${CLAUDE_CODE_PLUGIN_DIRS:-}$__orca_sep" in *"$__orca_sep$__orca_plugin$__orca_sep"*) return 0 ;; esac
     [ -f "$__orca_plugin/hooks/hooks.json" ] || return 0
@@ -37,7 +50,6 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
       [ -z "$__orca_claude_plugins" ] || set -- --plugin-dir "$__orca_claude_plugins" "$@"
       command claude "$@"; return
     fi
-    # Why: a WSL pane's pointer is relative to the guest home, which the host cannot know at spawn.
     case "$__orca_claude_pointer" in '~/'*) __orca_claude_pointer="\${HOME:-}/\${__orca_claude_pointer#??}" ;; esac
     __orca_claude_home="$(cat "$__orca_claude_pointer" 2>/dev/null || :)"
     if [ -n "\${CLAUDE_CONFIG_DIR:-}" ] && [ "$CLAUDE_CONFIG_DIR" != "\${ORCA_CLAUDE_INJECTED_CONFIG_DIR:-}" ] &&
@@ -46,8 +58,6 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
       [ -z "$__orca_claude_plugins" ] || set -- --plugin-dir "$__orca_claude_plugins" "$@"
       command claude "$@"; return
     fi
-    # Why exec: bash can keep the subshell leading Claude's foreground group; zsh exec runs functions, hence unset -f.
-    # Why: Orca's value replaced the user's own at spawn, so System default restores theirs.
     if [ -z "$__orca_claude_home" ] && [ -n "\${CLAUDE_CONFIG_DIR:-}" ] && [ -n "\${ORCA_CLAUDE_USER_CONFIG_DIR:-}" ]; then
       __orca_claude_hook_plugin "$ORCA_CLAUDE_USER_CONFIG_DIR"
       ( unset ORCA_CLAUDE_INJECTED_CONFIG_DIR; export CLAUDE_CONFIG_DIR="$ORCA_CLAUDE_USER_CONFIG_DIR"
@@ -59,22 +69,28 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
         [ -z "$__orca_claude_plugins" ] || set -- --plugin-dir "$__orca_claude_plugins" "$@"; unset -f claude; exec claude "$@" ); return
     fi
     case "$__orca_claude_home" in /*|[A-Za-z]:*) ;; *) return 1 ;; esac
-    # Why -m 700: matches the folder Orca's setup creates; a credentials folder stays private.
     [ -d "$__orca_claude_home" ] || mkdir -p -m 700 -- "$__orca_claude_home" 2>/dev/null
-    ( export CLAUDE_CONFIG_DIR="$__orca_claude_home" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$__orca_claude_home"; unset -f claude; exec claude "$@" )
+    ( case "\${OSTYPE:-}" in msys*|cygwin*) [ -z "\${ZSH_VERSION:-}" ] || setopt posix_builtins
+        { [ -n "\${${CLAUDE_PROJECT_ACCOUNT_ENV}:-}" ] || command unset CLAUDE_CODE_OAUTH_TOKEN 2>/dev/null; } &&
+          command export CLAUDE_CONFIG_DIR="$__orca_claude_home" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$__orca_claude_home" 2>/dev/null &&
+          { unset -f claude; exec claude "$@"; } ;; esac
+      unset -f env 2>/dev/null || :
+      [ -z "\${${CLAUDE_PROJECT_ACCOUNT_ENV}:-}" ] || exec env CLAUDE_CONFIG_DIR="$__orca_claude_home" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$__orca_claude_home" claude "$@"
+      exec env -u CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR="$__orca_claude_home" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$__orca_claude_home" claude "$@" )
   }
 fi
 unset __orca_claude_binary
 `
 }
 
-/** Leading newline separates the preceding codex fragment, which has no trailing newline. */
+/**
+ * Leading newline separates the preceding codex fragment, which has no trailing newline.
+ * Uses `command env` because a user `env` function (e.g. grc's) pipes stdout and puts Claude in --print mode.
+ */
 export function getFishClaudeShellFunction(): string {
   return `
 set -l __orca_claude_type (type -t claude 2>/dev/null)
 if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_POINTER"; or test -n "$${CLAUDE_HOOK_PLUGIN_DIR_ENV}"; or test "$${ORCA_IMAGE_PROTOCOL_ENV}" = '${ORCA_IMAGE_PROTOCOL_VALUE}'; end
-  # Why: a config folder Orca never hooked gets Orca's hooks from its plugin; one already carrying them would post twice.
-  # Why the ~/.claude fallback: with no CLAUDE_CONFIG_DIR, Claude reads the user's own folder, which the app never writes.
   function __orca_claude_hook_plugin
     set -l plugin "$${CLAUDE_HOOK_PLUGIN_DIR_ENV}"
     set -l config "$argv[1]"
@@ -95,7 +111,6 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
       command claude $plugin_args $argv
       return $status
     end
-    # Why: a WSL pane's pointer is relative to the guest home, which the host cannot know at spawn.
     set -l pointer (string replace -r '^~/' "$HOME/" -- "$ORCA_CLAUDE_PROFILE_POINTER")
     set -l profile (cat "$pointer" 2>/dev/null)
     set -l own (string trim -r -c / -- "$ORCA_CLAUDE_USER_CONFIG_DIR")
@@ -105,7 +120,6 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
       command claude $plugin_args $argv
       return $status
     end
-    # Why command env: a user env function (e.g. grc's) pipes stdout, so Claude would start in --print mode.
     if test -z "$profile"; and test -n "$CLAUDE_CONFIG_DIR"; and test -n "$ORCA_CLAUDE_USER_CONFIG_DIR"
       set -l plugin_args (__orca_claude_hook_plugin "$ORCA_CLAUDE_USER_CONFIG_DIR")
       command env -u ORCA_CLAUDE_INJECTED_CONFIG_DIR CLAUDE_CONFIG_DIR="$ORCA_CLAUDE_USER_CONFIG_DIR" claude $plugin_args $argv
@@ -120,19 +134,26 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
       return 1
     end
     test -d "$profile"; or mkdir -p -m 700 -- "$profile" 2>/dev/null
-    command env CLAUDE_CONFIG_DIR="$profile" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$profile" claude $argv
+    set -l inherited CLAUDE_CODE_OAUTH_TOKEN
+    test -n "$${CLAUDE_PROJECT_ACCOUNT_ENV}"; and set inherited
+    command env -u$inherited CLAUDE_CONFIG_DIR="$profile" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$profile" claude $argv
   end
 end
 set -e __orca_claude_type
 `
 }
 
+/**
+ * PowerShell wrapper: normalizes Windows path separators when comparing user config dir,
+ * preserves pane-local overrides, attaches Orca's hook plugin when absent, and restores env via
+ * `Remove-Item` (on .NET 9+, setting `$null` writes `""` instead of deleting the env var).
+ */
 export function getPowerShellClaudeShellFunction(): string {
   return `$orcaClaudeCommand = Get-Command claude -ErrorAction SilentlyContinue | Select-Object -First 1
 if (($env:ORCA_CLAUDE_PROFILE_POINTER -or $env:${CLAUDE_HOOK_PLUGIN_DIR_ENV} -or $env:${ORCA_IMAGE_PROTOCOL_ENV} -ceq '${ORCA_IMAGE_PROTOCOL_VALUE}') -and $orcaClaudeCommand -and
     $orcaClaudeCommand.CommandType -in @("Application", "ExternalScript")) {
 function Global:claude {
-    $names = @('CLAUDE_CONFIG_DIR', 'ORCA_CLAUDE_INJECTED_CONFIG_DIR', 'CLAUDE_CODE_FORCE_TERMINAL_IMAGES')
+    $names = @('CLAUDE_CONFIG_DIR', 'ORCA_CLAUDE_INJECTED_CONFIG_DIR', 'CLAUDE_CODE_FORCE_TERMINAL_IMAGES', 'CLAUDE_CODE_OAUTH_TOKEN')
     $saved = @{}
     foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
     try {
@@ -143,12 +164,10 @@ function Global:claude {
         if ($env:ORCA_CLAUDE_PROFILE_POINTER -and (Test-Path -LiteralPath $env:ORCA_CLAUDE_PROFILE_POINTER -PathType Leaf)) {
             $orcaClaudeHome = [IO.File]::ReadAllText($env:ORCA_CLAUDE_PROFILE_POINTER).TrimEnd()
         }
-        # Why the separator swap: Windows names one folder with either separator.
         $own = ("$env:ORCA_CLAUDE_USER_CONFIG_DIR" -replace '/', '\\').TrimEnd('\\')
         if (-not $env:ORCA_CLAUDE_PROFILE_POINTER -or (
             $env:CLAUDE_CONFIG_DIR -and $env:CLAUDE_CONFIG_DIR -ne $env:ORCA_CLAUDE_INJECTED_CONFIG_DIR -and
             (-not $own -or ("$env:CLAUDE_CONFIG_DIR" -replace '/', '\\').TrimEnd('\\') -ne $own))) {
-            # A value set in this pane, other than the user's own, wins.
         } elseif (-not $orcaClaudeHome) {
             Remove-Item Env:ORCA_CLAUDE_INJECTED_CONFIG_DIR -ErrorAction SilentlyContinue
             if ($env:CLAUDE_CONFIG_DIR -and $env:ORCA_CLAUDE_USER_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR = $env:ORCA_CLAUDE_USER_CONFIG_DIR }
@@ -158,10 +177,10 @@ function Global:claude {
             return
         } else {
             if (-not [IO.Directory]::Exists($orcaClaudeHome)) { $null = New-Item -ItemType Directory -Path $orcaClaudeHome -Force -ErrorAction SilentlyContinue }
+            if (-not $env:${CLAUDE_PROJECT_ACCOUNT_ENV}) { Remove-Item Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue }
             $env:CLAUDE_CONFIG_DIR = $orcaClaudeHome
             $env:ORCA_CLAUDE_INJECTED_CONFIG_DIR = $orcaClaudeHome
         }
-        # Why: a config folder Orca never hooked gets Orca's hooks from its plugin; one already carrying them would post twice.
         $orcaPlugin = $env:${CLAUDE_HOOK_PLUGIN_DIR_ENV}
         $orcaConfig = $env:CLAUDE_CONFIG_DIR
         $orcaInjected = $orcaConfig -and $orcaConfig -eq $env:ORCA_CLAUDE_INJECTED_CONFIG_DIR
@@ -182,7 +201,6 @@ function Global:claude {
         $global:LASTEXITCODE = $LASTEXITCODE
     } catch { $global:LASTEXITCODE = 1; Write-Error $_ -ErrorAction Continue }
     finally {
-        # Why Remove-Item: on .NET 9+ a $null value (passed as "") creates the variable empty instead of deleting it.
         foreach ($name in $names) {
             if ($null -eq $saved[$name]) { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue }
             else { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }

@@ -1,57 +1,23 @@
+import type { CSSProperties } from 'react'
 import { defaultRangeExtractor } from '@tanstack/react-virtual'
 import type { Range, VirtualItem } from '@tanstack/react-virtual'
-import { PINNED_GROUP_KEY } from '../../../../../../shared/sidebar-list/sections/group-keys'
 import type { RenderRow } from '../listing/render-row'
+import {
+  estimateProjectHeaderRowSize,
+  isProjectSectionHeader,
+  PROJECT_HEADER_ROW_HEIGHT,
+  SECONDARY_GROUP_HEADER_TOP_MARGIN,
+  shouldUseHeaderTopSpacing
+} from './project-header-row-spacing'
 
 export const GROUP_HEADER_ROW_HEIGHT = 28
-// Project headers (h-8) carry a 20px mark; only a 2px gap separates them from their first workspace.
-export const PROJECT_HEADER_ROW_HEIGHT = 32
-const PROJECT_HEADER_BOTTOM_GAP = 2
-// Space above a divided project header: 7px, the 1px divider, then 8px (see SectionHeader).
-export const PROJECT_HEADER_DIVIDER_SPACING = 16
 // Why: HostSectionHeader wraps its h-8 (32px) card in pt-1 (4px), so the row is 36px.
 export const HOST_HEADER_ROW_HEIGHT = 36
 export const WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP = 0
-const SECONDARY_GROUP_HEADER_TOP_MARGIN = 4
 const IMPORTED_WORKTREES_LINE_ROW_HEIGHT = 36
 const PENDING_CREATION_ROW_HEIGHT = 56
 const FOLDER_WORKSPACE_ROW_HEIGHT = 64
-
-export function shouldUseHeaderTopSpacing(args: {
-  rows: readonly RenderRow[]
-  index: number
-  firstHeaderIndex: number
-}): boolean {
-  const previousRenderRow = args.rows[args.index - 1]
-  const followsCollapsedPinnedHeader =
-    previousRenderRow?.type === 'header' && previousRenderRow.key === PINNED_GROUP_KEY
-  return args.index !== args.firstHeaderIndex && !followsCollapsedPinnedHeader
-}
-
-export function isProjectSectionHeader(row: RenderRow | undefined): boolean {
-  return row?.type === 'header' && row.icon.kind === 'project'
-}
-
-/** A project header after other content gets a divider; not the first, nor one opening its group or host. */
-export function shouldDrawProjectHeaderDivider(args: {
-  rows: readonly RenderRow[]
-  index: number
-  firstHeaderIndex: number
-}): boolean {
-  const row = args.rows[args.index]
-  if (!isProjectSectionHeader(row) || !shouldUseHeaderTopSpacing(args)) {
-    return false
-  }
-  const previous = args.rows[args.index - 1]
-  if (previous?.type === 'host-header') {
-    return false
-  }
-  return !(
-    previous?.type === 'header' &&
-    row?.type === 'header' &&
-    (previous.projectGroupDepth ?? 0) < (row.projectGroupDepth ?? 0)
-  )
-}
+const PROJECT_WINDOW_MARKER_ROW_HEIGHT = 36
 
 export function estimateRenderRowSize(
   rows: readonly RenderRow[],
@@ -74,16 +40,7 @@ export function estimateRenderRowSize(
     )
   }
   if (isProjectSectionHeader(row)) {
-    const spacing = { rows, index, firstHeaderIndex }
-    return (
-      PROJECT_HEADER_ROW_HEIGHT +
-      PROJECT_HEADER_BOTTOM_GAP +
-      (shouldDrawProjectHeaderDivider(spacing)
-        ? PROJECT_HEADER_DIVIDER_SPACING
-        : shouldUseHeaderTopSpacing(spacing)
-          ? SECONDARY_GROUP_HEADER_TOP_MARGIN
-          : 0)
-    )
+    return estimateProjectHeaderRowSize({ rows, index, firstHeaderIndex })
   }
   if (row?.type === 'header') {
     return (
@@ -106,6 +63,9 @@ export function estimateRenderRowSize(
   }
   if (row?.type === 'folder-workspace') {
     return FOLDER_WORKSPACE_ROW_HEIGHT
+  }
+  if (row?.type === 'project-window-marker') {
+    return PROJECT_WINDOW_MARKER_ROW_HEIGHT
   }
   return 116
 }
@@ -168,11 +128,42 @@ export function getStickyHeaderIndexes(rows: readonly RenderRow[]): number[] {
 // Keep pinned host height in sync with HostSectionHeader; its group tier pins one pixel up.
 export const HOST_STICKY_PINNED_HEIGHT = HOST_HEADER_ROW_HEIGHT
 
+/** Scroll offsets over which the next sticky header pushes a pinned one out of its slot. */
+export type StickyPushRange = { start: number; end: number }
+
 export type ActiveStickyIndexes = {
   /** Pinned host card (tier 1), or null outside host sections. */
   hostIndex: number | null
   /** Pinned group header (tier 2), offset below the host when one is pinned. */
   groupIndex: number | null
+  hostPush: StickyPushRange | null
+  groupPush: StickyPushRange | null
+}
+
+// Why: a scroll-driven animation (main.css) pushes the pinned header out on the compositor, with no per-scroll JS or React render.
+export function getStickyHeaderRowProps(
+  item: Pick<VirtualItem, 'start' | 'size'>,
+  pinned: boolean,
+  push: StickyPushRange | null
+): Record<`data-worktree-virtual-row-${'start' | 'size'}`, number> & {
+  style?: CSSProperties
+  'data-worktree-sticky-push'?: ''
+} {
+  const slot = {
+    'data-worktree-virtual-row-start': item.start,
+    'data-worktree-virtual-row-size': item.size
+  }
+  if (!pinned) {
+    return { ...slot, style: { transform: getVirtualRowTransform(item.start) } }
+  }
+  if (!push) {
+    return slot
+  }
+  const style: CSSProperties & Record<`--${string}`, string> = {
+    '--worktree-sticky-push-range': `${push.start}px ${push.end}px`,
+    '--worktree-sticky-push': `${push.start - push.end}px`
+  }
+  return { ...slot, style, 'data-worktree-sticky-push': '' }
 }
 
 function getHostStickyIndexes(rows: readonly RenderRow[], sticky: readonly number[]): number[] {
@@ -187,8 +178,17 @@ export function getActiveStickyIndexesForScroll(args: {
   stickyHeaderIndexes: readonly number[]
   virtualItems: readonly VirtualItem[]
 }): ActiveStickyIndexes {
+  if (args.stickyHeaderIndexes.length === 0) {
+    return { hostIndex: null, groupIndex: null, hostPush: null, groupPush: null }
+  }
   const hostIndexes = getHostStickyIndexes(args.rows, args.stickyHeaderIndexes)
-  const virtualItemsByIndex = new Map(args.virtualItems.map((item) => [item.index, item]))
+  const virtualItemsByIndex = new Map<number, VirtualItem>()
+  for (const item of args.virtualItems) {
+    const row = args.rows[item.index]
+    if (row?.type === 'host-header' || row?.type === 'header') {
+      virtualItemsByIndex.set(item.index, item)
+    }
+  }
 
   const resolveWithHandoff = (
     candidates: readonly number[],
@@ -251,7 +251,31 @@ export function getActiveStickyIndexesForScroll(args: {
     hostIndex === null
   )
 
-  return { hostIndex, groupIndex }
+  // An incoming host (z-30) paints over the pinned headers, leaving a strip of the outgoing label above it.
+  // Incoming groups slide under the pinned tiers instead; pushing for them would expose the incoming group
+  // under the host until a range render re-pins it.
+  const pushBy = (nextHost: number | null, pinnedBottom: number) => {
+    const next = nextHost === null ? undefined : virtualItemsByIndex.get(nextHost)
+    return next ? { start: next.start - pinnedBottom, end: next.start } : null
+  }
+  const hostPush = pushBy(nextHostIndex, HOST_STICKY_PINNED_HEIGHT)
+  // Not nextHostIndex: a global group above the first host pins with no host, and that host still pushes it.
+  const nextStickyAfterGroup =
+    groupIndex === null
+      ? undefined
+      : args.stickyHeaderIndexes[args.stickyHeaderIndexes.indexOf(groupIndex) + 1]
+  const groupPush =
+    nextStickyAfterGroup !== undefined && args.rows[nextStickyAfterGroup]?.type === 'host-header'
+      ? pushBy(
+          nextStickyAfterGroup,
+          (hostIndex !== null ? HOST_STICKY_PINNED_HEIGHT : 0) +
+            (isProjectSectionHeader(args.rows[groupIndex ?? -1])
+              ? PROJECT_HEADER_ROW_HEIGHT
+              : GROUP_HEADER_ROW_HEIGHT)
+        )
+      : null
+
+  return { hostIndex, groupIndex, hostPush, groupPush }
 }
 
 export function getActiveStickyHeaderIndex(
@@ -283,29 +307,24 @@ export function extractWorktreeVirtualRowIndexes(args: {
   stickyHeaderIndexes: readonly number[]
   rows?: readonly RenderRow[]
 }): number[] {
-  const activeStickyHeaderIndex = getActiveStickyHeaderIndex(
-    args.stickyHeaderIndexes,
-    args.range.startIndex
-  )
-  if (activeStickyHeaderIndex === null) {
+  const active = getActiveStickyHeaderIndex(args.stickyHeaderIndexes, args.range.startIndex)
+  if (active === null) {
     return defaultRangeExtractor(args.range)
   }
 
-  const previousStickyHeaderIndex = getPreviousStickyHeaderIndex(
-    args.stickyHeaderIndexes,
-    activeStickyHeaderIndex
-  )
+  const previous = getPreviousStickyHeaderIndex(args.stickyHeaderIndexes, active)
   // Keep the pinned host mounted even when it is far above the visible group range.
   const hostIndexes = args.rows ? getHostStickyIndexes(args.rows, args.stickyHeaderIndexes) : []
-  const activeHostIndex = getActiveStickyHeaderIndex(hostIndexes, args.range.startIndex)
-  return Array.from(
-    new Set([
-      activeStickyHeaderIndex,
-      ...(previousStickyHeaderIndex === null ? [] : [previousStickyHeaderIndex]),
-      ...(activeHostIndex === null ? [] : [activeHostIndex]),
-      ...defaultRangeExtractor(args.range)
-    ])
-  ).sort((a, b) => a - b)
+  const host = getActiveStickyHeaderIndex(hostIndexes, args.range.startIndex)
+  const indexes = defaultRangeExtractor(args.range)
+  const missing: number[] = []
+  // The host is either one of the two sticky headers or earlier than both.
+  for (const index of [active, previous, host]) {
+    if (index !== null && index < (missing[0] ?? indexes[0] ?? Number.POSITIVE_INFINITY)) {
+      missing.unshift(index)
+    }
+  }
+  return missing.length === 0 ? indexes : missing.concat(indexes)
 }
 
 export function getActiveStickyHeaderIndexForScroll(args: {
@@ -320,12 +339,8 @@ export function getActiveStickyHeaderIndexForScroll(args: {
   }
 
   const candidate = args.virtualItems.find((item) => item.index === candidateIndex)
-  if (!candidate) {
-    return candidateIndex
-  }
-
   // Pin as the header reaches the top; waiting for its spacer would leave the previous header covering it.
-  if (args.scrollOffset >= candidate.start) {
+  if (!candidate || args.scrollOffset >= candidate.start) {
     return candidateIndex
   }
 

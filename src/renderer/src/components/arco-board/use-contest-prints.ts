@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import { useMountedRef } from '@/hooks/useMountedRef'
-import { formatClipboardImagePasteError } from '@/components/terminal-pane/input/paste/terminal-pane-paste-execution'
+import { formatClipboardImagePasteError } from '@/components/terminal-pane/input/paste/terminal-paste-errors'
 import { useNativeChatComposerAttachmentPreviews } from '@/components/native-chat/attachments/chips/use-native-chat-composer-attachment-previews'
 import type { NativeChatComposerImageAttachment } from '@/components/native-chat/attachments/chips/native-chat-image-attachment'
 import { clipboardEventImageFile } from '../../../../shared/native-chat/input/composer/native-chat-clipboard-event'

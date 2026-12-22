@@ -1,4 +1,5 @@
-import { HOST_STICKY_PINNED_HEIGHT, PROJECT_HEADER_ROW_HEIGHT } from '../viewport/virtual-rows'
+import { HOST_STICKY_PINNED_HEIGHT } from '../viewport/virtual-rows'
+import { PROJECT_HEADER_ROW_HEIGHT } from '../viewport/project-header-row-spacing'
 import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
 import {
   requestVirtualizedScrollAnchorRecord,

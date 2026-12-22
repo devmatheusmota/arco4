@@ -16,6 +16,10 @@ import type {
   ProviderRequestId
 } from '../../../shared/worktree/catalog/detected-worktree-provider-contract'
 import type { NestedWorktreeRemovalApproval } from '../../../shared/worktree/removal/nested-removal'
+import type {
+  ArchiveHookOverride,
+  ArchiveHookSkipped
+} from '../../../shared/worktree/removal/archive-hook-removal-gate'
 import type { WorktreeRemovalRefusedReply } from '../../../shared/worktree/removal/structured-session-teardown-refusal'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type {
@@ -132,6 +136,7 @@ export type WorktreeApi = {
     // Waives a failed hook, unlike skipArchive; force does not imply this approval.
     allowFailedArchiveHook?: boolean
     snapshotPruneBatchId?: string
+    requireMissingCheckout?: boolean
   }) => Promise<RemoveWorktreeResult | WorktreeRemovalRefusedReply>
   /** Deletes a failed local removal's trash folder with administrator rights; retry the removal after. */
   deleteFailedRemovalTrashAsAdmin: (args: {
@@ -242,7 +247,14 @@ export type FolderWorkspacesApi = {
     folderWorkspaceId: string
     runHooks?: boolean
     allowFailedArchiveHook?: boolean
-  }) => Promise<boolean>
+  }) => Promise<
+    | boolean
+    | {
+        deleted: boolean
+        archiveHookOverride?: ArchiveHookOverride
+        archiveHookSkipped?: ArchiveHookSkipped
+      }
+  >
 }
 
 export type SparsePresetsApi = {

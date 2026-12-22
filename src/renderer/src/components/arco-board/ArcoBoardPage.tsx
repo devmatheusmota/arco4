@@ -7,7 +7,8 @@ import { RailPageHeader } from '@/components/rail-page/RailPageHeader'
 import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
 import { RailPageToolbar, RailPageViews } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { TODO_KINDS } from '../../../../shared/arco-board/task-kinds'
 import type { FrontTie } from '../../../../shared/arco-board/front-identity'
@@ -66,11 +67,11 @@ let remembered: { filters: ArcoBoardFilters; selectedId: string | null; toggled:
 
 export default function ArcoBoardPage(): React.JSX.Element {
   const t = useTranslate()
-  const closeTaskPage = useAppStore((s) => s.closeTaskPage)
-  const frontIdsKey = useAppStore((s) =>
+  const { closeTaskPage } = appStoreActions
+  const frontIdsKey = useAppStoreFields(['worktreesByRepo', 'tabsByWorktree'], (s) =>
     openFrontIdsKey(selectWorktreesByRepo(s), s.tabsByWorktree)
   )
-  const pageData = useAppStore((s) => s.taskPageData)
+  const pageData = useAppStoreKey('taskPageData')
   const { snapshot, error, reload, runRoute } = useArcoBoardSnapshot()
   const escuta = useEscutaInbox()
   const sync = useArcoBoardSync()

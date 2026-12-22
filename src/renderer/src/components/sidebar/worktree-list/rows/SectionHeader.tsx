@@ -18,18 +18,20 @@ import { PINNED_GROUP_KEY } from '../../../../../../shared/sidebar-list/sections
 import '../../workspace-status/presentation/workspace-status'
 import { getWorkspaceStatusFromGroupKey } from '../../../../../../shared/workspace/status/workspace-statuses'
 import { translateWorkspaceStatusHeaderLabel } from '../../workspace-status/presentation/workspace-board-status-label'
-import { getVirtualRowTransform } from '../viewport/virtual-rows'
-import { getSidebarHeaderVisual } from './header-visuals'
+import { getStickyHeaderRowProps, type StickyPushRange } from '../viewport/virtual-rows'
+import { canCollapseSectionHeader, getSidebarHeaderVisual } from './header-visuals'
 import { resolveProjectGroupHeaderColor } from './project-header-color'
 import {
   getProjectHeaderPaddingLeft,
   PINNED_SECTION_HEADER_PADDING_LEFT,
   WORKTREE_SECTION_HEADER_PADDING_LEFT
 } from './indentation'
-import WorktreeContextMenu from '../../workspace-actions/context-menu/WorktreeContextMenu'
 import { ProjectHeaderMainBranch, ProjectHeaderMainSignals } from './ProjectHeaderMainSignals'
-import { FolderPathStatusIndicator } from './FolderPathStatusIndicator'
-import { RepoScanUnavailableIndicator } from './RepoScanUnavailableIndicator'
+import {
+  folderBackedProjectGroupOf,
+  folderBackedProjectGroupPathStatus
+} from './section-header-folder-group'
+import { SectionHeaderHostIndicators, SectionHeaderMenu } from './section-header-scope'
 import { CollapsedRepoFrontSignal } from './CollapsedRepoFrontSignal'
 import {
   handleSectionHeaderKeyDown,
@@ -53,6 +55,7 @@ export function renderWorktreeSectionHeaderRow(
     vItem: VirtualItem
     isActiveStickyHeader: boolean
     hasStickyHost: boolean
+    stickyPush: StickyPushRange | null
     hasHeaderTopSpacing: boolean
     /** A hairline above a project header that follows another project's content. */
     hasProjectHeaderDivider?: boolean
@@ -113,9 +116,10 @@ export function renderWorktreeSectionHeaderRow(
     headerDrag.canReorderRepoHeaders &&
     projectIdForHeader &&
     repoHeaderBucketKey &&
-    (rootProjectHeaderCount !== undefined
-      ? rootProjectHeaderCount > 1
-      : (headerDrag.sidebarRepoHeaderIdsByBucket.get(repoHeaderBucketKey)?.length ?? 0) > 1)
+    (window.api?.ownership?.dropTarget ||
+      (rootProjectHeaderCount !== undefined
+        ? rootProjectHeaderCount > 1
+        : (headerDrag.sidebarRepoHeaderIdsByBucket.get(repoHeaderBucketKey)?.length ?? 0) > 1))
   )
   const isDraggableProjectGroupHeader = Boolean(
     headerDrag.canReorderProjectGroupHeaders &&
@@ -158,20 +162,8 @@ export function renderWorktreeSectionHeaderRow(
     headerKey: row.key,
     badgeColor: row.repo?.badgeColor
   })
-  const folderBackedProjectGroup =
-    isProjectGroupHeader &&
-    !row.repo &&
-    row.projectGroup &&
-    'parentPath' in row.projectGroup &&
-    row.projectGroup.parentPath
-      ? row.projectGroup
-      : null
-  const projectGroupPathStatus = folderBackedProjectGroup
-    ? ctx.getCachedFolderWorkspacePathStatus({
-        scope: 'project-group',
-        projectGroupId: folderBackedProjectGroup.id
-      })
-    : null
+  const folderBackedProjectGroup = folderBackedProjectGroupOf(row, isProjectGroupHeader)
+  const projectGroupPathStatus = folderBackedProjectGroupPathStatus(ctx, folderBackedProjectGroup)
   const collapseKey = row.collapseKey ?? row.key
   const isHeaderCollapsed = ctx.collapsedGroups.has(collapseKey)
   const canToggle = args.collapsibleHeaderKeys.has(collapseKey) || isHeaderCollapsed
@@ -182,10 +174,10 @@ export function renderWorktreeSectionHeaderRow(
     mainWorktree && !event.altKey
       ? openProjectHeaderMain(ctx, row, mainWorktree)
       : toggleHeader(event)
-  // Why: repo/project/status/pinned share compact section chrome; flat "All" stays a simple label.
-  const showHeaderCollapseAffordance =
-    row.count > 0 &&
-    (isRepoHeader || isProjectGroupHeader || headerWorkspaceStatus !== null || isPinnedHeader)
+  // A header with nothing to toggle or open is not a button.
+  const isInteractive = canToggle || mainWorktree !== undefined
+  // Why: repo/project/status/pinned/other-windows share compact section chrome; flat "All" stays a simple label.
+  const showHeaderCollapseAffordance = canCollapseSectionHeader(row, headerWorkspaceStatus !== null)
   const collapseAffordance =
     showHeaderCollapseAffordance && !isProjectHeader ? (
       <SectionHeaderCollapseAffordance
@@ -198,8 +190,9 @@ export function renderWorktreeSectionHeaderRow(
     <ProjectHeaderHostTooltip label={label} context={hostContext}>
       <div
         id={getWorktreeOptionId(row.key)}
-        role="button"
-        tabIndex={0}
+        // `group` keeps the host label of a header with nothing to toggle nameable.
+        role={isInteractive ? 'button' : hostContext ? 'group' : undefined}
+        tabIndex={isInteractive ? 0 : undefined}
         aria-label={hostContext ? `${label} — ${hostContext.label}` : undefined}
         aria-expanded={showHeaderCollapseAffordance ? !isHeaderCollapsed : undefined}
         aria-current={isMainActive ? 'page' : undefined}
@@ -239,6 +232,7 @@ export function renderWorktreeSectionHeaderRow(
         className={cn(
           'group relative flex w-full items-center gap-1.5 pr-2 text-left transition-all',
           isProjectHeader ? 'h-8 rounded-md' : 'h-7',
+          (isDraggableRepoHeader || isDraggableProjectGroupHeader) && 'select-none',
           (mainWorktree ||
             (canToggle && !(isDraggableRepoHeader || isDraggableProjectGroupHeader))) &&
             'cursor-pointer',
@@ -297,14 +291,17 @@ export function renderWorktreeSectionHeaderRow(
             activateHeader(event)
           }
         }}
-        onKeyDown={(e) =>
-          handleSectionHeaderKeyDown(e, {
-            opensMain: mainWorktree !== undefined,
-            canToggle,
-            collapsed: isHeaderCollapsed,
-            activate: activateHeader,
-            toggle: toggleHeader
-          })
+        onKeyDown={
+          isInteractive
+            ? (e) =>
+                handleSectionHeaderKeyDown(e, {
+                  opensMain: mainWorktree !== undefined,
+                  canToggle,
+                  collapsed: isHeaderCollapsed,
+                  activate: activateHeader,
+                  toggle: toggleHeader
+                })
+            : undefined
         }
       >
         {/* Stretch the title’s grab area to row height; action attributes exclude buttons while padding still arms drag. */}
@@ -345,8 +342,14 @@ export function renderWorktreeSectionHeaderRow(
               {isPinnedHeader ? collapseAffordance : null}
               {hostContext ? <ProjectHeaderHostLabel context={hostContext} /> : null}
               <RepoForkIndicator upstream={row.repo?.upstream} />
-              <FolderPathStatusIndicator status={projectGroupPathStatus} />
-              {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
+              <SectionHeaderHostIndicators
+                ctx={ctx}
+                row={row}
+                label={label}
+                projectGroupHostId={projectGroupHostIdForHeader}
+                folderBackedProjectGroup={folderBackedProjectGroup}
+                projectGroupPathStatus={projectGroupPathStatus}
+              />
             </div>
           </div>
           {mainWorktree ? (
@@ -384,7 +387,6 @@ export function renderWorktreeSectionHeaderRow(
       role="presentation"
       data-worktree-virtual-row
       data-worktree-virtual-row-key={String(vItem.key)}
-      data-worktree-virtual-row-start={vItem.start}
       data-worktree-sticky-header=""
       data-worktree-sticky-header-active={isActiveStickyHeader ? '' : undefined}
       data-index={vItem.index}
@@ -402,15 +404,12 @@ export function renderWorktreeSectionHeaderRow(
             )
           : 'absolute top-0'
       )}
-      style={isActiveStickyHeader ? undefined : { transform: getVirtualRowTransform(vItem.start) }}
+      {...getStickyHeaderRowProps(vItem, isActiveStickyHeader, args.stickyPush)}
     >
       {hasProjectHeaderDivider ? <ProjectHeaderDivider /> : null}
-      {mainWorktree ? (
-        // The main's own card menu, which used to open from its row.
-        <WorktreeContextMenu worktree={mainWorktree}>{headerButton}</WorktreeContextMenu>
-      ) : (
-        headerButton
-      )}
+      <SectionHeaderMenu ctx={ctx} row={row} label={label}>
+        {headerButton}
+      </SectionHeaderMenu>
     </div>
   )
 }

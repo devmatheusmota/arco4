@@ -28,42 +28,49 @@ export function markArcoBoardRunning(): void {
   boardRunning = true
 }
 
-export type ArcoBoardContextInput = {
+export type ArcoBoardSpawn = {
+  args: { connectionId?: string | null }
+  cwd: string | undefined
+  launchCommand: string | undefined
+  preAdoptedStablePane?: unknown
+}
+
+export type ArcoBoardLaunch = {
   launchAgent: TuiAgent | undefined
   command: string | undefined
   env: Record<string, string>
   shell: AgentStartupShell
-  cwd: string | undefined
-  connectionId: string | undefined
-  isFreshLaunch: boolean
 }
 
 /**
  * The launch command with the board context; the command as given for any other launch. A setup
  * sequence carries the agent's command in the env, so the context goes there instead.
  */
-export function withArcoBoardContext(input: ArcoBoardContextInput): string | undefined {
-  const { command, env } = input
+export function withArcoBoardContext(
+  spawn: ArcoBoardSpawn,
+  { launchAgent, command, env, shell }: ArcoBoardLaunch
+): string | undefined {
   // A remote host's claude runs another machine's Orca, whose board this is not.
   if (
     !boardRunning ||
     !command ||
-    input.launchAgent !== 'claude' ||
-    !input.isFreshLaunch ||
-    input.connectionId
+    launchAgent !== 'claude' ||
+    spawn.preAdoptedStablePane ||
+    spawn.launchCommand === undefined ||
+    spawn.args.connectionId
   ) {
     return command
   }
   const sequenced = env[SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV]
-  const name = NAMED_COMMAND.test(sequenced ?? command) ? '' : claudeSessionName(env, input.cwd)
+  const name = NAMED_COMMAND.test(sequenced ?? command) ? '' : claudeSessionName(env, spawn.cwd)
   const appended = withArgs(
     {
       servers: [],
       token: null,
       command: sequenced ?? command,
-      shell: input.shell,
+      shell,
       env,
-      cwd: input.cwd
+      cwd: spawn.cwd
     },
     ['claude'],
     ['--append-system-prompt', ARCO_BOARD_AGENT_CONTEXT, ...(name ? ['--name', name] : [])]

@@ -1,5 +1,4 @@
-import { useAppStore } from '@/store'
-import { selectKnownWorktreeById } from '@/store/workspaces/selection/known-worktree-selection'
+import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
 import { frontReference } from '../../../../shared/arco-board/front-reference'
 import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
@@ -14,14 +13,9 @@ export function useFrontReference(
   terminalTabId: string | null,
   firstStrip: boolean
 ): string | null {
-  return useAppStore((state) => {
-    if (isFloatingWorkspaceId(worktreeId) || parseWorkspaceKey(worktreeId)) {
-      return null
-    }
-    const worktree = selectKnownWorktreeById(state, worktreeId)
-    if (!worktree || (!worktree.isMainWorktree && !firstStrip)) {
-      return null
-    }
-    return frontReference(worktree, terminalTabId)
-  })
+  const isFront = !isFloatingWorkspaceId(worktreeId) && !parseWorkspaceKey(worktreeId)
+  const worktree = useWorktreeById(isFront ? worktreeId : null)
+  return worktree && (worktree.isMainWorktree || firstStrip)
+    ? frontReference(worktree, terminalTabId)
+    : null
 }

@@ -5,6 +5,7 @@ import {
   secretsFileAzureDevOpsPat
 } from './azure-devops-secrets-file-pat'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
+import { mainSessionFetch } from '../network/main-session-fetch'
 
 const REQUEST_TIMEOUT_MS = 5000
 // Newest first: older on-prem Servers reject newer versions with VssVersionOutOfRangeException.
@@ -170,7 +171,7 @@ export async function requestAzureDevOpsJsonAtBase<T>(
   await loadSecretsFileAzureDevOpsPat()
   const config = getAzureDevOpsAuthConfig()
   const doFetch = (url: URL): Promise<Response> =>
-    fetch(url, {
+    mainSessionFetch(url, {
       headers: {
         Accept: 'application/json',
         ...authHeaders(config)

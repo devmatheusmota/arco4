@@ -144,6 +144,7 @@ function FoldedRepoRows({ collapsed }: { collapsed: boolean }): React.JSX.Elemen
               vItem,
               isActiveStickyHeader: false,
               hasStickyHost: false,
+              stickyPush: null,
               hasHeaderTopSpacing: false,
               collapsibleHeaderKeys: new Set(rows.map((headerRowItem) => headerRowItem.key)),
               measureVirtualRowElement: noop

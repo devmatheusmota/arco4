@@ -30,7 +30,12 @@ import {
   getAntigravityPosixManagedCommand,
   getAntigravityWindowsWrapperScriptPath
 } from './hook-command'
-import { getManagedScript, getWindowsWrapperScript } from './hook-script'
+import type { ManagedAgentHookScriptRefreshOptions } from '../agent-hooks/installation/managed-agent-hook-registry'
+import {
+  getManagedScript,
+  getWindowsWrapperScript,
+  refreshAntigravityScriptsIfPresent
+} from './hook-script'
 import {
   buildInstalledConfig,
   bundleHasStaleManagedCommand,
@@ -43,6 +48,12 @@ import {
 } from './hooks-json-bundle'
 import { refreshAntigravityHookEntries } from './hook-entry-refresh'
 import { installAntigravityHooksRemote } from './remote-hook-install'
+import {
+  getAntigravityTuiStateScript,
+  getAntigravityTuiStateScriptPath,
+  installLocalAntigravityTuiStateSettings,
+  removeLocalAntigravityTuiStateSettings
+} from './tui-state-settings'
 
 const MAX_INSTALL_CAS_ATTEMPTS = 3
 
@@ -63,12 +74,20 @@ export class AntigravityHookService {
     this.getWindowsRuntimePath = provider
   }
 
-  async refreshManagedScripts(): Promise<void> {
+  async refreshManagedScripts(options?: ManagedAgentHookScriptRefreshOptions): Promise<void> {
+    if (process.platform === 'win32') {
+      for (const event of ANTIGRAVITY_EVENTS) {
+        await refreshManagedScriptIfPresent(
+          getAntigravityWindowsWrapperScriptPath(event),
+          getWindowsWrapperScript(event.eventName)
+        )
+      }
+    }
     const corePresent =
-      process.platform !== 'win32' || (await scriptStillExists(getAntigravityManagedScriptPath()))
+      process.platform !== 'win32' ||
+      (await scriptStillExists(getAntigravityManagedScriptPath())) ||
+      (await scriptStillExists(getAntigravityTuiStateScriptPath()))
     if (corePresent) {
-      const runtimePath =
-        process.platform === 'win32' ? await this.getWindowsRuntimePath() : undefined
       if (process.platform === 'win32') {
         await restoreManagedScript(
           getSharedManagedScriptPath('antigravity-hook-post.cjs'),
@@ -79,16 +98,13 @@ export class AntigravityHookService {
           getSharedManagedScriptPath(WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME),
           { createMissing: true }
         )
-        for (const event of ANTIGRAVITY_EVENTS) {
-          await refreshManagedScriptIfPresent(
-            getAntigravityWindowsWrapperScriptPath(event),
-            getWindowsWrapperScript(event.eventName)
-          )
-        }
       }
-      await refreshManagedScriptIfPresent(
-        getAntigravityManagedScriptPath(),
-        getManagedScript('local', runtimePath)
+      await refreshAntigravityScriptsIfPresent(
+        [
+          [getAntigravityManagedScriptPath(), (p) => getManagedScript('local', p)],
+          [getAntigravityTuiStateScriptPath(), (p) => getAntigravityTuiStateScript('local', p)]
+        ],
+        options?.resolveWindowsRuntimePath === false ? null : this.getWindowsRuntimePath
       )
     }
     const configPath = getAntigravityHookConfigPath()
@@ -244,6 +260,10 @@ export class AntigravityHookService {
           expectedRaw: snapshot.raw,
           shouldContinue: options?.shouldContinue
         })
+        await installLocalAntigravityTuiStateSettings({
+          runtimePath,
+          shouldContinue: options?.shouldContinue
+        })
         return this.getStatus()
       } catch (error) {
         if (!(error instanceof ConcurrentFileEditError)) {
@@ -263,7 +283,7 @@ export class AntigravityHookService {
 
   async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getAntigravityHookConfigPath()
-    return await withHooksJsonPathLock(configPath, async () => {
+    const status = await withHooksJsonPathLock(configPath, async () => {
       for (let attempt = 0; attempt < MAX_INSTALL_CAS_ATTEMPTS; attempt++) {
         const snapshot = readHooksJsonWithRaw(configPath)
         if (!snapshot.config) {
@@ -287,6 +307,8 @@ export class AntigravityHookService {
       }
       return this.getStatus()
     })
+    await removeLocalAntigravityTuiStateSettings()
+    return status
   }
 }
 

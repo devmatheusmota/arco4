@@ -1,8 +1,12 @@
+import type { ILinkProvider } from '@xterm/xterm'
+import {
+  mayCheckFileLinkTargetUnprompted,
+  resolveFileLinkTarget
+} from './files/terminal-file-link-target'
 import type {
   HttpLinkActionDestinations as TerminalHttpLinkActionDestinations,
   HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester
 } from '@/lib/browser/navigation/http-link-destinations'
-import type { Terminal } from '@xterm/xterm'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { HttpLinkSourceOwner } from '@/lib/browser/navigation/http-link-routing'
@@ -13,16 +17,26 @@ import type { TerminalLinkActionContext } from './terminal-link-action-request'
 import {
   type LinkHandlerDeps,
   createFilePathLinkProvider,
-  installFilePathLinkClickFallback
+  fileLinkHandlers,
+  installFilePathLinkClickFallback,
+  paneFileLinkHost
 } from './files/terminal-link-handlers'
+import { useAppStore } from '@/store/index'
+import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
+import {
+  createReplyFileLinkReader,
+  type ReplyFileLinkReader
+} from './files/terminal-reply-file-links'
 import { createTerminalHandleLinkProvider } from './handles/terminal-handle-links'
-import { createTerminalAdoReferenceLinkProvider } from './ado/terminal-ado-reference-links'
-import { isGitHubWorkspace } from './ado/terminal-github-workspace'
+import { registerPaneAdoReferenceLinks } from './ado/register-pane-ado-reference-links'
 import { installTerminalLinkifierClickPriming } from './gestures/terminal-linkifier-click-priming'
 import { installTerminalLinkPointerGesture } from './gestures/terminal-link-pointer-gesture'
+import { terminalUrlHovers } from './http/terminal-url-hover'
 import { installHttpLinkClickFallback } from './http/terminal-url-link-hit-testing'
 import { handleOscLink } from './terminal-osc-link-routing'
-import { copyTerminalSelection } from '../clipboard/terminal-selection-copy'
+import { resolveTerminalOscLinkText } from '../../../../../shared/terminal/links/recover-truncated-osc-link'
+import { refreshLocalHostnameForLink } from './terminal-local-hostname'
+import { copyTerminalSelectionFromUserInput } from '../clipboard/terminal-selection-copy'
 import { readTerminalClipboardSelection } from '../clipboard/terminal-clipboard-selection-text'
 import { installTerminalNativeCopyGutterTrim } from '../clipboard/terminal-native-copy-gutter'
 import { installMouseHideWhileTyping } from '../input/pointer/mouse-hide-while-typing'
@@ -85,54 +99,44 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
   } = context
   const linkPointerGesture = installTerminalLinkPointerGesture(pane.terminal)
   refs.linkPointerGesturesRef.current.set(pane.id, linkPointerGesture)
-  refs.linkProviderDisposablesRef.current.set(
-    pane.id,
-    pane.terminal.registerLinkProvider(
-      createFilePathLinkProvider(pane.id, linkDeps, pane.linkTooltip, fileOpenLinkHint)
-    )
+  const paneKey = linkDeps.sourceTabId && makePaneKey(linkDeps.sourceTabId, pane.leafId)
+  const readReplyLinks = createReplyFileLinkReader(
+    () => (paneKey ? useAppStore.getState().agentStatusByPaneKey.get(paneKey) : undefined),
+    () => pane.terminal.buffer.active
   )
-  const getPaneTerminal = (): Terminal | null =>
-    managerRef.current?.getPanes().find((candidate) => candidate.id === pane.id)?.terminal ?? null
-  const handleLinks = pane.terminal.registerLinkProvider(
-    createTerminalHandleLinkProvider({
-      getTerminal: getPaneTerminal,
-      getRuntimeEnvironmentId: () => linkDeps.getRuntimeEnvironmentIdForPane?.(pane.id) ?? null,
-      linkTooltip: pane.linkTooltip,
-      getLinkActionContext: () => getLinkActionContext(pane.id)
-    })
+  const replyLinks = pane.terminal.registerLinkProvider(
+    createReplyFileLinkProvider(pane, linkDeps, readReplyLinks, fileOpenLinkHint)
   )
-  // Arco 4's board resolves #id/!id in its Azure DevOps org; the web client has no board.
-  const adoReferenceLinks = window.api.arcoBoard
-    ? pane.terminal.registerLinkProvider(
-        createTerminalAdoReferenceLinkProvider({
-          getTerminal: getPaneTerminal,
-          linkTooltip: pane.linkTooltip,
-          getOpenLinkHint: () => getUrlOpenLinkHint(pane.id),
-          getHttpLinkDeps: (url) => ({
-            worktreeId: linkDeps.worktreeId,
-            sourceTabId: linkDeps.sourceTabId,
-            sourceOwner: getHttpLinkSourceOwnerForPane(pane.id),
-            requestOpenLinksInAppPreference,
-            linkActionContext: getLinkActionContext(pane.id),
-            actionDestinations: getHttpLinkActionDestinations(pane.id, url)
-          }),
-          allowsWorkItems: () => !isGitHubWorkspace(linkDeps.worktreeId)
-        })
-      )
-    : null
-  refs.terminalHandleLinkDisposablesRef.current.set(pane.id, {
+  const pathLinks = pane.terminal.registerLinkProvider(
+    createFilePathLinkProvider(pane.id, linkDeps, fileOpenLinkHint)
+  )
+  refs.linkProviderDisposablesRef.current.set(pane.id, {
     dispose: () => {
-      handleLinks.dispose()
-      adoReferenceLinks?.dispose()
+      replyLinks.dispose()
+      pathLinks.dispose()
     }
   })
+  refs.terminalHandleLinkDisposablesRef.current.set(
+    pane.id,
+    pane.terminal.registerLinkProvider(
+      createTerminalHandleLinkProvider({
+        getTerminal: () =>
+          managerRef.current?.getPanes().find((candidate) => candidate.id === pane.id)?.terminal ??
+          null,
+        getRuntimeEnvironmentId: () => linkDeps.getRuntimeEnvironmentIdForPane?.(pane.id) ?? null,
+        linkTooltip: pane.linkTooltip,
+        getLinkActionContext: () => getLinkActionContext(pane.id)
+      })
+    )
+  )
+  registerPaneAdoReferenceLinks(context)
   refs.linkifierClickPrimingDisposablesRef.current.set(
     pane.id,
     installTerminalLinkifierClickPriming(pane.terminal)
   )
   refs.fileLinkClickFallbackDisposablesRef.current.set(
     pane.id,
-    installFilePathLinkClickFallback(pane.id, pane.terminal, linkDeps)
+    installFilePathLinkClickFallback(pane.id, pane.terminal, linkDeps, readReplyLinks)
   )
   refs.httpLinkClickFallbackDisposablesRef.current.set(
     pane.id,
@@ -191,10 +195,7 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
       if (!shouldWriteClipboard) {
         return
       }
-      void copyTerminalSelection({
-        terminal: pane.terminal,
-        writeClipboardText: window.api.ui.writeTerminalClipboardText
-      }).catch(() => {})
+      void copyTerminalSelectionFromUserInput(pane.terminal, 'selection').catch(() => {})
     })
   )
   if (settingsRef.current?.terminalMouseHideWhileTyping) {
@@ -207,37 +208,86 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
   let oscTooltipHoverToken = 0
   pane.terminal.options.linkHandler = {
     allowNonHttpProtocols: true,
-    activate: (event, text) => {
-      const handled = handleOscLink(text, event as MouseEvent | undefined, {
+    activate: (event, text, range) => {
+      const resolvedText = resolveTerminalOscLinkText(text, pane.terminal.buffer?.active, range)
+      const handled = handleOscLink(resolvedText, event as MouseEvent | undefined, {
         ...linkDeps,
         startupCwd: getPaneLinkCwd(pane.id),
         runtimeEnvironmentId: linkDeps.getRuntimeEnvironmentIdForPane?.(pane.id) ?? null,
+        terminalHandle: linkDeps.getRuntimeTerminalHandleForPane?.(pane.id) ?? null,
         sourceOwner: getHttpLinkSourceOwnerForPane(pane.id),
         requestOpenLinksInAppPreference,
         linkActionContext: getLinkActionContext(pane.id),
-        actionDestinations: getHttpLinkActionDestinations(pane.id, text)
+        actionDestinations: getHttpLinkActionDestinations(pane.id, resolvedText)
       })
       if (handled) {
         pane.terminal.clearSelection()
       }
     },
-    hover: (_event, text) => {
+    hover: (event, text, range) => {
+      const resolvedText = resolveTerminalOscLinkText(text, pane.terminal.buffer?.active, range)
+      terminalUrlHovers.get(pane.terminal)?.hover(event, resolvedText, range)
+      refreshLocalHostnameForLink(resolvedText)
       oscTooltipHoverToken += 1
       const hoverToken = oscTooltipHoverToken
       const hint = getUrlOpenLinkHint(pane.id)
-      pane.linkTooltip.textContent = `${text} (${hint})`
+      pane.linkTooltip.textContent = `${resolvedText} (${hint})`
       pane.linkTooltip.style.display = ''
-      void formatTerminalUrlTooltip(text, hint, getHttpLinkSourceOwnerForPane(pane.id)).then(
-        (nextText) => {
-          if (hoverToken === oscTooltipHoverToken && nextText) {
-            pane.linkTooltip.textContent = nextText
-          }
+      void formatTerminalUrlTooltip(
+        resolvedText,
+        hint,
+        getHttpLinkSourceOwnerForPane(pane.id)
+      ).then((nextText) => {
+        if (hoverToken === oscTooltipHoverToken && nextText) {
+          pane.linkTooltip.textContent = nextText
         }
-      )
+      })
     },
     leave: () => {
+      terminalUrlHovers.get(pane.terminal)?.leave()
       oscTooltipHoverToken += 1
       pane.linkTooltip.style.display = 'none'
+    }
+  }
+}
+
+function createReplyFileLinkProvider(
+  pane: ManagedPane,
+  deps: LinkHandlerDeps,
+  readReplyLinks: ReplyFileLinkReader,
+  openLinkHint: string
+): ILinkProvider {
+  return {
+    provideLinks: (row, callback) => {
+      const links = readReplyLinks(row).flatMap(({ parsed, range, cwd, isBufferValid }) => {
+        const host = paneFileLinkHost(
+          deps,
+          pane.id,
+          cwd ?? deps.getPaneLinkCwd?.(pane.id) ?? deps.startupCwd
+        )
+        const target = resolveFileLinkTarget(parsed, host)
+        if (!target || !mayCheckFileLinkTargetUnprompted(target, host)) {
+          return []
+        }
+        const terminalHandle = deps.getRuntimeTerminalHandleForPane?.(pane.id) ?? null
+        return [
+          {
+            range,
+            text: parsed.displayText,
+            isBufferValid,
+            ...fileLinkHandlers(
+              pane,
+              deps,
+              target,
+              host.runtimeEnvironmentId,
+              terminalHandle,
+              openLinkHint,
+              { isBufferValid }
+            )
+          }
+        ]
+      })
+      callback(links.length ? links : undefined)
     }
   }
 }

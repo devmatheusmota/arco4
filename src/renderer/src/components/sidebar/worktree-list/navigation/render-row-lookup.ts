@@ -1,8 +1,5 @@
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
-import {
-  folderWorkspaceToWorktree,
-  getFolderWorkspaceHostIdentity
-} from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { getFolderWorkspaceHostIdentity } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import {
   getWorktreeExecutionHostId,
   type ExecutionHostId
@@ -15,17 +12,21 @@ import {
 } from '../../../../../../shared/worktree/host-qualified-identity'
 import type { RenderRow } from '../listing/render-row'
 import type { PinnedWorktreeDisplayPolicy } from '../../../../../../shared/sidebar-list/row-types'
-import { isPinnedWorktreeRow, type WorktreeItemRow } from '../listing/renderable-rows'
+import {
+  isPinnedWorktreeRow,
+  isWorkspaceItemRow,
+  workspaceRowIdentity,
+  workspaceRowKey,
+  type WorkspaceItemRow,
+  type WorktreeItemRow
+} from '../listing/renderable-rows'
 
 export function getRenderRowSidebarKey(row: RenderRow): string | null {
   if (row.type === 'header') {
     return row.key
   }
-  if (row.type === 'item') {
-    return row.rowKey
-  }
-  if (row.type === 'folder-workspace') {
-    return getFolderWorkspaceHostIdentity(row.folderWorkspace)
+  if (isWorkspaceItemRow(row)) {
+    return workspaceRowKey(row)
   }
   if (row.type === 'pending-creation') {
     return `pending:${row.creationId}`
@@ -97,35 +98,40 @@ export function renderRowContainsWorktree(
   return row.type === 'item' && itemMatchesWorktree(row, worktreeId, executionHostId)
 }
 
-export function getRenderRowWorktreeItem(
-  row: RenderRow,
-  worktreeId: string,
-  executionHostId?: ExecutionHostId
-): WorktreeItemRow | null {
-  return row.type === 'item' && itemMatchesWorktree(row, worktreeId, executionHostId) ? row : null
+// Prefer the natural group over a pinned duplicate when both are rendered.
+function preferredRowIndex(
+  rows: readonly RenderRow[],
+  policy: PinnedWorktreeDisplayPolicy,
+  matches: (row: WorkspaceItemRow) => boolean,
+  /** A project header drawing the workspace as itself: its place when no row lists it. */
+  headerMatches: (row: Extract<RenderRow, { type: 'header' }>) => boolean
+): number {
+  let fallbackIndex = -1
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]
+    if (row.type === 'header' && fallbackIndex === -1 && headerMatches(row)) {
+      fallbackIndex = index
+    }
+    if (!isWorkspaceItemRow(row) || !matches(row)) {
+      continue
+    }
+    if (policy === 'single-location' || !isPinnedWorktreeRow(row)) {
+      return index
+    }
+    if (fallbackIndex === -1) {
+      fallbackIndex = index
+    }
+  }
+  return fallbackIndex
 }
 
-// Prefer the worktree's natural group row over its pinned duplicate when both are rendered.
 export function findPreferredRenderRowIndexForWorktree(
   renderRows: readonly RenderRow[],
   worktreeId: string,
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
 ): number {
-  let fallbackIndex = -1
-  for (let index = 0; index < renderRows.length; index++) {
-    const row = renderRows[index]
-    if (!renderRowContainsWorktree(row, worktreeId)) {
-      continue
-    }
-    if (fallbackIndex === -1) {
-      fallbackIndex = index
-    }
-    const itemRow = getRenderRowWorktreeItem(row, worktreeId)
-    if (pinnedDisplayPolicy === 'duplicate-in-groups' && itemRow && !isPinnedWorktreeRow(itemRow)) {
-      return index
-    }
-  }
-  return fallbackIndex
+  const matches = (row: RenderRow): boolean => renderRowContainsWorktree(row, worktreeId)
+  return preferredRowIndex(renderRows, pinnedDisplayPolicy, matches, matches)
 }
 
 export function findPreferredRenderRowIndexForWorktreeIdentity(
@@ -134,45 +140,14 @@ export function findPreferredRenderRowIndexForWorktreeIdentity(
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
 ): number {
   const identity = getWorktreeHostIdentity(worktree)
-  let fallbackIndex = -1
-  for (let index = 0; index < renderRows.length; index++) {
-    const row = renderRows[index]
-    // Host-qualified reveals include folder rows, not just worktree item rows.
-    const folderRow = row.type === 'folder-workspace' ? row : undefined
-    if (
-      folderRow &&
-      folderWorkspaceKey(folderRow.folderWorkspace.id) === worktree.id &&
-      (!worktree.hostId ||
-        getWorktreeHostIdentity(folderWorkspaceToWorktree(folderRow.folderWorkspace)) === identity)
-    ) {
-      return index
-    }
-    if (row.type === 'folder-workspace') {
-      continue
-    }
-    if (
-      row.type === 'header' &&
-      row.mainWorktree &&
-      getWorktreeHostIdentity(row.mainWorktree) === identity
-    ) {
-      if (fallbackIndex === -1) {
-        fallbackIndex = index
-      }
-      continue
-    }
-    const itemRows = row.type === 'item' ? [row] : []
-    const itemRow = itemRows.find(
-      (candidate) => getWorktreeHostIdentity(candidate.worktree) === identity
-    )
-    if (!itemRow) {
-      continue
-    }
-    if (fallbackIndex === -1) {
-      fallbackIndex = index
-    }
-    if (pinnedDisplayPolicy === 'duplicate-in-groups' && !isPinnedWorktreeRow(itemRow)) {
-      return index
-    }
-  }
-  return fallbackIndex
+  return preferredRowIndex(
+    renderRows,
+    pinnedDisplayPolicy,
+    (row) =>
+      row.type === 'folder-workspace' && !worktree.hostId
+        ? folderWorkspaceKey(row.folderWorkspace.id) === worktree.id
+        : workspaceRowIdentity(row) === identity,
+    (header) =>
+      header.mainWorktree !== undefined && getWorktreeHostIdentity(header.mainWorktree) === identity
+  )
 }

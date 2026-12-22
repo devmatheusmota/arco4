@@ -1,11 +1,9 @@
 import React from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
 import StatusIndicator from '../../workspace-card/surface/StatusIndicator'
 import { overlayNewCardUnreadStatus } from '../../workspace-card/surface/WorktreeCardStatusSlot'
-import { selectCollapsedRepoFrontSummary } from './collapsed-repo-front-summary'
+import { useCollapsedRepoFrontSummary } from './collapsed-repo-front-summary'
 
 const NO_FRONTS: readonly string[] = []
 
@@ -20,9 +18,7 @@ export function CollapsedRepoFrontSignal({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const worktreeIds = shown ? (row.worktreeIds ?? NO_FRONTS) : NO_FRONTS
-  const { openCount, status, unread } = useAppStore(
-    useShallow((state) => selectCollapsedRepoFrontSummary(state, worktreeIds))
-  )
+  const { openCount, status, unread } = useCollapsedRepoFrontSummary(worktreeIds)
   if (status === null) {
     return null
   }

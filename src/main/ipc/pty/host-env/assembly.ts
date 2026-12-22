@@ -1,4 +1,8 @@
-import { applyClaudeAgentViewEnv, stripInheritedClaudePluginDir } from './claude-agent-view'
+import {
+  applyClaudeAgentViewEnv,
+  applyWslClaudeAgentViewEnv,
+  stripInheritedClaudePluginDir
+} from './claude-agent-view'
 import { resolveSetupAgentSequenceLaunchCommand } from '../../../../shared/agent-launch/startup/setup-agent-sequencing'
 import {
   detectExplicitPiAgentKindFromCommand,
@@ -11,8 +15,11 @@ import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
 import { getLoadedWslHookRelayManager } from '../../../agent-hooks/wsl-relay/lazy-wsl-hook-relay'
 import { wslInteropHealthMonitor } from '../../../wsl/execution/wsl-interop-health'
 import { piTitlebarExtensionService } from '../../../pi/managed-extensions/titlebar-extension-service'
-import { prependOrcaCliDirToChildPath } from '../../../cli/launchers/orca-cli-child-path'
-import { appendManagedAgentDirsToChildPath } from '../../../managed-agent-cli/managed-agent-cli-registry'
+import {
+  prependOrcaCliDirToChildPath,
+  recordWindowsPtyCliPathPrefix
+} from '../../../cli/launchers/orca-cli-child-path'
+import { appendAgentFallbackDirsToChildPath } from '../../../managed-agent-cli/managed-agent-cli-registry'
 import { resolveTerminalBrowserCommand } from './terminal-browser-command'
 import { getManagedWslCliDir, getWslCliCommandName } from '../../../cli/wsl/wsl-managed-cli'
 import { stripLegacyTerminalShimEnv } from '../../../pty/shell-startup/legacy-terminal-shim-dir'
@@ -140,15 +147,7 @@ export function buildPtyHostEnv(
       if (guestEndpoint) {
         baseEnv.ORCA_AGENT_HOOK_ENDPOINT = guestEndpoint
       }
-      const claude =
-        opts.claudeSubagentNavigationEnabled !== false &&
-        isTuiAgentEnabled('claude', opts.disabledTuiAgents)
-          ? wslHookRelay.getClaudeAgentView(distro)
-          : null
-      if (claude) {
-        baseEnv.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR = claude.pluginDir
-        baseEnv.ORCA_CLAUDE_CONFIG_DIR = claude.configDir
-      }
+      applyWslClaudeAgentViewEnv(baseEnv, opts, wslHookRelay, distro)
       // OpenCode must load status hooks from its guest-resident overlay.
       const opencodeOverlayDir = openCodeAgent
         ? wslHookRelay.getOpenCodeOverlayDir(distro, openCodeAgent)
@@ -306,7 +305,10 @@ export function buildPtyHostEnv(
     userDataPath: opts.userDataPath,
     resourcesPath: opts.resourcesPath
   })
-  appendManagedAgentDirsToChildPath(baseEnv)
+  recordWindowsPtyCliPathPrefix(baseEnv, opts.isWsl ? null : cliLauncher)
+  appendAgentFallbackDirsToChildPath(baseEnv, process.platform, {
+    includeCodexAppFallback: !opts.isWsl
+  })
 
   if (
     opts.routeBrowserOpensToClient === true &&
@@ -317,10 +319,13 @@ export function buildPtyHostEnv(
       ? getWslCliCommandName(opts.isPackaged)
       : resolveTerminalBrowserCommand(cliLauncher)
   }
-  // Browser-relayed and SSH-managed headless hosts both have viewers on another machine.
+  // Browser-relayed, headless, and paired desktop hosts can all have viewers on another machine (#74772).
   applyRemoteViewerClipboardEnv(baseEnv, {
     launchAgent: opts.launchAgent,
-    viewerIsRemote: opts.routeBrowserOpensToClient === true
+    viewerIsRemote: opts.routeBrowserOpensToClient === true,
+    hasPairedRemoteClients: opts.hasPairedRemoteClients,
+    hostAllowsOsc52Clipboard: opts.hostAllowsOsc52Clipboard,
+    shellPath: opts.shellPath
   })
 
   // Scrub after prepends: sparse daemon env may make them reread unsanitized ambient PATH.

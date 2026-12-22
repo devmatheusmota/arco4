@@ -76,10 +76,7 @@ export function getWorktreeRevealCollapsedGroupKeys(args: {
       defaultHostId: args.defaultHostId,
       pinnedDisplayPolicy: args.pinnedDisplayPolicy,
       filterRepoIds: args.filterRepoIds ?? [],
-      fuseMainWorktreeIntoProjectHeader: true,
-      keepMainWorktreeListed: keepsMainWithSessionListed(
-        useAppStore.getState().agentStatusByPaneKey.projection
-      )
+      keepMain: keepsMainWithSessionListed(useAppStore.getState().agentStatusByPaneKey.projection)
     }).occurrencePlan
   const identity = getWorktreeHostIdentity(args.worktree)
   const occurrence = plan.preferredByIdentity.get(identity)

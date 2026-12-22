@@ -1,7 +1,8 @@
-import type { AppState } from '@/store/types'
-import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
+import { useShallow } from '@/store/shallow'
+import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { WorktreeStatus } from '../../../../../../shared/worktree/row-display/worktree-status-rollup'
-import { selectWorktreeActivityStatus } from '../../workspace-card/activity/use-worktree-activity-status'
+import { useWorktreeActivityStatuses } from '../../workspace-card/activity/use-worktree-activity-statuses'
 import {
   isLaneUrgentStatus,
   laneStatusWithLineage
@@ -41,14 +42,21 @@ export function summarizeCollapsedRepoFronts(
   }
 }
 
-export function selectCollapsedRepoFrontSummary(
-  state: AppState,
+export function useCollapsedRepoFrontSummary(
   worktreeIds: readonly string[]
 ): CollapsedRepoFrontSummary {
+  const statuses = useWorktreeActivityStatuses(worktreeIds)
+  const unreadIds = useAppStoreKey(
+    'worktreesByRepo',
+    useShallow((byRepo) => {
+      const worktrees = getIndexedWorktreeMap(byRepo)
+      return worktreeIds.filter((id) => worktrees.get(id)?.isUnread)
+    })
+  )
   return summarizeCollapsedRepoFronts(
     worktreeIds.map((id) => ({
-      status: selectWorktreeActivityStatus(state, id),
-      isUnread: findWorktreeById(state, id)?.isUnread ?? false
+      status: statuses.get(id) ?? 'inactive',
+      isUnread: unreadIds.includes(id)
     }))
   )
 }

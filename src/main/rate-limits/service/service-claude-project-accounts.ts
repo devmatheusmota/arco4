@@ -1,5 +1,5 @@
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
-import type { ClaudeProjectAccountUsageSource } from './service-types'
+import type { ClaudeProjectAccountUsageSource, FullFetchOptions } from './service-types'
 
 /** Arco 4, desktop only: per-project Claude accounts, whose readings reach every state push. */
 export abstract class RateLimitServiceClaudeProjectAccounts extends RateLimitServiceTargetUsageRead {
@@ -18,11 +18,34 @@ export abstract class RateLimitServiceClaudeProjectAccounts extends RateLimitSer
     }
   }
 
-  protected override async refreshIfWatched(): Promise<void> {
+  protected override async fetchAll(
+    options?: FullFetchOptions & { startedAt?: number }
+  ): Promise<void> {
+    this.refreshClaudeProjectAccountUsage(options?.force ?? false)
+    return super.fetchAll(options)
+  }
+
+  /** Never awaited, so a slow probe cannot hold the queue. */
+  private refreshClaudeProjectAccountUsage(force: boolean): void {
+    const source = this.claudeProjectAccountUsage
+    if (!source || !this.isClaudeOAuthUsageEnabled() || !this.isProviderUsageEnabled('claude')) {
+      return
+    }
+    void source
+      .refresh({
+        force,
+        keepLastReading: (fresh, previous) => this.applyStalePolicy(fresh, previous)
+      })
+      .catch(() => {})
+  }
+
+  protected override async refreshIfWatched(options?: {
+    allowVisibleBootstrap?: boolean
+  }): Promise<void> {
     if (this.shouldBackgroundPoll()) {
       // Its own floor decides; a full plan below asks again and finds it already reading.
       this.refreshClaudeProjectAccountUsage(false)
     }
-    return super.refreshIfWatched()
+    return super.refreshIfWatched(options)
   }
 }

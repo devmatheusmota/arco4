@@ -3,7 +3,8 @@ import { SquareKanban } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store/index'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getSourceOptions } from '@/components/task-page/task-page-localized-options'
 import { normalizeVisibleTaskProviders } from '../../../../shared/work-items/task-providers'
 
@@ -47,8 +48,8 @@ export function ArcoBoardSourceButton({
 
 /** The Tasks page's source switch with the board active; the other sources open Orca's lists. */
 export function ArcoBoardSourceSwitch(): React.JSX.Element {
-  const openTaskPage = useAppStore((s) => s.openTaskPage)
-  const rawVisible = useAppStore((s) => s.settings?.visibleTaskProviders)
+  const { openTaskPage } = appStoreActions
+  const rawVisible = useAppStoreKey('settings', (settings) => settings?.visibleTaskProviders)
   const visible = React.useMemo(() => normalizeVisibleTaskProviders(rawVisible), [rawVisible])
   const sources = getSourceOptions().filter((source) => visible.includes(source.id))
   return (

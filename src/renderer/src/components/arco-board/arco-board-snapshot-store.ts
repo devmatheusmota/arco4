@@ -24,7 +24,7 @@ function publish(next: ArcoBoardSnapshotView): void {
 
 /** One read at a time; changes during it ask for exactly one more, which the promise waits for. */
 export function reloadArcoBoardSnapshot(unavailable: () => string): Promise<void> {
-  const api = window.api.arcoBoard
+  const api = window.api?.arcoBoard
   if (!api) {
     publish({ snapshot: view.snapshot, error: unavailable() })
     return Promise.resolve()
@@ -65,7 +65,7 @@ export function subscribeArcoBoardSnapshot(
   listeners.add(listener)
   if (listeners.size === 1) {
     stopChanges =
-      window.api.arcoBoard?.onChanged(() => void reloadArcoBoardSnapshot(unavailable)) ?? null
+      window.api?.arcoBoard?.onChanged(() => void reloadArcoBoardSnapshot(unavailable)) ?? null
     void reloadArcoBoardSnapshot(unavailable)
   }
   return () => {

@@ -8,7 +8,7 @@ import type {
 import type SyncDatabase from '../../sqlite/sync-database'
 import { SqliteIdleShrinkTimer } from '../../sqlite/row-cache/sqlite-idle-shrink-timer'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
-import type { SessionFileCandidate } from '../../ai-vault/session-scanner-types'
+import { fileVersionStamp, type SessionFileCandidate } from '../../ai-vault/session-scanner-types'
 import type { TranscriptSessionIdentity } from '../../ai-vault/transcripts/session-transcript-consumers'
 import {
   fileIdentity,
@@ -51,6 +51,7 @@ export class SessionSearchStore {
       ),
     private readonly onMessagesChanged: (delta: number) => void = () => undefined,
     writerOptions?: {
+      trackImport?: boolean
       commitChars?: number
       scheduleDeferredCommit?: (
         candidate: SessionFileCandidate,
@@ -73,7 +74,8 @@ export class SessionSearchStore {
       writerOptions?.commitChars ?? SESSION_SEARCH_COMMIT_CHARS,
       (sessionRowId) => this.orphanCleanup.request(sessionRowId),
       onMessagesChanged,
-      writerOptions?.scheduleDeferredCommit
+      writerOptions?.scheduleDeferredCommit,
+      writerOptions?.trackImport
     )
     this.orphanCleanup.request()
     this.scheduleIdleShrink()
@@ -116,7 +118,8 @@ export class SessionSearchStore {
   /** A cold list read must not rewrite a complete, unchanged search entry. */
   coversTranscript(candidate: SessionFileCandidate): boolean {
     const file = candidate.file
-    if (this.closed || typeof file.sizeBytes !== 'number') {
+    const stamp = fileVersionStamp(file)
+    if (this.closed || typeof stamp !== 'number') {
       return false
     }
     const identity = fileIdentity(file)
@@ -131,7 +134,7 @@ export class SessionSearchStore {
         this.coversTranscriptStmt.get(
           file.path,
           file.mtimeMs,
-          file.sizeBytes,
+          stamp,
           identity?.dev ?? null,
           identity?.dev ?? null,
           identity?.ino ?? null
@@ -146,7 +149,8 @@ export class SessionSearchStore {
   /** A current cursor within the file and the hash a replacement read must reproduce to append there; at EOF an unchanged reread appends nothing. */
   resumableCursor(candidate: SessionFileCandidate): SessionSearchResumableCursor | null {
     const file = candidate.file
-    if (this.closed || typeof file.sizeBytes !== 'number') {
+    const stamp = fileVersionStamp(file)
+    if (this.closed || typeof stamp !== 'number') {
       return null
     }
     const identity = fileIdentity(file)
@@ -160,7 +164,7 @@ export class SessionSearchStore {
       const row = asRecord(
         this.resumableCursorStmt.get(
           file.path,
-          file.sizeBytes,
+          stamp,
           identity?.dev ?? null,
           identity?.dev ?? null,
           identity?.ino ?? null

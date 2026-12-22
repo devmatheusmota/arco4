@@ -11,4 +11,7 @@ export type ClaudeProjectAccountsState = {
   bindings: Record<string, string | null>
 }
 
+/** Set beside a bound project's token, so the pane's claude wrapper never drops it for a managed profile. */
+export const CLAUDE_PROJECT_ACCOUNT_ENV = 'ORCA_CLAUDE_PROJECT_ACCOUNT'
+
 export const CLAUDE_PROJECT_ACCOUNTS_CHANGED_CHANNEL = 'claudeProjectAccounts:changed'

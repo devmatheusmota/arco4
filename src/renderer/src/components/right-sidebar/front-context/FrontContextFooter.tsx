@@ -1,12 +1,13 @@
 import React from 'react'
 import { ListTodo, SquareKanban } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
 import { cn } from '@/lib/class-names'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { arcoKindLabel, arcoStageLabel } from '@/components/arco-board/arco-board-labels'
 import { ArcoBoardStageDot } from '@/components/arco-board/ArcoBoardStageDot'
-import { ReviewIcon } from '@/components/sidebar/workspace-card/review/worktree-review-presentation'
+import { ReviewIcon } from '@/components/github/review-status-icon'
 import { ReviewChecksIndicator } from '@/components/sidebar/workspace-card/metadata/WorktreeCardMetadataStatusBadges'
 import { getTaskPageGitHubWorkItemStateLabel } from '@/components/task-page/github/listing/task-page-github-work-item-status'
 import { normalizeTodoKind, todoStatusOf } from '../../../../../shared/arco-board/task-kinds'
@@ -261,7 +262,7 @@ export function FrontContextSection({
 }
 
 const openTask = (taskId: string): void =>
-  useAppStore.getState().openTaskPage({ arcoBoard: true, arcoBoardTaskId: taskId })
+  appStoreActions.openTaskPage({ arcoBoard: true, arcoBoardTaskId: taskId })
 
 export function FrontContextFooter({
   worktree,
@@ -272,9 +273,8 @@ export function FrontContextFooter({
 }): React.JSX.Element | null {
   const context = useFrontContext(worktree, repo)
   const review = useAdoPullRequestReview(context?.pullRequest?.adoRef ?? null)
-  const tabId = useAppStore((s) =>
-    worktree.isMainWorktree ? (s.activeTabIdByWorktree[worktree.id] ?? null) : null
-  )
+  const tabId =
+    useAppStoreEntry('activeTabIdByWorktree', worktree.isMainWorktree ? worktree.id : null) ?? null
   const approvals = useFrontApprovals(worktree.id, tabId)
   const openUrl = React.useCallback(
     // The system browser holds the Azure DevOps sign-in; the workspace browser has none.

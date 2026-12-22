@@ -4,6 +4,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { selectDrawsWorktreeCardV2 } from '@/store/appearance/worktree-card-style'
 import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
@@ -193,10 +194,7 @@ function planRows(collapsedKeys: readonly string[]): RenderRow[] {
     defaultHostId: 'local',
     pinnedDisplayPolicy: 'single-location',
     filterRepoIds: [],
-    fuseMainWorktreeIntoProjectHeader: true,
-    keepMainWorktreeListed: keepsMainWithSessionListed(
-      useAppStore.getState().agentStatusByPaneKey.projection
-    )
+    keepMain: keepsMainWithSessionListed(useAppStore.getState().agentStatusByPaneKey.projection)
   }).render(new Set(collapsedKeys))
 }
 
@@ -260,8 +258,8 @@ function ProjectSectionsPreview({
   collapsedKeys: readonly string[]
   activeWorktreeId: string
 }): React.JSX.Element {
-  const settings = useAppStore((s) => s.settings)
-  const v2 = useAppStore(selectDrawsWorktreeCardV2)
+  const settings = useAppStoreKey('settings')
+  const v2 = useAppStoreFields(['settings', 'worktreeCardsIntroChoice'], selectDrawsWorktreeCardV2)
   const rows = useMemo(() => planRows(collapsedKeys), [collapsedKeys])
   const projection = buildLineageRowProjection(rows, 'repo', true, false, { v2 })
   const firstHeaderIndex = rows.findIndex((row) => row.type === 'header')

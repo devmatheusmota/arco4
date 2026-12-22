@@ -2,8 +2,9 @@ import { ArrowUpRight } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { revealTerminalPane } from '@/lib/workspace/activation/reveal-terminal-pane'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
-import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
-import { useAppStore } from '@/store/index'
+import { useRepoById } from '@/store/repos/use-repository-catalog'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
 import { useLiveTerminalTabTitle } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
 import { getFallbackTabTitle } from '@/store/terminals/tabs/presentation/terminal-tab-title-stage'
 import type { ArcoApprovalRequest } from '../../../../shared/arco-board/approval-types'
@@ -17,12 +18,13 @@ function folderOf(worktreeId: string): string {
 /** The pane that asked is gone (its worktree, or its tab): nobody is left to act on an answer. */
 export function useApprovalFrontGone(front: ArcoApprovalRequest['front']): boolean {
   const tabId = front.paneKey ? (parsePaneKey(front.paneKey)?.tabId ?? null) : null
-  return useAppStore((s) => {
-    if (!findWorktreeById(s, front.worktreeId)) {
-      return true
-    }
-    return tabId !== null && !s.tabsByWorktree[front.worktreeId]?.some((tab) => tab.id === tabId)
-  })
+  const known = useWorktreeById(front.worktreeId) !== null
+  const tabGone = useAppStoreEntry(
+    'tabsByWorktree',
+    front.worktreeId,
+    (tabs) => tabId !== null && !tabs?.some((tab) => tab.id === tabId)
+  )
+  return !known || tabGone
 }
 
 /** The front that asked, named even when it has no task; a click goes to its pane. */
@@ -33,18 +35,12 @@ export function ArcoApprovalOrigin({
 }): React.JSX.Element {
   const t = useTranslate()
   const pane = front.paneKey ? parsePaneKey(front.paneKey) : null
-  const place = useAppStore((s) => {
-    const worktree = findWorktreeById(s, front.worktreeId)
-    if (!worktree) {
-      return null
-    }
-    const repo = s.repos.find((entry) => entry.id === worktree.repoId)
-    return repo ? `${repo.displayName} › ${worktree.displayName}` : worktree.displayName
-  })
-  const tab = useAppStore((s) =>
-    pane
-      ? (s.tabsByWorktree[front.worktreeId]?.find((entry) => entry.id === pane.tabId) ?? null)
-      : null
+  const worktree = useWorktreeById(front.worktreeId)
+  const repo = useRepoById(worktree?.repoId ?? null)
+  const place =
+    worktree && (repo ? `${repo.displayName} › ${worktree.displayName}` : worktree.displayName)
+  const tab = useAppStoreEntry('tabsByWorktree', pane ? front.worktreeId : null, (tabs) =>
+    tabs?.find((entry) => entry.id === pane?.tabId)
   )
   const tabTitle = useLiveTerminalTabTitle(tab?.id, tab ? getFallbackTabTitle(tab) : '')
   const label = [place ?? folderOf(front.worktreeId), tab ? tabTitle : null]

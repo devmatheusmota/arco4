@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '@/store'
+import { useShallow } from '@/store/shallow'
+import { useAppStoreEntry, useAppStoreFields } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { useFrontBoardTask } from '@/components/arco-board/use-arco-board-snapshot'
 import {
@@ -17,7 +17,8 @@ import { useAdoWorkItem } from './use-ado-work-item'
 export function useFrontContext(worktree: Worktree, repo: Repo | undefined): FrontContext | null {
   const t = useTranslate()
   // The keys read module state too, so they are taken inside the subscription, not memoized.
-  const [hostedReviewEntry, prCacheEntry] = useAppStore(
+  const [hostedReviewEntry, prCacheEntry] = useAppStoreFields(
+    ['settings', 'hostedReviewCache', 'prCache'],
     useShallow((s) => {
       const keys = getWorktreeReviewCacheKeys(worktree, repo, s.settings)
       return [
@@ -27,9 +28,8 @@ export function useFrontContext(worktree: Worktree, repo: Repo | undefined): Fro
     })
   )
   // On a project's own folder the front is the terminal tab in view.
-  const tabId = useAppStore((s) =>
-    worktree.isMainWorktree ? (s.activeTabIdByWorktree[worktree.id] ?? null) : null
-  )
+  const tabId =
+    useAppStoreEntry('activeTabIdByWorktree', worktree.isMainWorktree ? worktree.id : null) ?? null
   const task = useFrontBoardTask(worktree, tabId)
   const workItemRef = frontWorkItemRef(task)
   const workItemRead = useAdoWorkItem(

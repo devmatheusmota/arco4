@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import { GitBranch, GitCommitHorizontal } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { selectDrawsWorktreeCardV2 } from '@/store/appearance/worktree-card-style'
 import { getWorkspacePortsByWorktreeId } from '@/lib/workspace-ports/workspace-port-groups'
 import { DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE } from '../../../../../../shared/agent-status/presentation/agent-activity-display-mode'
@@ -59,8 +59,8 @@ function MainSignals({
   agents: readonly DashboardAgentRow[]
 }): React.JSX.Element | null {
   const status = useWorktreeCardTitleStatus()
-  const ports = useAppStore((s) => {
-    const scanResult = s.workspacePortScan?.result
+  const ports = useAppStoreKey('workspacePortScan', (scan) => {
+    const scanResult = scan?.result
     return scanResult
       ? (getWorkspacePortsByWorktreeId(scanResult).get(worktree.id) ?? EMPTY_WORKSPACE_PORTS)
       : EMPTY_WORKSPACE_PORTS
@@ -102,9 +102,12 @@ export function ProjectHeaderMainSignals({
   worktree: Worktree
   repo: Repo | undefined
 }): React.JSX.Element {
-  const newCardStyleV2 = useAppStore(selectDrawsWorktreeCardV2)
+  const newCardStyleV2 = useAppStoreFields(
+    ['settings', 'worktreeCardsIntroChoice'],
+    selectDrawsWorktreeCardV2
+  )
   const agentActivityDisplayMode =
-    useAppStore((s) => s.agentActivityDisplayMode) ?? DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE
+    useAppStoreKey('agentActivityDisplayMode') ?? DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE
   const agents = useWorktreeAgentRows(worktree.id, true, worktree.hostId)
   const sleeping = useIsSleepingWorktree(worktree.id)
   const card = useMemo<TitleStatusCard>(
@@ -116,7 +119,7 @@ export function ProjectHeaderMainSignals({
       showInlineAgentList: false,
       lineageCollapsed: false,
       lineageDescendantIdentities: undefined,
-      lineageChildWorktreeIds: undefined,
+      lineageChildRefs: undefined,
       showLineageChildChip: false,
       newCardStyleV2,
       inlineAgentRows: agents,

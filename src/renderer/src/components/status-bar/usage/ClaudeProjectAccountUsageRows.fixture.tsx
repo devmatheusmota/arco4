@@ -76,7 +76,6 @@ function Roster({ account }: { account: ClaudeProjectAccountUsage }): React.JSX.
             providers={[PRO]}
             display="used"
             statusBarUsageMode="verbose"
-            onStatusBarUsageModeChange={noop}
             isRefreshing={false}
             onRefresh={noop}
             onOpenProvider={noop}

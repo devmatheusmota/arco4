@@ -29,6 +29,7 @@ import {
   selectWorktreesByRepo
 } from '../../../workspaces/catalog/workspace-record-fields'
 import { isWslHostOffForForge } from '../../../github/repositories/wsl-host-off-forge'
+import { withBridgeFlag } from './bridge-review-blur-pause'
 import type { PRSnapshotReply } from '../../../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 import { armStaleAzureDevOpsLinkClear } from './stale-azure-devops-review-link'
 
@@ -43,7 +44,7 @@ export function* getVisibleHostedReviewWorkspaces(
       : null)
   // An open item page shows its PRs whatever host the left sidebar is filtered to.
   const itemPageIds = new Set(state.visibleItemPageReviewWorktreeIds ?? [])
-  for (const id of options?.worktreeIds ?? state.visibleReviewWorktreeIds) {
+  for (const id of options?.worktreeIds ?? state.reviewVisibility.getState().reported) {
     const lookupIndex = getWorktreeLookupIndex(state)
     const trackedOwners = lookupIndex.byId.get(id)?.owners
     const owners = new Set(trackedOwners)
@@ -189,7 +190,7 @@ export function getVisibleHostedReviewRefreshTargets(
       hasReview: review ? true : fetchedAt !== null ? false : null,
       selected
     }
-    const target: VisibleHostedReviewRefreshTarget = {
+    const target = withBridgeFlag(repo, {
       key,
       revision: `${candidate.currentHeadOid ?? ''}|${linkedReviewHintKey(hints)}`,
       fetchedAt:
@@ -266,7 +267,7 @@ export function getVisibleHostedReviewRefreshTargets(
           (beforeFetchedAt === undefined || afterFetchedAt > beforeFetchedAt)
         )
       }
-    }
+    })
     const branchRevisions = revisions.get(key) ?? new Map<string, string>()
     branchRevisions.set(id, target.revision)
     revisions.set(key, branchRevisions)
@@ -287,7 +288,6 @@ export function visibleHostedReviewRefreshInputsChanged(
   previous: AppState
 ): boolean {
   return (
-    state.visibleReviewWorktreeIds !== previous.visibleReviewWorktreeIds ||
     state.activeWorktreeId !== previous.activeWorktreeId ||
     state.activeWorkspaceExecutionHostId !== previous.activeWorkspaceExecutionHostId ||
     state.visibleWorkspaceHostIds !== previous.visibleWorkspaceHostIds ||

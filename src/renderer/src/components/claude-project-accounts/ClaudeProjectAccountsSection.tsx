@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useClaudeProjectAccounts } from '@/lib/claude-project-accounts/use-claude-project-accounts'
 import { CLAUDE_PROJECT_ACCOUNTS_SECTION_ID } from '@/lib/claude-project-accounts/open-claude-project-accounts-settings'
 import { Button } from '@/components/ui/button'
@@ -37,7 +37,7 @@ export function ClaudeProjectAccountsSection({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const state = useClaudeProjectAccounts()
-  const searchQuery = useAppStore((s) => s.settingsSearchQuery)
+  const searchQuery = useAppStoreKey('settingsSearchQuery')
   const [label, setLabel] = useState('')
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)

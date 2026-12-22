@@ -19,10 +19,7 @@ import {
   ProjectGroupHeaderMenu
 } from './project-group-header-actions'
 import { ProjectHeaderActions } from './ProjectHeaderActions'
-import {
-  RepoHeaderCreateWorkspaceButton,
-  RepoHeaderProjectActionsMenu
-} from './repo-header-project-actions'
+import { RepoHeaderRepoButtons } from './repo-header-project-actions'
 import { SectionHeaderCollapseAffordance } from './SectionHeaderCollapseAffordance'
 import { shouldIgnoreRepoHeaderToggle } from './header-event-guards'
 import type { SectionHeaderRowContext } from './section-header-row-context'
@@ -201,22 +198,14 @@ export function SectionHeaderTrailingActions({
       ) : null}
 
       {row.repo && ctx.groupBy === 'repo' ? (
-        <RepoHeaderProjectActionsMenu
+        <RepoHeaderRepoButtons
           repo={row.repo}
           hostRepos={row.hostRepos}
           label={label}
+          pinHost={isSingleHostProjectHeader(row)}
+          hostLocalized={row.hostId !== undefined}
           projectGroups={ctx.projectGroups}
           actions={ctx.projectActions}
-        />
-      ) : null}
-
-      {row.repo && ctx.groupBy === 'repo' ? (
-        <RepoHeaderCreateWorkspaceButton
-          key={`${row.repo.executionHostId ?? 'local'}:${row.repo.connectionId ?? ''}`}
-          repo={row.repo}
-          label={label}
-          pinHost={isSingleHostProjectHeader(row)}
-          onCreateForRepo={ctx.projectActions.onCreateForRepo}
         />
       ) : null}
     </ProjectHeaderActions>

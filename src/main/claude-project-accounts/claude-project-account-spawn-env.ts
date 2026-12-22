@@ -1,5 +1,6 @@
 import type { ClaudeProjectAccountCredential } from './claude-project-account-service'
 import { getClaudeProjectAccounts } from './claude-project-account-service'
+import { CLAUDE_PROJECT_ACCOUNT_ENV } from '../../shared/claude-project-accounts/claude-project-account-types'
 
 export const CLAUDE_OAUTH_TOKEN_ENV = 'CLAUDE_CODE_OAUTH_TOKEN'
 // Background sessions run in Claude's shared daemon, which ignores the token and bills the default login.
@@ -40,22 +41,30 @@ export function withClaudeProjectAccountEnv(
 ): PtySpawnEnvFields {
   if (!credential) {
     const env = spawn.env ? { ...spawn.env } : undefined
-    if (env) {
-      delete env[CLAUDE_OAUTH_TOKEN_ENV]
-    }
     const envToDelete = [...(spawn.envToDelete ?? [])]
-    if (!envToDelete.includes(CLAUDE_OAUTH_TOKEN_ENV)) {
-      envToDelete.push(CLAUDE_OAUTH_TOKEN_ENV)
+    for (const key of [CLAUDE_OAUTH_TOKEN_ENV, CLAUDE_PROJECT_ACCOUNT_ENV]) {
+      if (env) {
+        delete env[key]
+      }
+      if (!envToDelete.includes(key)) {
+        envToDelete.push(key)
+      }
     }
     return { env, envToDelete }
   }
-  const injected = [CLAUDE_OAUTH_TOKEN_ENV, AGENT_VIEW_OFF_ENV, OTEL_RESOURCE_ATTRIBUTES_ENV]
+  const injected = [
+    CLAUDE_OAUTH_TOKEN_ENV,
+    CLAUDE_PROJECT_ACCOUNT_ENV,
+    AGENT_VIEW_OFF_ENV,
+    OTEL_RESOURCE_ATTRIBUTES_ENV
+  ]
   const inheritedAttributes =
     spawn.env?.[OTEL_RESOURCE_ATTRIBUTES_ENV] ?? inheritedEnv[OTEL_RESOURCE_ATTRIBUTES_ENV]
   return {
     env: {
       ...spawn.env,
       [CLAUDE_OAUTH_TOKEN_ENV]: credential.token,
+      [CLAUDE_PROJECT_ACCOUNT_ENV]: credential.id,
       [AGENT_VIEW_OFF_ENV]: '1',
       [OTEL_RESOURCE_ATTRIBUTES_ENV]: withSubscriptionAttribute(
         inheritedAttributes,

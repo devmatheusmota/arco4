@@ -1,13 +1,17 @@
-import {
-  getFolderWorkspaceHostIdentity,
-  getFolderWorkspaceWorktree
-} from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import type { Worktree } from '../../../../../../shared/worktree/types'
+import { getFolderWorkspaceWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
+import type { Worktree } from '../../../../../../shared/worktree/types'
+import {
+  isPinnedWorktreeRow,
+  isWorkspaceItemRow,
+  workspaceRowIdentity,
+  workspaceRowKey
+} from '../listing/renderable-rows'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import { PINNED_GROUP_KEY } from '../../../../../../shared/sidebar-list/sections/group-keys'
 import type {
   PinnedWorktreeDisplayPolicy,
+  ProjectWindowMarkerRow,
   WorktreeRow
 } from '../../../../../../shared/sidebar-list/row-types'
 
@@ -68,17 +72,18 @@ function getProjectHeaderMainRow(
   }
 }
 
-function forEachRenderedWorkspaceRow(
+export function forEachRenderedWorkspaceRow(
   rows: readonly HostSectionRow[],
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy,
   visitItem: (row: WorktreeRow) => void,
-  visitFolderWorkspace: (row: Extract<HostSectionRow, { type: 'folder-workspace' }>) => void
+  visitFolderWorkspace: (row: Extract<HostSectionRow, { type: 'folder-workspace' }>) => void,
+  visitProjectMarker?: (row: ProjectWindowMarkerRow) => void
 ): void {
   let nonPinnedIdentities: Set<string> | null = null
   if (pinnedDisplayPolicy !== 'single-location') {
     let hasPinned = false
     for (const row of rows) {
-      if (row.type === 'item' && row.sectionKey === PINNED_GROUP_KEY) {
+      if (isWorkspaceItemRow(row) && isPinnedWorktreeRow(row)) {
         hasPinned = true
         break
       }
@@ -86,8 +91,8 @@ function forEachRenderedWorkspaceRow(
     if (hasPinned) {
       nonPinnedIdentities = new Set<string>()
       for (const row of rows) {
-        if (row.type === 'item' && row.sectionKey !== PINNED_GROUP_KEY) {
-          nonPinnedIdentities.add(getWorktreeHostIdentity(row.worktree))
+        if (isWorkspaceItemRow(row) && !isPinnedWorktreeRow(row)) {
+          nonPinnedIdentities.add(workspaceRowIdentity(row))
         }
       }
     }
@@ -104,11 +109,11 @@ function forEachRenderedWorkspaceRow(
       }
       continue
     }
-    if (row.type === 'item') {
-      const identity = getWorktreeHostIdentity(row.worktree)
+    if (isWorkspaceItemRow(row)) {
+      const identity = workspaceRowIdentity(row)
       if (
         nonPinnedIdentities !== null &&
-        row.sectionKey === PINNED_GROUP_KEY &&
+        isPinnedWorktreeRow(row) &&
         nonPinnedIdentities.has(identity)
       ) {
         continue
@@ -117,9 +122,13 @@ function forEachRenderedWorkspaceRow(
         continue
       }
       emitted.add(identity)
-      visitItem(row)
-    } else if (row.type === 'folder-workspace') {
-      visitFolderWorkspace(row)
+      if (row.type === 'item') {
+        visitItem(row)
+      } else {
+        visitFolderWorkspace(row)
+      }
+    } else if (row.type === 'project-window-marker' && visitProjectMarker) {
+      visitProjectMarker(row)
     }
   }
 }
@@ -139,27 +148,9 @@ export function getRenderedWorkspaceRowsInSidebarOrder(
       renderedRows.push({
         worktree: getFolderWorkspaceWorktree(row.folderWorkspace),
         repo: undefined,
-        rowKey: getFolderWorkspaceHostIdentity(row.folderWorkspace)
+        rowKey: workspaceRowKey(row)
       })
     }
   )
   return renderedRows
-}
-
-export function getRenderedWorktreesInSidebarOrder(
-  rows: readonly HostSectionRow[],
-  pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
-): Worktree[] {
-  const renderedWorktrees: Worktree[] = []
-  forEachRenderedWorkspaceRow(
-    rows,
-    pinnedDisplayPolicy,
-    (row) => {
-      renderedWorktrees.push(row.worktree)
-    },
-    (row) => {
-      renderedWorktrees.push(getFolderWorkspaceWorktree(row.folderWorkspace))
-    }
-  )
-  return renderedWorktrees
 }
