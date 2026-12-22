@@ -107,8 +107,6 @@ export type TodoItem = {
   wait?: TodoWait
   /** Local date the task is due: due today or overdue, it heads the day under Now. */
   dueAt?: string
-  /** Local date the morning put the task in the day; on that date it is one of his steps. */
-  plannedFor?: string
 }
 
 /**

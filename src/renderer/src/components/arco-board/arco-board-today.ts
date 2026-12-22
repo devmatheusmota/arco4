@@ -19,18 +19,16 @@ import type {
 } from '../../../../shared/arco-board/task-types'
 
 /**
- * Where an open task stands today. The day holds only what has a move of his: due today; his front;
- * his steps (the morning's plan, else all of them); an answer owed him long enough to chase. Out
- * of the day: the rest of his own (later), what waits on someone or something (parked), and what he
- * set aside (paused).
+ * Where an open task stands today. The day holds everything with a move of his: due today; his
+ * front; his steps; an answer owed him long enough to chase. Out of the day: what waits on someone
+ * or something (parked), and what he set aside (paused).
  */
-export type ArcoTodayBucket = 'now' | 'working' | 'ready' | 'chase' | 'later' | 'parked' | 'paused'
+export type ArcoTodayBucket = 'now' | 'working' | 'ready' | 'chase' | 'parked' | 'paused'
 export const ARCO_TODAY_BUCKETS: readonly ArcoTodayBucket[] = [
   'now',
   'working',
   'ready',
   'chase',
-  'later',
   'parked',
   'paused'
 ]
@@ -44,7 +42,6 @@ export const SECTION_OF_BUCKET: Record<ArcoTodayBucket, ArcoDaySection> = {
   ready: 'yours',
   chase: 'yours',
   parked: 'waiting',
-  later: 'aside',
   paused: 'aside'
 }
 
@@ -97,7 +94,7 @@ function isWorkingStage(status: TodoStatus, kind: TodoKind): boolean {
 /**
  * A wait the task names decides it: only an owed answer, from someone named, is ever chased. A task
  * without one falls back to its stage, as before the wait existed; a stage wait with nobody named
- * has no one to chase either. `ready` may still move to `later` against the day's plan.
+ * has no one to chase either.
  */
 export function arcoTodayBucket(
   todo: TodoItem,

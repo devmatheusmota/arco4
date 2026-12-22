@@ -36312,7 +36312,7 @@
       "waiting": "Waiting",
       "waitingHint": "someone else’s move: each comes back when it is yours",
       "aside": "Set aside",
-      "asideHint": "paused, or yours for another day"
+      "asideHint": "paused for now"
     },
     "move": {
       "review": "Review",

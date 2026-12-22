@@ -37,6 +37,7 @@ export const TODO_SUBCOMMANDS = new Set([
   'projects',
   'ask',
   'notify',
+  // Removed, still reserved: an old session's `todo plan` must fail, not add a task named "plan".
   'plan',
   'help'
 ])
