@@ -14,7 +14,6 @@ export type TodoUsageTopic =
   | 'project'
   | 'ask'
   | 'notify'
-  | 'plan'
 
 const STEP_AND_WAIT = `      --step <texto>          o proximo passo dele, com verbo ("rodar /research
                               24522"); a tela Hoje mostra embaixo do assunto
@@ -108,14 +107,6 @@ ${STEP_AND_WAIT}
                               para o clipboard junto com o texto
   orca todo ask list [--json]      os pedidos desta frente que esperam resposta
   orca todo ask cancel <id>        retira um pedido que nao vale mais`,
-  plan: `  orca todo plan [<ref>...] [--add | --remove | --clear] [--json]
-      o dia que a morning montou: so essas tarefas aparecem em Sua vez, e o
-      resto do que e dele fica em Guardadas. Sem plano, entram todas
-      <ref>...                monta o dia de hoje com estas tarefas (troca o plano)
-      --add <ref>...          poe no dia
-      --remove <ref>...       tira do dia
-      --clear                 desfaz o plano de hoje
-      sem argumento, mostra o dia`,
   notify: `  orca todo notify <texto> [--title <titulo>] [--json]
       avisa ele no desktop, mesmo com as notificacoes desta frente silenciadas:
       para automacao que so fala quando entra algo (o sync agendado). O titulo
@@ -161,8 +152,7 @@ const TOPIC_OF: Record<string, TodoUsageTopic> = {
   project: 'project',
   projects: 'project',
   ask: 'ask',
-  notify: 'notify',
-  plan: 'plan'
+  notify: 'notify'
 }
 
 export function todoUsageTopic(word: string | undefined): TodoUsageTopic | null {

@@ -25,7 +25,6 @@ import { handleTodoEdit } from './todo-edit-route'
 import { handleApprovalAsk, handleApprovalList, handleApprovalWithdraw } from './approval-routes'
 import { handleNotify } from './notify-route'
 import { handleTodoCurrent, handleTodoLink } from './todo-front-routes'
-import { handleTodoPlan } from './todo-plan-route'
 import { failure, resolveTodo, type BoardRouteResult } from './todo-request-checks'
 
 export type BoardRoute = (params: RouteParams, ctx: BoardRouteContext) => BoardRouteResult
@@ -175,7 +174,6 @@ export function createBoardRoutes(deps: BoardRouteDeps): Record<BoardRouteName, 
     'todo/delete': guarded((params) => handleTodoDelete(params, deps)),
     'todo/current': guarded((_params, ctx) => handleTodoCurrent(ctx, deps)),
     'todo/link': guarded((params, ctx) => handleTodoLink(params, ctx, deps)),
-    'todo/plan': guarded((params) => handleTodoPlan(params, deps)),
     'project/list': guarded((params, ctx) => handleProjectList(params, ctx, deps)),
     'project/add': guarded((params) => handleProjectAdd(params, deps)),
     'project/edit': guarded((params) => handleProjectEdit(params, deps)),

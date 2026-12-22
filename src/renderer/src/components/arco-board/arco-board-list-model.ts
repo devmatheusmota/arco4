@@ -179,22 +179,6 @@ function dueOf(entry: Entry): DateKey | null {
 }
 
 /**
- * His steps against the day: with a plan, the planned ones stay and the rest go to later; without,
- * every one stays. Read over the whole side of the board he is on, so a filter narrows what he sees,
- * never what the day holds.
- */
-function cutTheDay(entries: Entry[], today: DateKey): void {
-  if (!entries.some((entry) => entry.todo.plannedFor === today)) {
-    return
-  }
-  for (const entry of entries) {
-    if (entry.bucket === 'ready' && entry.todo.plannedFor !== today) {
-      entry.bucket = 'later'
-    }
-  }
-}
-
-/**
  * `toggled` holds the sections he folded or unfolded against their default (Today's waiting and
  * set-aside sections open folded).
  */
@@ -226,7 +210,6 @@ export function buildArcoBoardRows(
     const bucket = arcoTodayBucket(todo, status, kind, since, context)
     day.push({ todo, kind, status, bucket, since, due: null })
   }
-  cutTheDay(day, context.today)
   const placed = new Map(day.map((entry) => [entry.todo.id, entry]))
   for (const todo of todos) {
     if (filters.area !== 'all' && todoArea(todo, projectById) !== filters.area) {

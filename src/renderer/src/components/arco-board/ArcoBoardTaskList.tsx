@@ -55,7 +55,7 @@ function useDetailLine(row: ArcoBoardTaskRow, showProject: boolean): string {
     (row.button === 'go' && todo.session
       ? t('arcoBoard.frontAt', 'front: {{name}}', { name: frontLabel(todo.session) })
       : null)
-  const mine = bucket === 'now' || bucket === 'working' || bucket === 'ready' || bucket === 'later'
+  const mine = bucket === 'now' || bucket === 'working' || bucket === 'ready'
   const held =
     bucket !== 'parked' || !wait || wait.on === 'answer'
       ? null

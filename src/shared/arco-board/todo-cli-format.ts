@@ -125,9 +125,6 @@ export function formatTodoDetail(todo: PrintableTodo, projectName?: string | nul
   if (typeof todo.dueAt === 'string' && todo.dueAt) {
     lines.push(['prazo', todo.dueAt])
   }
-  if (typeof todo.plannedFor === 'string' && todo.plannedFor) {
-    lines.push(['no dia', todo.plannedFor])
-  }
   const createdAt = todo.createdAt
   if (createdAt && (typeof createdAt === 'number' || typeof createdAt === 'string')) {
     lines.push(['criada em', new Date(createdAt).toISOString()])

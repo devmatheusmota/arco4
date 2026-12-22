@@ -9,7 +9,6 @@ import { runTodoAsk } from './todo-cli-ask'
 import { runTodoNotify } from './todo-cli-notify'
 import { dataOf } from './todo-cli-answer'
 import { runList } from './todo-cli-list'
-import { runPlan } from './todo-cli-plan'
 import { runProject } from './todo-cli-project'
 
 export type TodoCliAnswer = { ok?: boolean; message?: string; data?: unknown }
@@ -166,8 +165,6 @@ export async function runTodoCli(rest: readonly string[], io: TodoCliIo): Promis
       return runTodoAsk(args, io)
     case 'notify':
       return runTodoNotify(args, io)
-    case 'plan':
-      return runPlan(args, io)
     case 'edit': {
       const payload = parseTodoEdit(args)
       if (payload.session) {

@@ -1,7 +1,7 @@
 // Arco 4 packaging: upstream Orca config with Arco 4's identity, so it installs beside Orca and Arco 3.
 const upstream = require('../electron-builder.config.cjs')
 
-const ARCO4_VERSION = process.env.ARCO4_BUILD_VERSION || '4.1.28'
+const ARCO4_VERSION = process.env.ARCO4_BUILD_VERSION || '4.1.29'
 
 module.exports = {
   ...upstream,

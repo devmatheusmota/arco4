@@ -48,6 +48,6 @@ export function sectionHint(t: ReturnType<typeof useTranslate>, section: ArcoDay
         'someone else’s move: each comes back when it is yours'
       )
     case 'aside':
-      return t('arcoBoard.section.asideHint', 'paused, or yours for another day')
+      return t('arcoBoard.section.asideHint', 'paused for now')
   }
 }
