@@ -27,14 +27,14 @@ const OPEN_PR = {
     projectId: PROJECT_A,
     agent: 'claude',
     name: 'deploy HML !12538',
-    cwd: '/abs/soa',
+    cwd: '/abs/api',
     linkedAt: 1796238659943
   },
   adoRef: {
     org: 'org',
-    project: 'Plataforma EMR',
+    project: 'Plataforma ACME',
     workItemId: 25406,
-    prs: [{ id: 12538, repository: 'SOA', project: 'SOA' }]
+    prs: [{ id: 12538, repository: 'API', project: 'API' }]
   }
 }
 const OPEN_GENERAL = {
@@ -57,7 +57,7 @@ const DONE_REVIEW = {
   createdAt: 1791576339230,
   projectId: PROJECT_B,
   completedAt: 1791576400000,
-  adoRef: { org: 'org', project: 'SOA', workItemId: 0, prs: [{ id: 11181, repository: 'SOA' }] }
+  adoRef: { org: 'org', project: 'API', workItemId: 0, prs: [{ id: 11181, repository: 'API' }] }
 }
 const SOURCE = {
   version: 13,
@@ -65,19 +65,19 @@ const SOURCE = {
   projects: [
     {
       id: PROJECT_A,
-      name: 'SOA',
+      name: 'API',
       mode: 'standard',
       color: '#ef4444',
-      defaultCwd: '/abs/soa',
+      defaultCwd: '/abs/api',
       terminals: [],
       collapsed: false,
       createdAt: 10
     },
     {
       id: PROJECT_B,
-      name: 'EGA',
+      name: 'WEB',
       mode: 'standard',
-      defaultCwd: '/abs/ega',
+      defaultCwd: '/abs/web',
       terminals: [],
       collapsed: false,
       createdAt: 20,
@@ -139,8 +139,8 @@ describe('importArco3Profile', () => {
       'AFKA_jUc'
     ])
     expect(store.projects).toEqual([
-      { id: PROJECT_A, name: 'SOA', defaultCwd: '/abs/soa', createdAt: 10, color: '#ef4444' },
-      { id: PROJECT_B, name: 'EGA', defaultCwd: '/abs/ega', createdAt: 20, archived: true }
+      { id: PROJECT_A, name: 'API', defaultCwd: '/abs/api', createdAt: 10, color: '#ef4444' },
+      { id: PROJECT_B, name: 'WEB', defaultCwd: '/abs/web', createdAt: 20, archived: true }
     ])
     const reopened = await BoardStore.open(boardDir)
     stores.push(reopened)

@@ -59,9 +59,9 @@ export const TODO_COMMAND_SPECS: CommandSpec[] = [
       "A preset (`orca front presets`) fills project, skill, brief, kind and agent; a flag typed wins over it. Without a project, the child takes the mother task's."
     ],
     examples: [
-      'orca front child "[TASK] front da HU 32" --preset front-emr',
+      'orca front child "[TASK] front da HU 32" --preset front-acme',
       'orca front child "[REVIEW] PR 9174" --skill pr-review --brief 9174',
-      'orca front child "[TASK] migration" --project SOA --brief-file brief.md'
+      'orca front child "[TASK] migration" --project API --brief-file brief.md'
     ]
   },
   {

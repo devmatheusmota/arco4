@@ -5,18 +5,18 @@ import { closeFront } from './front-close'
 import type { OrcaRuntimeCall } from './orca-runtime-call'
 
 const PROJECT = {
-  id: 'r1::/p/soa',
+  id: 'r1::/p/api',
   repoId: 'r1',
-  path: '/p/soa',
+  path: '/p/api',
   displayName: 'main',
   branch: 'refs/heads/main',
   isMainWorktree: true,
   isArchived: false
 }
 const WORKTREE = {
-  id: 'r1::/w/soa/refinamento-25862',
+  id: 'r1::/w/api/refinamento-25862',
   repoId: 'r1',
-  path: '/w/soa/refinamento-25862',
+  path: '/w/api/refinamento-25862',
   displayName: 'refinamento-25862',
   branch: 'refs/heads/pbi/25862',
   isMainWorktree: false,

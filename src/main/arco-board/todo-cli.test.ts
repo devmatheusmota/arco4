@@ -8,8 +8,8 @@ import { BOARD_ROUTE_NAMES, createBoardRoutes } from './board-routes'
 import { detachedSessionDirectory } from './board-session-directory'
 import { BoardStore } from './board-store'
 
-// The terminal `orca todo` runs in: an Orca pane of the worktree (front) /abs/soa-a.
-const FRONT = 'repo::/abs/soa-a'
+// The terminal `orca todo` runs in: an Orca pane of the worktree (front) /abs/api-a.
+const FRONT = 'repo::/abs/api-a'
 const PANE = 'tab1:leaf1'
 
 describe('orca todo (CLI output contract)', () => {
@@ -22,9 +22,9 @@ describe('orca todo (CLI output contract)', () => {
     dir = mkdtempSync(join(tmpdir(), 'arco-board-cli-'))
     store = await BoardStore.open(dir)
     store.putProject({
-      id: 'projSOA0000000000000x',
-      name: 'SOA',
-      defaultCwd: '/abs/soa',
+      id: 'projAPI0000000000000x',
+      name: 'API',
+      defaultCwd: '/abs/api',
       createdAt: 1
     })
     const routes = createBoardRoutes({ store, sessions: detachedSessionDirectory })
@@ -44,7 +44,7 @@ describe('orca todo (CLI output contract)', () => {
           }
           return answer
         },
-        cwd: '/abs/soa',
+        cwd: '/abs/api',
         stdinIsTTY: false,
         resolveProjectDir: (raw) => raw,
         readText: async () => 'texto do arquivo',
@@ -89,7 +89,7 @@ describe('orca todo (CLI output contract)', () => {
       '--follow-up espera uma data AAAA-MM-DD'
     )
     await expect(run('todo', 'edit', id, '--follow-up', '2020-01-02')).rejects.toThrow('já passou')
-    await run('todo', 'edit', id, '--project', 'SOA')
+    await run('todo', 'edit', id, '--project', 'API')
     await run('todo', 'edit', id, '--project', 'none', '--clear-person')
     expect(store.todos[0]).not.toHaveProperty('projectId')
     expect(store.todos[0]).not.toHaveProperty('person')
@@ -123,12 +123,12 @@ describe('orca todo (CLI output contract)', () => {
       spec.id,
       '--wait-answer',
       '--person',
-      'Erika',
+      'Alice',
       '--follow-up',
       '2099-01-05'
     )
     const since = store.getTodo(spec.id)?.wait?.since
-    await run('todo', 'edit', spec.id, '--wait-answer', '--person', 'Erika')
+    await run('todo', 'edit', spec.id, '--wait-answer', '--person', 'Alice')
     expect(store.getTodo(spec.id)?.wait).toEqual({ on: 'answer', since })
     expect(store.getTodo(spec.id)?.followUpAt).toBe('2099-01-05')
 
@@ -161,8 +161,8 @@ describe('orca todo (CLI output contract)', () => {
     const id = store.todos[0].id
     expect(created).toBe(`criada  ${id.slice(0, 8)}  task-todo  [TASK] revisar deploy  #pr\n`)
     expect(store.todos[0]).toMatchObject({
-      projectId: 'projSOA0000000000000x',
-      session: { id: FRONT, cwd: '/abs/soa' }
+      projectId: 'projAPI0000000000000x',
+      session: { id: FRONT, cwd: '/abs/api' }
     })
 
     await run(
@@ -170,22 +170,22 @@ describe('orca todo (CLI output contract)', () => {
       'edit',
       id.slice(0, 8),
       '--ado',
-      'https://dev.azure.com/org/SOA/_git/SOA/pullrequest/12538'
+      'https://dev.azure.com/org/API/_git/API/pullrequest/12538'
     )
     await run(
       'todo',
       'edit',
       id.slice(0, 8),
       '--ado',
-      'https://dev.azure.com/org/Plataforma%20EMR/_workitems/edit/25406',
+      'https://dev.azure.com/org/Plataforma%20ACME/_workitems/edit/25406',
       '--append-notes',
       'linha'
     )
     expect(store.todos[0].adoRef).toEqual({
       org: 'org',
-      project: 'Plataforma EMR',
+      project: 'Plataforma ACME',
       workItemId: 25406,
-      prs: [{ id: 12538, repository: 'SOA', project: 'SOA' }]
+      prs: [{ id: 12538, repository: 'API', project: 'API' }]
     })
     expect(await run('todo', 'status', 'revisar', 'doing')).toBe(
       `doing  ${id.slice(0, 8)}  task-in-progress  [TASK] revisar deploy  #pr\n`
@@ -199,7 +199,7 @@ describe('orca todo (CLI output contract)', () => {
       completed: false
     })
     expect(await run('todo', 'list')).toBe(
-      `${id.slice(0, 8)}  task-in-progress  [TASK] revisar deploy  #pr  @soa-a\n`
+      `${id.slice(0, 8)}  task-in-progress  [TASK] revisar deploy  #pr  @api-a\n`
     )
     const shown = JSON.parse(await run('todo', 'show', id, '--json'))
     expect(shown).toMatchObject({ id, notes: 'linha', sessionId: FRONT })
@@ -212,9 +212,9 @@ describe('orca todo (CLI output contract)', () => {
         'status      task-in-progress',
         'prioridade  high',
         'tags        #pr',
-        'projeto     SOA',
-        'ado         org/Plataforma EMR#25406 !12538 (SOA)',
-        'frente      soa-a',
+        'projeto     API',
+        'ado         org/Plataforma ACME#25406 !12538 (API)',
+        'frente      api-a',
         `criada em   ${createdAt}`,
         'notas',
         '  linha',
@@ -240,7 +240,7 @@ describe('orca todo (CLI output contract)', () => {
       id,
       sessionId: FRONT
     })
-    expect(await run('todo', 'project', 'list')).toBe('* projSOA0  SOA  /abs/soa\n')
+    expect(await run('todo', 'project', 'list')).toBe('* projAPI0  API  /abs/api\n')
   })
 
   it('refuses mistyped commands instead of filing them as tasks', async () => {

@@ -21,8 +21,8 @@ const inDays = (days: number) => {
 }
 
 const projects: BoardProject[] = [
-  { id: 'p-soa', name: 'SOA', defaultCwd: '/work/soa', createdAt: at },
-  { id: 'p-ega', name: 'EGA 2.0', defaultCwd: '/work/ega', createdAt: at }
+  { id: 'p-api', name: 'API', defaultCwd: '/work/api', createdAt: at },
+  { id: 'p-web', name: 'WEB 2.0', defaultCwd: '/work/web', createdAt: at }
 ]
 
 function task(id: string, fields: Partial<TodoItem>): TodoItem {
@@ -38,7 +38,7 @@ function task(id: string, fields: Partial<TodoItem>): TodoItem {
   }
 }
 
-const openFronts = { worktreesByRepo: { soa: [leitorFront, releaseFront] } }
+const openFronts = { worktreesByRepo: { api: [leitorFront, releaseFront] } }
 
 const todos: TodoItem[] = [
   task('a0b1c2d3', {
@@ -46,36 +46,36 @@ const todos: TodoItem[] = [
     kind: 'release',
     status: 'release_assembling',
     priority: 'high',
-    projectId: 'p-soa',
+    projectId: 'p-api',
     step: 'rodar /release-semver na branch da release',
     dueAt: inDays(0),
     adoRef: {
-      org: 'emr',
-      project: 'SOA',
+      org: 'acme',
+      project: 'API',
       workItemId: 0,
-      prs: [11650, 11651, 11652, 11653].map((id) => ({ id, repository: 'SOA' }))
+      prs: [11650, 11651, 11652, 11653].map((id) => ({ id, repository: 'API' }))
     },
     session: { id: releaseFront.id, agent: 'claude', name: 'Release', linkedAt: at }
   }),
   task('a1b2c3d4', {
-    title: '[TASK] leitor de gabarito por empresa',
+    title: '[TASK] leitor de planilha por empresa',
     kind: 'task',
     status: 'task_in_progress',
     priority: 'high',
-    projectId: 'p-soa',
-    tags: ['leitor', 'b2b'],
+    projectId: 'p-api',
+    tags: ['leitor', 'empresas'],
     notes:
-      '## Contexto\n\nO leitor precisa aceitar a folha **por empresa**.\n\n- [ ] Ajustar o parser\n- [x] Conferir com a Bel\n\nVer `src/reader/sheet.ts`.',
+      '## Contexto\n\nO leitor precisa aceitar a planilha **por empresa**.\n\n- [ ] Ajustar o parser\n- [x] Conferir com a Carol\n\nVer `src/reader/sheet.ts`.',
     adoRef: {
-      org: 'emr',
-      project: 'SOA',
+      org: 'acme',
+      project: 'API',
       workItemId: 24521,
-      prs: [{ id: 11602, repository: 'SOA' }]
+      prs: [{ id: 11602, repository: 'API' }]
     },
     session: {
       id: 'tab-1:6f1c2a52-7d5e-4b8a-9b1a-2c3d4e5f6a7b',
       agent: 'claude',
-      name: 'Leitor de gabarito',
+      name: 'Leitor de planilha',
       linkedAt: at
     }
   }),
@@ -83,19 +83,19 @@ const todos: TodoItem[] = [
     title: '[TASK] migration do leitor por empresa',
     kind: 'task',
     status: 'task_in_progress',
-    projectId: 'p-soa',
+    projectId: 'p-api',
     parentId: 'a1b2c3d40000000000000000'
   }),
   task('b2c3d4e5', {
-    title: '[REVIEW] PR 11640 trava de aparelho no MedTest',
+    title: '[REVIEW] PR 11640 limite de aparelhos no app',
     kind: 'review',
     status: 'review_pending',
     priority: 'high',
-    projectId: 'p-soa',
+    projectId: 'p-api',
     tags: ['review'],
     adoRef: {
-      org: 'emr',
-      project: 'SOA',
+      org: 'acme',
+      project: 'API',
       workItemId: 2615,
       prs: [{ id: 11640, repository: 'frontend' }]
     }
@@ -111,77 +111,77 @@ const todos: TodoItem[] = [
     title: '[TASK] responder o pedido de acesso ao relatório',
     kind: 'task',
     status: 'task_todo',
-    projectId: 'p-soa',
-    person: 'Lucca',
-    step: 'responder o Lucca no Teams',
+    projectId: 'p-api',
+    person: 'Bob',
+    step: 'responder o Bob no Teams',
     dueAt: inDays(0)
   }),
   task('c7d8e9f0', {
-    title: '[RESEARCH] HU22 gerar questões com IA',
+    title: '[RESEARCH] HU22 gerar descrições com IA',
     kind: 'refinement',
     status: 'refinement_waiting_pm',
-    projectId: 'p-ega',
+    projectId: 'p-web',
     person: 'PM',
     wait: { on: 'item', ref: '#25457', since: daysAgo(8) },
-    adoRef: { org: 'emr', project: 'EGA', workItemId: 24522 }
+    adoRef: { org: 'acme', project: 'WEB', workItemId: 24522 }
   }),
   task('c9d0e1f2', {
-    title: '[SPEC] HU40 agendar aplicação impressa',
+    title: '[SPEC] HU40 agendar envio de relatório',
     kind: 'refinement',
     status: 'refinement_waiting_pm',
-    projectId: 'p-ega',
+    projectId: 'p-web',
     wait: { on: 'event', what: 'tag PAUSADO sair do card', since: daysAgo(20) }
   }),
   task('d1e2f3a4', {
-    title: '[SPEC] HU07 visualizar prova',
+    title: '[SPEC] HU07 visualizar pedido',
     kind: 'refinement',
     status: 'refinement_waiting_pm',
-    projectId: 'p-ega',
+    projectId: 'p-web',
     person: 'PM',
     wait: { on: 'answer', since: daysAgo(6) },
     step: 'cobrar a PM na pergunta da justificativa'
   }),
   task('d3e4f5a6', {
-    title: '[TASK] limpar os simulados de fixação',
+    title: '[TASK] limpar os rascunhos antigos',
     kind: 'task',
     status: 'task_todo',
     priority: 'low',
-    projectId: 'p-soa'
+    projectId: 'p-api'
   }),
   task('d5e6f7a8', {
     title: '[TASKS] quebrar o card de notificações',
     kind: 'refinement',
     status: 'refinement_ready',
-    projectId: 'p-ega',
+    projectId: 'p-web',
     step: 'rodar /tasks-sp no card de notificações'
   }),
   task('f6a7b8c9', {
     title: '[INVESTIGAR] 500 no endpoint de notas',
     kind: 'investigation',
     status: 'investigation_open',
-    projectId: 'p-soa'
+    projectId: 'p-api'
   }),
   task('c3d4e5f6', {
     title: '[MEU PR] 4590 permissionamento do menu lateral',
     kind: 'pr',
     status: 'pr_waiting_review',
     priority: 'high',
-    projectId: 'p-ega',
-    person: 'Caio',
+    projectId: 'p-web',
+    person: 'Dave',
     tags: ['menu'],
-    adoRef: { org: 'emr', project: 'EGA', workItemId: 0, prs: [{ id: 4590 }] }
+    adoRef: { org: 'acme', project: 'WEB', workItemId: 0, prs: [{ id: 4590 }] }
   }),
   task('d4e5f6a7', {
-    title: '[SPEC] HU32 relatório de assiduidade',
+    title: '[SPEC] HU32 relatório de vendas',
     kind: 'refinement',
     status: 'refinement_waiting_pm',
     priority: 'low',
-    projectId: 'p-ega',
+    projectId: 'p-web',
     person: 'PM',
     followUpAt: inDays(8)
   }),
   task('e1f2a3b4', {
-    title: '[TASK] cancelamento do plano de saúde',
+    title: '[TASK] cancelamento da assinatura de TV',
     kind: 'task',
     status: 'task_blocked',
     person: 'operadora'
@@ -205,7 +205,7 @@ const todos: TodoItem[] = [
     status: 'done',
     completed: true,
     completedAt: at,
-    projectId: 'p-ega'
+    projectId: 'p-web'
   })
 ]
 

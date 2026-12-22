@@ -6,8 +6,8 @@ export const escutaItems: EscutaItem[] = [
     id: '2026-12-04-3',
     day: '2026-12-04',
     kind: 'me_pediram',
-    text: 'Revisar o PR do relatório de assiduidade antes da daily',
-    who: 'Lucca',
+    text: 'Revisar o PR do relatório de vendas antes da daily',
+    who: 'Bob',
     time: '10:12',
     due: '2026-12-08',
     evidence: null
@@ -16,8 +16,8 @@ export const escutaItems: EscutaItem[] = [
     id: '2026-12-04-5',
     day: '2026-12-04',
     kind: 'prometi',
-    text: 'Mandar para a Bel o print do leitor por empresa',
-    who: 'Bel',
+    text: 'Mandar para a Carol o print do leitor por empresa',
+    who: 'Carol',
     time: '15:40',
     due: null,
     evidence: null

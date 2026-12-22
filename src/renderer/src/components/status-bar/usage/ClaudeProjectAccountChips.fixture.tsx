@@ -29,9 +29,9 @@ const reading = (session: number, weekly: number): ProviderRateLimits => ({
 })
 
 const pro = reading(40, 22)
-const emr: ClaudeProjectAccountUsage = {
-  accountId: 'emr',
-  label: 'EMR',
+const acme: ClaudeProjectAccountUsage = {
+  accountId: 'acme',
+  label: 'ACME',
   rateLimits: reading(71, 48),
   updatedAt: NOW,
   isFetching: false
@@ -44,7 +44,7 @@ function bar(mode: StatusBarUsageMode) {
       <div className="flex items-center gap-3 whitespace-nowrap border-t border-border bg-background px-2 py-1 text-[11px]">
         {mode === 'compact' ? <UsageUnitLabel display="used" /> : null}
         <WithClaudeProjectAccounts
-          accounts={[emr]}
+          accounts={[acme]}
           renderReading={(p) => <ProviderSegment p={p} display="used" mode={mode} barMode={mode} />}
         >
           <ProviderSegment p={pro} display="used" mode={mode} barMode={mode} />

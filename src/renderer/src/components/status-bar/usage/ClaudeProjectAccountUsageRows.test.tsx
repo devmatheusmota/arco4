@@ -33,8 +33,8 @@ afterEach(() => {
 function account(overrides: Partial<ClaudeProjectAccountUsage> = {}): ClaudeProjectAccountUsage {
   const now = NOW
   return {
-    accountId: 'emr',
-    label: 'EMR',
+    accountId: 'acme',
+    label: 'ACME',
     updatedAt: now,
     isFetching: false,
     rateLimits: {
@@ -191,7 +191,7 @@ describe('ClaudeProjectAccountUsageRows details panel', () => {
     const panel = await openDetails()
     expect(within(panel).getByText('Claude')).toBeTruthy()
     expect(within(panel).getByText('Updated just now')).toBeTruthy()
-    expect(within(panel).getByText('EMR')).toBeTruthy()
+    expect(within(panel).getByText('ACME')).toBeTruthy()
     expect(panel.querySelector('[data-usage-window="5h"]')?.textContent).toContain('42%')
     expect(panel.querySelector('[data-usage-window="Weekly"]')?.textContent).toContain('8%')
   })
@@ -245,7 +245,7 @@ describe('ClaudeProjectAccountUsageRows details panel', () => {
 describe('ClaudeProjectAccountUsageRows', () => {
   it('shows the account as its own Claude row with both windows in Detailed mode', () => {
     renderRows([account()], 'verbose')
-    expect(screen.getByText('EMR', { exact: false })).toBeTruthy()
+    expect(screen.getByText('ACME', { exact: false })).toBeTruthy()
     expect(screen.getByText('42%')).toBeTruthy()
     expect(screen.getByText('8%')).toBeTruthy()
   })

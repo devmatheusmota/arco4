@@ -3,8 +3,8 @@ import type { TodoItem } from '../../../../../shared/arco-board/task-types'
 import type { HostedReviewInfo } from '../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import { frontPullRequestLabel, selectFrontContext } from './front-context-selection'
 
-const PR_URL = 'https://dev.azure.com/emr/Plataforma/_git/emr-gestao/pullrequest/4521'
-const WORK_ITEM_URL = 'https://dev.azure.com/emr/Plataforma/_workitems/edit/24521'
+const PR_URL = 'https://dev.azure.com/acme/Plataforma/_git/acme-gestao/pullrequest/4521'
+const WORK_ITEM_URL = 'https://dev.azure.com/acme/Plataforma/_workitems/edit/24521'
 
 function task(overrides: Partial<TodoItem> = {}): TodoItem {
   return {
@@ -22,10 +22,10 @@ function task(overrides: Partial<TodoItem> = {}): TodoItem {
 
 const taskWithPr = task({
   adoRef: {
-    org: 'emr',
+    org: 'acme',
     project: 'Plataforma',
     workItemId: 24521,
-    prs: [{ id: 4521, repository: 'emr-gestao' }]
+    prs: [{ id: 4521, repository: 'acme-gestao' }]
   }
 })
 
@@ -56,8 +56,8 @@ describe('selectFrontContext', () => {
       pullRequest: {
         provider: 'azure-devops',
         number: 4521,
-        repository: 'emr-gestao',
-        adoRef: { org: 'emr', project: 'Plataforma', repository: 'emr-gestao', id: 4521 },
+        repository: 'acme-gestao',
+        adoRef: { org: 'acme', project: 'Plataforma', repository: 'acme-gestao', id: 4521 },
         url: PR_URL,
         state: null,
         title: null
@@ -68,7 +68,7 @@ describe('selectFrontContext', () => {
   it('keeps the PR state and title once the app has read the PR', () => {
     expect(selectFrontContext(taskWithPr, providerReview())?.pullRequest).toMatchObject({
       number: 4521,
-      repository: 'emr-gestao',
+      repository: 'acme-gestao',
       state: 'open',
       title: 'Filtro por turma',
       status: 'success'
@@ -106,7 +106,7 @@ describe('selectFrontContext', () => {
 
   it('has no work item row for a task whose Azure DevOps link is only a PR', () => {
     const prOnly = task({
-      adoRef: { org: 'emr', project: 'Plataforma', workItemId: 0, prs: [{ id: 4521 }] }
+      adoRef: { org: 'acme', project: 'Plataforma', workItemId: 0, prs: [{ id: 4521 }] }
     })
     expect(selectFrontContext(prOnly, null)?.workItem).toBeNull()
   })
@@ -116,7 +116,7 @@ describe('selectFrontContext', () => {
     expect(context?.task).toBeNull()
     expect(context?.pullRequest).toMatchObject({
       number: 4521,
-      repository: 'emr-gestao',
+      repository: 'acme-gestao',
       url: PR_URL,
       state: 'merged'
     })
@@ -131,8 +131,8 @@ describe('selectFrontContext', () => {
     expect(selectFrontContext(taskWithPr, null)?.pullRequest).toEqual({
       provider: 'azure-devops',
       number: 4521,
-      repository: 'emr-gestao',
-      adoRef: { org: 'emr', project: 'Plataforma', repository: 'emr-gestao', id: 4521 },
+      repository: 'acme-gestao',
+      adoRef: { org: 'acme', project: 'Plataforma', repository: 'acme-gestao', id: 4521 },
       url: PR_URL,
       state: null,
       title: null

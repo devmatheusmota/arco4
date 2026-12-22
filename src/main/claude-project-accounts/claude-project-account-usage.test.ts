@@ -120,7 +120,7 @@ function okReading(usedPercent: number, at: number): ProviderRateLimits {
 function setup(options: { token?: string | null } = {}) {
   let now = NOW
   const probe = vi.fn(async () => okReading(10, now))
-  const accounts = [{ id: 'emr', label: 'EMR' }]
+  const accounts = [{ id: 'acme', label: 'ACME' }]
   const reader = new ClaudeProjectAccountUsageReader({
     listAccounts: () => accounts,
     readToken: () => (options.token === undefined ? TOKEN : options.token),
@@ -144,7 +144,7 @@ describe('ClaudeProjectAccountUsageReader', () => {
   it('shows each account under its own name, loading until its first read ends', async () => {
     const { reader, refresh } = setup()
     expect(reader.snapshot()).toEqual([
-      { accountId: 'emr', label: 'EMR', rateLimits: null, updatedAt: 0, isFetching: false }
+      { accountId: 'acme', label: 'ACME', rateLimits: null, updatedAt: 0, isFetching: false }
     ])
     const pending = refresh(false)
     expect(reader.snapshot()[0]?.isFetching).toBe(true)

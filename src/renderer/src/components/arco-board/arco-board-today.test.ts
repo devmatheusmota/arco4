@@ -30,23 +30,23 @@ describe('Today buckets', () => {
   it('chases only an answer owed by someone named; any other hold is parked, a closed item frees it', () => {
     const waiting: TodoStatus = 'refinement_waiting_pm'
     const answer = { on: 'answer', since: LONG_AGO } as const
-    expect(bucketOf({ wait: answer, person: 'Erika' }, todoKindInitialStatus('refinement'))).toBe(
+    expect(bucketOf({ wait: answer, person: 'Alice' }, todoKindInitialStatus('refinement'))).toBe(
       'chase'
     )
     expect(
-      bucketOf({ wait: { on: 'item', ref: '#25457', since: LONG_AGO }, person: 'Erika' }, waiting)
+      bucketOf({ wait: { on: 'item', ref: '#25457', since: LONG_AGO }, person: 'Alice' }, waiting)
     ).toBe('parked')
     expect(
       bucketOf({ wait: { on: 'event', what: 'tag PAUSADO sair', since: LONG_AGO } }, waiting)
     ).toBe('parked')
     expect(bucketOf({}, waiting)).toBe('parked')
-    expect(bucketOf({ person: 'Erika' }, waiting)).toBe('chase')
+    expect(bucketOf({ person: 'Alice' }, waiting)).toBe('chase')
     expect(bucketOf({ wait: { on: 'item', ref: 'closedTask', since: LONG_AGO } }, waiting)).toBe(
       'ready'
     )
     expect(bucketOf({ dueAt: '2026-12-10' }, 'refinement_ready')).toBe('now')
     expect(
-      bucketOf({ dueAt: '2026-12-10', wait: answer, person: 'Erika' }, 'refinement_ready')
+      bucketOf({ dueAt: '2026-12-10', wait: answer, person: 'Alice' }, 'refinement_ready')
     ).toBe('chase')
   })
 })

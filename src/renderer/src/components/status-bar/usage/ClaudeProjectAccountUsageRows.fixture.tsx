@@ -38,16 +38,16 @@ const PRO: ProviderRateLimits = {
 }
 
 // A per-project account read through the probe: the 5-hour and 7-day windows only.
-function emr(rateLimits: ProviderRateLimits | null): ClaudeProjectAccountUsage {
+function acme(rateLimits: ProviderRateLimits | null): ClaudeProjectAccountUsage {
   return {
-    accountId: 'emr',
-    label: 'EMR',
+    accountId: 'acme',
+    label: 'ACME',
     rateLimits,
     updatedAt: rateLimits?.updatedAt ?? 0,
     isFetching: false
   }
 }
-const EMR_READING: ProviderRateLimits = {
+const ACME_READING: ProviderRateLimits = {
   provider: 'claude',
   session: win(44, 300, 2 * HOUR + 10 * MIN),
   weekly: win(27, 10_080, 5 * 24 * HOUR + 16 * HOUR),
@@ -56,7 +56,7 @@ const EMR_READING: ProviderRateLimits = {
   status: 'ok',
   usageMetadata: { source: 'oauth' }
 }
-const EMR_REFUSED: ProviderRateLimits = {
+const ACME_REFUSED: ProviderRateLimits = {
   provider: 'claude',
   session: null,
   weekly: null,
@@ -137,6 +137,6 @@ const fixture = (account: ClaudeProjectAccountUsage, selector: string) =>
     interact: openRow(selector)
   })
 
-export const emrDetails = fixture(emr(EMR_READING), '[data-usage-claude-project-account]')
-export const emrTokenRefused = fixture(emr(EMR_REFUSED), '[data-usage-claude-project-account]')
-export const proDetails = fixture(emr(EMR_READING), '[data-usage-mode]')
+export const acmeDetails = fixture(acme(ACME_READING), '[data-usage-claude-project-account]')
+export const acmeTokenRefused = fixture(acme(ACME_REFUSED), '[data-usage-claude-project-account]')
+export const proDetails = fixture(acme(ACME_READING), '[data-usage-mode]')

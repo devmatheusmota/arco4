@@ -49,9 +49,9 @@ describe('board routes (Arco 3 contract)', () => {
     deps = { store, sessions: detachedSessionDirectory }
     routes = createBoardRoutes(deps)
     store.putProject({
-      id: 'projSOA0000000000000x',
-      name: 'SOA',
-      defaultCwd: '/abs/soa',
+      id: 'projAPI0000000000000x',
+      name: 'API',
+      defaultCwd: '/abs/api',
       createdAt: 1
     })
     store.addTodo(seed('aorOzGxfwrTzc17cf9hp_', '[MEU PR] 12538 deploy HML'), 'cli')
@@ -113,35 +113,35 @@ describe('board routes (Arco 3 contract)', () => {
       notes: 'nota'
     })
     expect(created.id).toMatch(/^[A-Za-z0-9_-]{21}$/)
-    const viaCwd = routes.todo({ title: 'no diretório', tags: [], cwd: '/abs/soa/sub' }, ctx)
+    const viaCwd = routes.todo({ title: 'no diretório', tags: [], cwd: '/abs/api/sub' }, ctx)
     expect(viaCwd).toMatchObject({
       ok: true,
-      data: { todo: { projectId: 'projSOA0000000000000x' } }
+      data: { todo: { projectId: 'projAPI0000000000000x' } }
     })
-    expect(routes.todo({ title: 'x', project: 'Medtest' }, ctx)).toEqual({
+    expect(routes.todo({ title: 'x', project: 'Mobile' }, ctx)).toEqual({
       ok: false,
       message:
-        'Nenhum projeto atende por "Medtest". Veja os projetos com orca todo project list, ou crie um com orca todo project add "Medtest" --cwd <dir>.'
+        'Nenhum projeto atende por "Mobile". Veja os projetos com orca todo project list, ou crie um com orca todo project add "Mobile" --cwd <dir>.'
     })
   })
 
   it('one review task per PR: a second is refused, the first one done included', () => {
     const review = (title: string, extra: Record<string, unknown> = {}) =>
-      routes.todo({ title, kind: 'review', project: 'SOA', ...extra }, ctx)
-    const pr = (org: string) => `https://dev.azure.com/${org}/EGA/_git/EGA/pullrequest/12870`
+      routes.todo({ title, kind: 'review', project: 'API', ...extra }, ctx)
+    const pr = (org: string) => `https://dev.azure.com/${org}/WEB/_git/WEB/pullrequest/12870`
     store.addTodo(
-      seed('bKreview0000000000000', '[REVIEW] PR 12870 criar questões', {
+      seed('bKreview0000000000000', '[REVIEW] PR 12870 criar produtos', {
         kind: 'review',
         status: 'done',
         completed: true,
-        projectId: 'projSOA0000000000000x',
-        adoRef: { org: 'Emr', project: 'EGA', workItemId: 0, prs: [{ id: 12870 }] }
+        projectId: 'projAPI0000000000000x',
+        adoRef: { org: 'Acme', project: 'WEB', workItemId: 0, prs: [{ id: 12870 }] }
       }),
       'cli'
     )
     const count = store.todos.length
 
-    const linked = review('[REVIEW] HU21 criar questões', { adoRefInput: pr('emr') })
+    const linked = review('[REVIEW] HU21 criar produtos', { adoRefInput: pr('acme') })
     expect(linked).toMatchObject({ ok: false, message: expect.stringContaining('bKreview') })
     expect(review('[REVIEW] PR 12870 de novo')).toMatchObject({ ok: false })
     expect(store.todos).toHaveLength(count)
@@ -149,7 +149,7 @@ describe('board routes (Arco 3 contract)', () => {
     expect(review('[REVIEW] outro host', { adoRefInput: pr('outra') })).toMatchObject({ ok: true })
     expect(review('[REVIEW] PR 12871 outro PR')).toMatchObject({ ok: true })
     expect(
-      routes.todo({ title: '[TASK] ajuste', kind: 'task', adoRefInput: pr('emr') }, ctx)
+      routes.todo({ title: '[TASK] ajuste', kind: 'task', adoRefInput: pr('acme') }, ctx)
     ).toMatchObject({ ok: true })
   })
 
@@ -202,25 +202,25 @@ describe('board routes (Arco 3 contract)', () => {
   })
 
   it('refuses to take a task an open front holds unless forced', () => {
-    deps.sessions = openFronts((id) => id === 'repo::/abs/soa-a')
-    const holder = { callerSessionId: 'repo::/abs/soa-a' }
+    deps.sessions = openFronts((id) => id === 'repo::/abs/api-a')
+    const holder = { callerSessionId: 'repo::/abs/api-a' }
     routes['todo/edit']({ ref: 'aorOz', session: 'current' }, holder)
-    const other = { callerSessionId: 'repo::/abs/soa-b' }
+    const other = { callerSessionId: 'repo::/abs/api-b' }
     expect(routes['todo/edit']({ ref: 'aorOz', session: 'current' }, other)).toEqual({
       ok: false,
       message:
-        'A tarefa já é da frente soa-a. Use --force para transferir, ou --clear-session antes.'
+        'A tarefa já é da frente api-a. Use --force para transferir, ou --clear-session antes.'
     })
     expect(routes['todo/link']({ ref: 'aorOz', check: true }, other)).toMatchObject({ ok: false })
     expect(routes['todo/link']({ ref: 'aorOz', force: true }, other)).toMatchObject({ ok: true })
-    expect(store.getTodo('aorOzGxfwrTzc17cf9hp_')?.session?.id).toBe('repo::/abs/soa-b')
+    expect(store.getTodo('aorOzGxfwrTzc17cf9hp_')?.session?.id).toBe('repo::/abs/api-b')
   })
 
   it("ties a task to a tab on a project's own folder, never to the folder", () => {
     const folder = {
-      id: 'r1::/abs/soa',
+      id: 'r1::/abs/api',
       repoId: 'r1',
-      path: '/abs/soa',
+      path: '/abs/api',
       displayName: 'main',
       branch: 'refs/heads/main',
       isMainWorktree: true,
@@ -258,11 +258,11 @@ describe('board routes (Arco 3 contract)', () => {
 
   it('current: the pane link before the front, an open task before a done one', () => {
     deps.sessions = openFronts(() => true)
-    const front = { callerSessionId: 'repo::/abs/soa-a', callerPaneKey: 'tab1:leaf1' }
+    const front = { callerSessionId: 'repo::/abs/api-a', callerPaneKey: 'tab1:leaf1' }
     routes['todo/link']({ ref: 'Zz9Kp' }, { ...front, callerPaneKey: 'tab1:leaf2' })
     routes['todo/link']({ ref: 'aorQ1' }, front)
     expect(routes['todo/current']({}, front)).toMatchObject({
-      data: { todo: { id: 'aorQ1111111111111111x' }, sessionId: 'repo::/abs/soa-a' }
+      data: { todo: { id: 'aorQ1111111111111111x' }, sessionId: 'repo::/abs/api-a' }
     })
     routes['todo/edit']({ ref: 'aorQ1', status: 'done' }, ctx)
     expect(routes['todo/current']({}, front)).toMatchObject({

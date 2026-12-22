@@ -11,11 +11,11 @@ it('keeps a pending ask across a restart, and takes one answer for it, never a s
   dir = mkdtempSync(join(tmpdir(), 'arco-approvals-'))
   const queue = await ApprovalQueue.open(dir)
   const asked = queue.ask({
-    front: { worktreeId: 'repo::/abs/soa-a', paneKey: 'tab1:leaf1' },
+    front: { worktreeId: 'repo::/abs/api-a', paneKey: 'tab1:leaf1' },
     taskId: null,
     taskTitle: null,
     action: 'mensagem no Teams',
-    destination: 'Lucca',
+    destination: 'Bob',
     text: 'Subi o PR !12611, pode revisar?',
     copyable: false,
     html: null

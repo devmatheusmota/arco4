@@ -19,23 +19,23 @@ const SEEDS: WorkspaceSeed[] = [
     manualUnread: true
   },
   {
-    id: 'ega-permission',
+    id: 'web-permission',
     name: 'pr-adjust-12602',
     agents: [{ agentType: 'claude', state: 'waiting', minutesAgo: 1, toolName: 'Bash' }]
   },
   {
-    id: 'ega-working',
+    id: 'web-working',
     name: 'investigate-26068',
     agents: [{ agentType: 'claude', state: 'working', minutesAgo: 0 }]
   },
   {
-    id: 'ega-done',
+    id: 'web-done',
     name: 'refinamento-25458',
     agents: [{ agentType: 'claude', state: 'done', minutesAgo: 30 }]
   },
   {
-    id: 'soa-working',
-    name: 'estimativa-emrbot',
+    id: 'api-working',
+    name: 'estimativa-bot',
     agents: [{ agentType: 'claude', state: 'working', minutesAgo: 0 }]
   },
   {
@@ -53,11 +53,11 @@ const HEADERS: { repo: Repo; worktreeIds: string[] }[] = [
   { repo: repo('canais-dark', 'Canais Dark', '#a855f7'), worktreeIds: ['idle-main'] },
   { repo: repo('dotfiles', 'dotfiles', '#0ea5e9'), worktreeIds: ['dotfiles-answer'] },
   {
-    repo: repo('ega', 'EGA 2.0', '#f97316'),
-    worktreeIds: ['ega-permission', 'ega-working', 'ega-done']
+    repo: repo('web', 'WEB 2.0', '#f97316'),
+    worktreeIds: ['web-permission', 'web-working', 'web-done']
   },
-  { repo: repo('soa', 'SOA', '#22c55e'), worktreeIds: ['soa-working'] },
-  { repo: repo('emr-skills', 'EMR Skills', '#ef4444'), worktreeIds: ['skills-failed'] },
+  { repo: repo('api', 'API', '#22c55e'), worktreeIds: ['api-working'] },
+  { repo: repo('acme-skills', 'ACME Skills', '#ef4444'), worktreeIds: ['skills-failed'] },
   { repo: repo('jogos', 'Jogos Android', '#eab308'), worktreeIds: [] }
 ]
 

@@ -4,7 +4,7 @@ import type { BoardProject } from '../../shared/arco-board/task-types'
 
 const COMBINING_MARKS = new RegExp('[\\u0300-\\u036f]', 'g')
 
-/** Case and accents folded, so `medtest` names the project called "Medtest". */
+/** Case and accents folded, so `mobile` names the project called "Mobile". */
 export function projectNameKey(name: string): string {
   return name.trim().normalize('NFD').replace(COMBINING_MARKS, '').toLowerCase()
 }

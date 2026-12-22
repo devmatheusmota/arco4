@@ -14,8 +14,8 @@ vi.mock('../../minimax/minimax-api-key-store', () => ({ hasMiniMaxApiKey: async 
 vi.mock('../../zcode/zcode-plan-api-key-store', () => ({ hasZcodePlanApiKey: async () => false }))
 
 const entry: ClaudeProjectAccountUsage = {
-  accountId: 'emr',
-  label: 'EMR',
+  accountId: 'acme',
+  label: 'ACME',
   rateLimits: null,
   updatedAt: 0,
   isFetching: false

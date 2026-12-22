@@ -3,8 +3,8 @@ import { adoWorkItemFromResponse, parseAdoWorkItemRef } from './ado-work-item-re
 
 describe('parseAdoWorkItemRef', () => {
   it('accepts an org, a project and a positive integer id', () => {
-    expect(parseAdoWorkItemRef({ org: 'emr', project: 'Plataforma', id: 25751 })).toEqual({
-      org: 'emr',
+    expect(parseAdoWorkItemRef({ org: 'acme', project: 'Plataforma', id: 25751 })).toEqual({
+      org: 'acme',
       project: 'Plataforma',
       id: 25751
     })
@@ -14,10 +14,10 @@ describe('parseAdoWorkItemRef', () => {
     for (const bad of [
       null,
       { org: '', project: 'Plataforma', id: 1 },
-      { org: 'emr', project: 'Plataforma', id: 0 },
-      { org: 'emr', project: 'Plataforma', id: 1.5 },
-      { org: 'emr', project: 'Plataforma', id: '1' },
-      { org: 'emr', project: 'x'.repeat(257), id: 1 }
+      { org: 'acme', project: 'Plataforma', id: 0 },
+      { org: 'acme', project: 'Plataforma', id: 1.5 },
+      { org: 'acme', project: 'Plataforma', id: '1' },
+      { org: 'acme', project: 'x'.repeat(257), id: 1 }
     ]) {
       expect(parseAdoWorkItemRef(bad)).toBeNull()
     }
